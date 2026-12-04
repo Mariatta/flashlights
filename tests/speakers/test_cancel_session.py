@@ -594,6 +594,33 @@ class TestRemovedAndAddedBack:
         assert waiting.status == ItemStatus.BLOCKED
         assert by_hand.status == ItemStatus.SKIPPED
 
+    def test_an_item_the_restore_gave_back_and_someone_then_skipped_stays_skipped(
+        self, conference, enabled, organizer
+    ):
+        """Removed and added back while the session is cancelled: the
+        restore reopens their items. One an organizer skips after that is
+        not reopened again when the presenter accepts."""
+        session = confirmed_session(conference, speakers=("Ada", "Grace"))
+        ada = session.session_presenters.get(presenter__display_name="Ada").presenter
+        dropped = item_for(session, "Send your slides", presenter=ada)
+        kept = item_for(session, "Sign the release", presenter=ada)
+        cancel_session(session, actor=organizer)
+        remove_presenter(session.session_presenters.get(presenter=ada))
+        add_presenter(session, ada)
+        entry = restore_session(session, actor=organizer)
+        assert entry.data["reopened_item_ids"] == [dropped.pk, kept.pk]
+        dropped.refresh_from_db()
+        skip_item(dropped)
+
+        invitation = make_invitation(ada, session)
+        send_invitation(invitation)
+        accept_invitation(invitation)
+
+        dropped.refresh_from_db()
+        kept.refresh_from_db()
+        assert dropped.status == ItemStatus.SKIPPED
+        assert kept.status == ItemStatus.TODO
+
     def test_removed_from_a_session_cancelled_by_hand(
         self, conference, enabled, organizer
     ):
