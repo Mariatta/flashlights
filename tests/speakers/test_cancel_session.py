@@ -474,6 +474,7 @@ class TestRestoreSession:
         assert "Your session is back on: Django 101" in message.subject
         assert "back on the program" in message.body
         assert "not scheduled yet" not in message.body
+        assert "are open again" in message.body
         assert f"/speakers/me/sessions/{session.slug}/" in message.body
         assert SentEmail.objects.filter(template=SESSION_RESTORED_TEMPLATE).exists()
 
@@ -809,6 +810,32 @@ class TestEmailTasks:
         assert "Sent restore" in send_session_restored_email_task(*args)
         assert "already sent" in send_session_restored_email_task(*args)
         assert len(mail.outbox) == 1
+
+    def test_restored_mentions_to_dos_only_to_whoever_has_some_again(
+        self, conference, enabled, organizer, run
+    ):
+        """Ada's item is reopened; Grace had none, and the team's own item
+        is not hers to do."""
+        session = confirmed_session(conference, speakers=("Ada", "Grace"))
+        ada, grace = (
+            link.presenter
+            for link in session.session_presenters.order_by("presenter__display_name")
+        )
+        item_for(session, "Send your slides", presenter=ada)
+        add_adhoc_item(
+            conference,
+            "Book her travel",
+            ItemOwner.ORGANIZER,
+            presenter=grace,
+            session=session,
+        )
+        cancel_session(session, actor=organizer, notify=False)
+        mail.outbox.clear()
+        run(restore_session, session, actor=organizer)
+        bodies = {message.to[0]: message.body for message in mail.outbox}
+        assert "are open again" in bodies["ada@example.com"]
+        assert "are open again" not in bodies["grace@example.com"]
+        assert f"/speakers/me/sessions/{session.slug}/" in bodies["grace@example.com"]
 
     def test_restored_is_not_sent_once_cancelled_again_or_gone(
         self, conference, enabled, organizer

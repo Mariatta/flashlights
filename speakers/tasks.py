@@ -10,7 +10,13 @@ from common.tasks import email_task
 from portal.models import Conference
 from ticketing.models import TicketingSettings
 
-from .constants import ProposalDecision, SessionStatus, ZipStatus
+from .constants import (
+    OPEN_ITEM_STATUSES,
+    ItemOwner,
+    ProposalDecision,
+    SessionStatus,
+    ZipStatus,
+)
 from .emails import (
     PROPOSAL_APPROVED_TEMPLATE,
     PROPOSAL_REJECTED_TEMPLATE,
@@ -39,6 +45,7 @@ from .exports import build_zip, expire_zips, zip_url
 from .media import expire_abandoned_uploads, uploading_presenter
 from .models import (
     ActivityLog,
+    ChecklistItem,
     Invitation,
     MediaAsset,
     MediaExport,
@@ -404,8 +411,19 @@ def send_session_restored_email_task(session_id, presenter_id, entry_id):
         return f"Session {session_id} was cancelled again"
     if session_notice_recorded(SESSION_RESTORED_TEMPLATE, entry, presenter, session):
         return f"Restore email for session {session_id} was already sent"
+    # Theirs among the items the restore reopened, and still to do: a rule
+    # may have ticked one again on the way back.
+    reopened = ChecklistItem.objects.filter(
+        pk__in=entry.data.get("reopened_item_ids", []),
+        presenter=presenter,
+        owner=ItemOwner.SPEAKER,
+        status__in=list(OPEN_ITEM_STATUSES),
+    ).count()
     send_session_restored_email(
-        session, presenter, slot_dropped=entry.data.get("slot_dropped", False)
+        session,
+        presenter,
+        slot_dropped=entry.data.get("slot_dropped", False),
+        reopened=reopened,
     )
     return f"Sent restore email for session {session_id}"
 
