@@ -1104,7 +1104,19 @@ class SessionRestoreView(OrganizerSessionActionMixin, View):
                 " Its earlier time is taken by another session now, so its "
                 "slot was removed: place it on the schedule again."
             )
-        note += " It stays off the public schedule until it is published again."
+        if session.is_content:
+            note += " It stays off the public schedule until it is published again."
+        elif session.has_published_slot:
+            # A break or an opening is public with the schedule itself.
+            note += (
+                " It is a program item, so it is back on the public schedule "
+                "at its published time."
+            )
+        else:
+            note += (
+                " It is a program item, so it is on the public schedule again "
+                "the next time the schedule is published."
+            )
         messages.success(request, note)
         return redirect(session.get_absolute_url())
 

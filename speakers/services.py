@@ -611,7 +611,8 @@ def restore_session(session, actor=None, notify=True):
     Its slot is kept when the time is still free, and dropped
     otherwise, with the time the speakers were shown (``slot_dropped`` on
     the entry says which). It is not public again until someone publishes
-    it. Its speakers get an email.
+    it, except a program item (a break, the opening), which is public
+    wherever the published schedule carries it. Its speakers get an email.
     """
     with transaction.atomic():
         _lock_session(session)

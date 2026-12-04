@@ -1547,7 +1547,9 @@ class Session(TimestampedModel):
     def restore(self):
         """CANCELLED -> DRAFT, the way back in. Whatever confirmed it before
         is checked again from there (``services.restore_session``), and it
-        stays off the public site until someone publishes it again."""
+        stays off the public site until someone publishes it again. A
+        program item (a break, the opening) has no such switch: it is
+        public again as soon as the published schedule carries it."""
         self._require_status(SessionStatus.CANCELLED)
         self.status = SessionStatus.DRAFT
         self.save(update_fields=["status"])

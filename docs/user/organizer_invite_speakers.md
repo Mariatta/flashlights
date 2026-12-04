@@ -186,6 +186,10 @@ session on the schedule again. The speakers stop seeing the old time on
 their pages and in their calendars at once, and their email says a new
 time will follow; they are told the new one when you next publish the
 schedule. A restored session is not public until you publish it again.
+A program item, such as a break or the opening, is the exception: it is
+public with the schedule itself, so it is back on the public schedule at
+once when its published time was kept, and with the next publish
+otherwise.
 
 To take one person off a session and keep the session, use **Remove from
 session** next to their name instead. Their open checklist items for that

@@ -961,6 +961,38 @@ class TestCancelPages:
         assert "Not for the speaker" not in page
         assert "Send your slides" not in page
 
+    def test_a_restored_program_item_is_public_at_once_and_the_page_says_so(
+        self, client, conference, enabled, organizer
+    ):
+        """A break is public with the schedule, not by being published
+        itself, so restoring one with its published time kept puts it back."""
+        coffee = make_session(
+            conference, title="Coffee", kind="BREAK", status=SessionStatus.CONFIRMED
+        )
+        make_slot(coffee, start_utc=T0)
+        make_published_slot(coffee)
+        assert coffee in public_program(conference)
+        cancel_session(coffee, actor=organizer)
+        assert coffee not in public_program(conference)
+        client.force_login(organizer)
+        page = client.post(restore_url(coffee), follow=True).content.decode()
+        assert coffee in public_program(conference)
+        assert "it is back on the public schedule at its published time" in page
+        assert "stays off the public schedule" not in page
+
+    def test_a_restored_program_item_without_a_published_time(
+        self, client, conference, enabled, organizer
+    ):
+        coffee = make_session(
+            conference, title="Coffee", kind="BREAK", status=SessionStatus.CONFIRMED
+        )
+        cancel_session(coffee, actor=organizer)
+        client.force_login(organizer)
+        page = client.post(restore_url(coffee), follow=True).content.decode()
+        assert coffee not in public_program(conference)
+        assert "the next time the schedule is published" in page
+        assert "stays off the public schedule" not in page
+
     def test_restore_says_when_the_slot_went(
         self, client, conference, enabled, organizer
     ):
