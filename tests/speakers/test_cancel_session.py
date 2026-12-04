@@ -558,6 +558,7 @@ class TestRestoreSession:
             "reopened_item_ids": [todo.pk],
             "confirmed_presenter_ids": [],
             "slot_dropped": False,
+            "published_time_removed": False,
             "emailed": 1,
         }
         (message,) = mail.outbox
@@ -818,6 +819,28 @@ class TestRestoreSession:
         assert "14:00" not in page.content.decode()
         assert "Came back" not in client.get(feed).content.decode()
         assert presenter_email_context(presenter)["sessions"][0]["starts"] is None
+
+    def test_a_slot_removed_meanwhile_takes_the_published_time_with_it(
+        self, client, conference, enabled, organizer
+    ):
+        """The schedule editor lets a cancelled session's slot be removed.
+        The copy the speakers read must not outlive it: the session would
+        come back with no slot while their pages still gave the old time."""
+        session = published_session(conference)
+        cancel_session(session, actor=organizer, notify=False)
+        ScheduleSlot.objects.get(session=session).delete()
+        client.force_login(organizer)
+
+        page = client.post(restore_url(session), follow=True).content.decode()
+
+        session.refresh_from_db()
+        entry = ActivityLog.for_target(session).filter(action="session.restored").get()
+        assert not PublishedSlot.objects.filter(session=session).exists()
+        assert session.status == SessionStatus.CONFIRMED
+        assert entry.data["slot_dropped"] is False
+        assert entry.data["published_time_removed"] is True
+        assert "It no longer has a slot" in page
+        assert "taken by another session" not in page
 
     def test_a_blocked_item_comes_back_blocked(self, conference, enabled, organizer):
         session = confirmed_session(conference)

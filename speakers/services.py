@@ -617,8 +617,9 @@ def restore_session(session, actor=None, notify=True):
     skipped are reopened if they are still skipped, blocked again if they
     were; those of a presenter taken off the session since stay closed.
     Its slot is kept when the time is still free, and dropped
-    otherwise, with the time the speakers were shown (``slot_dropped`` on
-    the entry says which). It is not public again until someone publishes
+    otherwise (``slot_dropped`` on the entry). Without a slot, dropped now
+    or removed while it was off, the time the speakers were shown goes too
+    (``published_time_removed``). It is not public again until someone publishes
     it, except a program item (a break, the opening), which is public
     wherever the published schedule carries it. Its speakers get an email.
 
@@ -666,7 +667,7 @@ def restore_session(session, actor=None, notify=True):
         told = [presenter.pk for presenter in session_speakers(session)]
         confirmed = _confirm_general_acceptances(session, actor)
         _confirm_restored(session, actor)
-        slot_dropped = _settle_restored_slot(session)
+        slot_dropped, time_removed = _settle_restored_slot(session)
         # The rules did not run while it was off, so an item one of them
         # had ticked may no longer be true (a publish took its time off the
         # schedule). Read now, after the confirmation: it came back as far
@@ -680,6 +681,7 @@ def restore_session(session, actor=None, notify=True):
             reopened_item_ids=[item.pk for item in reopened],
             confirmed_presenter_ids=confirmed,
             slot_dropped=slot_dropped,
+            published_time_removed=time_removed,
             emailed=len(told) if notify else 0,
         )
         if notify:
@@ -733,27 +735,30 @@ def _confirm_restored(session, actor):
 def _settle_restored_slot(session):
     """Keep the restored session's slot if its time is still free.
 
-    While it was cancelled the slot freed its time, so something else may
-    sit there now; then the slot is deleted and this returns True. The
-    time the speakers were shown goes with it: their pages and calendars
-    read the published copy, which would still give the old time while
-    the restore email says there is none yet. A kept slot the speakers'
-    schedule still carries makes the session scheduled again, as it was.
+    Returns ``(slot_dropped, time_removed)``. While it was cancelled the
+    slot freed its time, so something else may sit there now; then the slot
+    is deleted. The slot may also be gone already, removed in the schedule
+    editor while the session was off. Either way the time the speakers were
+    shown goes too: their pages and calendars read the published copy,
+    which would still give the old time for a session that has none.
+    ``time_removed`` says a published copy was deleted. A kept slot the
+    speakers' schedule still carries makes the session scheduled again, as
+    it was.
     """
     slot = ScheduleSlot.objects.filter(session=session).first()
-    if slot is None:
-        return False
-    slot.session = session
-    if slot.conflicts().exists():
+    if slot is not None:
+        slot.session = session
+        if not slot.conflicts().exists():
+            if session.status == SessionStatus.CONFIRMED and session.has_published_slot:
+                session.schedule()
+            return False, False
         slot.delete()
-        # One by one, not a queryset delete: the checklist rules listen
-        # for this row going.
-        for published in PublishedSlot.objects.filter(session=session):
-            published.delete()
-        return True
-    if session.status == SessionStatus.CONFIRMED and session.has_published_slot:
-        session.schedule()
-    return False
+    published = list(PublishedSlot.objects.filter(session=session))
+    # One by one, not a queryset delete: the checklist rules listen for
+    # this row going.
+    for copy in published:
+        copy.delete()
+    return slot is not None, bool(published)
 
 
 def _queue_session_emails(task, session, presenter_ids, entry):

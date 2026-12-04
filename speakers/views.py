@@ -1112,6 +1112,11 @@ class SessionRestoreView(OrganizerSessionActionMixin, View):
                 " Its earlier time is taken by another session now, so its "
                 "slot was removed: place it on the schedule again."
             )
+        elif entry.data["published_time_removed"]:
+            note += (
+                " It no longer has a slot, so the time its speakers were "
+                "shown was removed: place it on the schedule again."
+            )
         if session.is_content:
             note += " It stays off the public schedule until it is published again."
         elif session.has_published_slot and program_is_published(self.conference):
