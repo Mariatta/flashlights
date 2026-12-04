@@ -609,6 +609,29 @@ class TestRestoreSession:
         assert item.status == ItemStatus.TODO
         assert entry.data["reopened_item_ids"] == []
 
+    def test_an_earlier_cancellation_already_restored_is_not_read_again(
+        self, client, conference, enabled, organizer
+    ):
+        """Cancelled and restored through the page, then cancelled by hand
+        in the admin: the entry on record is the first cancellation's, and
+        an item an organizer skipped since is not its to reopen."""
+        session = confirmed_session(conference)
+        item = item_for(session, "Send your slides")
+        cancel_session(session, actor=organizer, reason="Speaker is ill")
+        restore_session(session, actor=organizer, notify=False)
+        skip_item(item)
+        session.cancel()
+
+        client.force_login(organizer)
+        page = client.get(session.get_absolute_url()).content.decode()
+        assert "This session is cancelled" in page
+        assert "Cancelled by" not in page and "Speaker is ill" not in page
+
+        entry = restore_session(session, actor=organizer, notify=False)
+        item.refresh_from_db()
+        assert item.status == ItemStatus.SKIPPED
+        assert entry.data["reopened_item_ids"] == []
+
     def test_cancelled_again_reopens_only_the_latest_set(
         self, conference, enabled, organizer
     ):

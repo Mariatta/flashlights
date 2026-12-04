@@ -189,6 +189,7 @@ from .services import (
     change_presenter_role,
     decline_invitation,
     invitation_edition,
+    latest_cancellation,
     pending_proposals,
     presenter_added_to_session,
     proposals_open,
@@ -384,9 +385,7 @@ class SessionDetailView(SessionScopedMixin, DetailView):
         context["waiting_on"] = waiting_on_labels(self.object)
         # Who cancelled it, when and why, for the notice on a cancelled one.
         context["cancellation"] = (
-            ActivityLog.for_target(self.object)
-            .filter(action="session.cancelled")
-            .first()
+            latest_cancellation(self.object)
             if self.object.status == SessionStatus.CANCELLED
             else None
         )

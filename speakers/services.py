@@ -574,6 +574,24 @@ def cancel_session(session, actor=None, reason="", note="", notify=True):
     return entry
 
 
+def latest_cancellation(session):
+    """The activity entry of the cancellation the session is under, or None.
+
+    A session cancelled outside ``cancel_session`` (by hand in the admin)
+    leaves no entry. The newest one on record then belongs to an earlier
+    cancellation that was already restored: it says nothing about this one,
+    and the items it lists are not this one's to reopen.
+    """
+    latest = (
+        ActivityLog.for_target(session)
+        .filter(action__in=["session.cancelled", "session.restored"])
+        .first()
+    )
+    if latest is None or latest.action != "session.cancelled":
+        return None
+    return latest
+
+
 def restore_session(session, actor=None, notify=True):
     """Bring a cancelled session back. Returns the activity entry.
 
@@ -589,9 +607,7 @@ def restore_session(session, actor=None, notify=True):
         _lock_session(session)
         if session.status != SessionStatus.CANCELLED:
             raise SessionError("Only a cancelled session can be restored.")
-        cancelled = (
-            ActivityLog.for_target(session).filter(action="session.cancelled").first()
-        )
+        cancelled = latest_cancellation(session)
         recorded = cancelled.data if cancelled else {}
         skipped = recorded.get("skipped_item_ids", [])
         blocked = set(recorded.get("blocked_item_ids", []))
