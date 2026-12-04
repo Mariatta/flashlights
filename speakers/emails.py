@@ -751,10 +751,10 @@ def send_session_cancelled_email(session, presenter, note=""):
     )
 
 
-def send_session_restored_email(session, presenter, slot_dropped=False, reopened=0):
-    """The session is back on. ``slot_dropped`` says its earlier time went
-    to something else while it was cancelled; ``reopened`` is how many of
-    this speaker's to-dos are open again."""
+def send_session_restored_email(session, presenter, time_removed=False, reopened=0):
+    """The session is back on. ``time_removed`` says the time the speakers
+    had been shown is gone, so it has none for now; ``reopened`` is how many
+    of this speaker's to-dos are open again."""
     send_email(
         f"{settings.ACCOUNT_EMAIL_SUBJECT_PREFIX}Your session is back on: "
         f"{session.title}",
@@ -764,7 +764,7 @@ def send_session_restored_email(session, presenter, slot_dropped=False, reopened
             "presenter": presenter,
             "conference": session.conference,
             "session": session,
-            "slot_dropped": slot_dropped,
+            "time_removed": time_removed,
             "reopened": reopened,
             "session_url": absolute_url(
                 reverse("speakers:my_session_detail", kwargs={"slug": session.slug})

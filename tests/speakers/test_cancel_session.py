@@ -880,6 +880,25 @@ class TestRestoreSession:
         assert "It no longer has a slot" in page
         assert "taken by another session" not in page
 
+    def test_a_pencilled_slot_dropped_is_not_an_earlier_time_to_the_speaker(
+        self, conference, enabled, organizer, run
+    ):
+        """Placed on the grid but never published: the speaker was never
+        shown a time, so the email does not speak of one."""
+        room = make_room(conference)
+        session = confirmed_session(conference)
+        make_slot(session, room=room, start_utc=T0)
+        cancel_session(session, actor=organizer)
+        other = confirmed_session(conference, title="Took its place", speakers=("Zed",))
+        make_slot(other, room=room, start_utc=T0)
+        mail.outbox.clear()
+        entry = run(restore_session, session, actor=organizer)
+        assert entry.data["slot_dropped"] is True
+        assert entry.data["published_time_removed"] is False
+        (message,) = mail.outbox
+        assert "earlier time" not in message.body
+        assert "not scheduled yet" not in message.body
+
     def test_a_blocked_item_comes_back_blocked(self, conference, enabled, organizer):
         session = confirmed_session(conference)
         waiting = item_for(session, "Sign the release")

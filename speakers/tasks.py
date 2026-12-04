@@ -438,7 +438,7 @@ def send_session_restored_email_task(session_id, presenter_id, entry_id):
     send_session_restored_email(
         session,
         presenter,
-        slot_dropped=entry.data.get("slot_dropped", False),
+        time_removed=entry.data.get("published_time_removed", False),
         reopened=reopened,
     )
     return f"Sent restore email for session {session_id}"
