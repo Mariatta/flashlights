@@ -38,6 +38,7 @@ from .models import (
     Proposal,
     PublishedSlot,
     ScheduleSlot,
+    Session,
     SessionPresenter,
     SessionType,
     SpeakerSettings,
@@ -512,6 +513,21 @@ def session_speakers(session):
     ]
 
 
+def _lock_session(session):
+    """Hold the session's row until the transaction ends, and read its
+    status again under the lock.
+
+    The caller loaded the session before the transaction, so two requests
+    for the same one (a double click) would both pass a check made on what
+    they loaded. The second now waits here for the first, then sees what
+    the first one did.
+    """
+    session.refresh_from_db(
+        fields=["status", "is_public"],
+        from_queryset=Session.objects.select_for_update(),
+    )
+
+
 def cancel_session(session, actor=None, reason="", note="", notify=True):
     """Take a session off the program. Returns the activity entry.
 
@@ -523,10 +539,11 @@ def cancel_session(session, actor=None, reason="", note="", notify=True):
     those, and the ids of the ones that were blocked, so they come back
     blocked. The slot stays as a record and frees its time for others.
     """
-    refusal = cancel_refusal(session)
-    if refusal:
-        raise SessionError(refusal)
     with transaction.atomic():
+        _lock_session(session)
+        refusal = cancel_refusal(session)
+        if refusal:
+            raise SessionError(refusal)
         previous_status, was_public = session.status, session.is_public
         session.cancel()
         items = ChecklistItem.objects.filter(session=session)
@@ -568,9 +585,10 @@ def restore_session(session, actor=None, notify=True):
     the entry says which). It is not public again until someone publishes
     it. Its speakers get an email.
     """
-    if session.status != SessionStatus.CANCELLED:
-        raise SessionError("Only a cancelled session can be restored.")
     with transaction.atomic():
+        _lock_session(session)
+        if session.status != SessionStatus.CANCELLED:
+            raise SessionError("Only a cancelled session can be restored.")
         cancelled = (
             ActivityLog.for_target(session).filter(action="session.cancelled").first()
         )

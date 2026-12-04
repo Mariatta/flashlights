@@ -245,6 +245,33 @@ class TestCancelSession:
             cancel_session(proposed, actor=organizer)
         assert ActivityLog.objects.filter(action="session.cancelled").count() == 1
 
+    def test_a_second_request_for_the_same_session_is_refused(
+        self, conference, enabled, organizer
+    ):
+        """A double click: both requests loaded the session before either
+        cancelled it. The second must not write a cancellation that skipped
+        nothing, which a restore would then read."""
+        session = confirmed_session(conference)
+        item = item_for(session, "Send your slides")
+        second = type(session).objects.get(pk=session.pk)
+        cancel_session(session, actor=organizer)
+        with pytest.raises(SessionError, match="already cancelled"):
+            cancel_session(second, actor=organizer)
+        (entry,) = ActivityLog.for_target(session).filter(action="session.cancelled")
+        assert entry.data["skipped_item_ids"] == [item.pk]
+
+    def test_the_status_is_checked_with_the_row_locked(
+        self, conference, enabled, organizer
+    ):
+        session = confirmed_session(conference)
+        with CaptureQueriesContext(connection) as queries:
+            cancel_session(session, actor=organizer)
+        with CaptureQueriesContext(connection) as again:
+            restore_session(session, actor=organizer)
+        for captured in (queries, again):
+            locks = [q["sql"] for q in captured if "FOR UPDATE" in q["sql"]]
+            assert len(locks) == 1 and "speakers_session" in locks[0]
+
     def test_a_waiting_or_automatic_item_is_skipped_too(
         self, conference, enabled, organizer
     ):
@@ -389,6 +416,26 @@ class TestRestoreSession:
         session = confirmed_session(conference)
         with pytest.raises(SessionError, match="Only a cancelled session"):
             restore_session(session, actor=organizer)
+
+    def test_a_second_request_for_the_same_session_is_refused(
+        self, conference, enabled, organizer, run
+    ):
+        """A double click on Restore: the second must not send a confirmed
+        session back to draft, nor mail the speakers again."""
+        session = confirmed_session(conference)
+        cancel_session(session, actor=organizer, notify=False)
+        second = type(session).objects.get(pk=session.pk)
+        mail.outbox.clear()
+        run(restore_session, session, actor=organizer)
+        with pytest.raises(SessionError, match="Only a cancelled session"):
+            run(restore_session, second, actor=organizer)
+        session.refresh_from_db()
+        assert session.status == SessionStatus.CONFIRMED
+        assert (
+            ActivityLog.for_target(session).filter(action="session.restored").count()
+            == 1
+        )
+        assert len(mail.outbox) == 1
 
     def test_an_item_reopened_by_hand_meanwhile_is_left_alone(
         self, conference, enabled, organizer
