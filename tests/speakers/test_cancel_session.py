@@ -897,6 +897,24 @@ class TestEmailTasks:
         assert "are open again" not in bodies["grace@example.com"]
         assert f"/speakers/me/sessions/{session.slug}/" in bodies["grace@example.com"]
 
+    def test_restored_says_nothing_of_to_dos_already_done_again(
+        self, conference, enabled, organizer
+    ):
+        """Reopened by the restore, then done before the email is built."""
+        session = confirmed_session(conference)
+        ada = session.session_presenters.get().presenter
+        item = item_for(session, "Send your slides", presenter=ada)
+        cancel_session(session, actor=organizer, notify=False)
+        entry = restore_session(session, actor=organizer, notify=False)
+        assert entry.data["reopened_item_ids"] == [item.pk]
+        item.refresh_from_db()
+        complete_item(item)
+        mail.outbox.clear()
+        send_session_restored_email_task(session.pk, ada.pk, entry.pk)
+        (message,) = mail.outbox
+        assert "are open again" not in message.body
+        assert f"/speakers/me/sessions/{session.slug}/" in message.body
+
     def test_restored_is_not_sent_once_cancelled_again_or_gone(
         self, conference, enabled, organizer
     ):
