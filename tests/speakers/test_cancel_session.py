@@ -37,6 +37,7 @@ from speakers.models import (
 )
 from speakers.public import public_program
 from speakers.reminders import send_checklist_digests
+from speakers.rules import evaluate_items
 from speakers.services import (
     InvitationError,
     SessionError,
@@ -610,6 +611,52 @@ class TestRestoreSession:
         make_published_slot(session)
         item.refresh_from_db()
         assert item.status == ItemStatus.DONE
+
+    def test_an_item_added_while_cancelled_is_ticked_before_the_confirmation(
+        self, conference, enabled, organizer
+    ):
+        """No rule runs on a cancelled session, so a required automatic
+        item added then is still open at the restore although its rule
+        holds. It is ticked first, so the session is confirmed and then
+        scheduled, as it was."""
+        session = published_session(conference)
+        cancel_session(session, actor=organizer, notify=False)
+        item = item_for(session, "Session scheduled")
+        type(item).objects.filter(pk=item.pk).update(
+            is_required=True, auto_complete_rule=AutoRule.SESSION_SCHEDULED
+        )
+        item.refresh_from_db()
+        assert evaluate_items([item]) == 0
+        item.refresh_from_db()
+        assert item.status == ItemStatus.TODO
+
+        restore_session(session, actor=organizer, notify=False)
+
+        item.refresh_from_db()
+        session.refresh_from_db()
+        assert item.status == ItemStatus.DONE
+        assert session.status == SessionStatus.SCHEDULED
+        actions = ActivityLog.for_target(session).values_list("action", flat=True)
+        assert "session.confirm_blocked" not in actions
+
+    def test_the_rules_check_for_cancelled_sessions_once_per_batch(
+        self, conference, enabled
+    ):
+        """One read says which sessions are off, however many items there
+        are and whether or not they carry their session."""
+        session = confirmed_session(conference)
+        counts = []
+        for size in (1, 4):
+            items = [item_for(session, f"Scheduled {size} {n}") for n in range(size)]
+            type(items[0]).objects.filter(pk__in=[i.pk for i in items]).update(
+                auto_complete_rule=AutoRule.SESSION_SCHEDULED
+            )
+            fresh = list(type(items[0]).objects.filter(pk__in=[i.pk for i in items]))
+            with CaptureQueriesContext(connection) as queries:
+                evaluate_items(fresh)
+            counts.append(len(queries) - size)
+        # The rule itself reads once per item; nothing else grows.
+        assert counts[0] == counts[1] == 1
 
     def test_a_program_item_is_confirmed_again(self, conference, enabled, organizer):
         coffee = make_session(

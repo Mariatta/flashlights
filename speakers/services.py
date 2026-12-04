@@ -643,8 +643,16 @@ def restore_session(session, actor=None, notify=True):
         for item in reopened:
             status = ItemStatus.BLOCKED if item.pk in blocked else ItemStatus.TODO
             set_item_status(item, status, actor=actor, manual=False)
-        # An item that completes itself is ticked again where its rule holds.
-        evaluate_items(reopened)
+        # An item that completes itself is ticked again where its rule
+        # holds: the reopened ones, and any other left open on it (one
+        # added while it was off, when no rule ran). Before the
+        # confirmation, which a required one of them would block.
+        automatic = (
+            ChecklistItem.objects.filter(session=session)
+            .exclude(auto_complete_rule="")
+            .select_related("presenter", "session", "conference")
+        )
+        evaluate_items(automatic.filter(status__in=list(OPEN_ITEM_STATUSES)))
         # Before the next step confirms anyone: only those who were on it
         # when it was cancelled are told it is back.
         told = [presenter.pk for presenter in session_speakers(session)]
@@ -655,11 +663,7 @@ def restore_session(session, actor=None, notify=True):
         # had ticked may no longer be true (a publish took its time off the
         # schedule). Read now, after the confirmation: it came back as far
         # as it was, and the item says what is left to do.
-        evaluate_items(
-            ChecklistItem.objects.filter(session=session)
-            .exclude(auto_complete_rule="")
-            .select_related("presenter", "session", "conference")
-        )
+        evaluate_items(automatic.filter(status=ItemStatus.DONE))
         entry = ActivityLog.record(
             session.conference,
             "session.restored",

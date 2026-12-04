@@ -23,6 +23,7 @@ from .models import (
     Invitation,
     MediaAsset,
     PublishedSlot,
+    Session,
     SessionPresenter,
 )
 
@@ -194,15 +195,10 @@ def evaluate_item(item):
 
     Items a person skipped are left alone. An item the rule completed is
     re-opened when the rule stops holding (the bio was cleared, a new guide
-    version was published); one a person completed by hand is not. Nothing
-    moves on a cancelled session: its checklist is closed, and an item
-    opened there would be nobody's to do and missing from what a restore
-    reopens. Restoring the session reads its rules again.
+    version was published); one a person completed by hand is not.
     """
     func = RULES.get(item.auto_complete_rule)
     if func is None or item.status == ItemStatus.SKIPPED:
-        return None
-    if item.session_id is not None and item.session.status == SessionStatus.CANCELLED:
         return None
     result = func(item)
     if isinstance(result, Blocked):
@@ -224,9 +220,28 @@ def evaluate_item(item):
 
 
 def evaluate_items(items):
-    """Evaluate each item; returns how many changed status."""
+    """Evaluate each item; returns how many changed status.
+
+    Nothing moves on a cancelled session: its checklist is closed, and an
+    item opened or ticked there would be nobody's to do and missing from
+    what a restore reopens. Restoring the session reads its rules again.
+    """
+    items = list(items)
+    session_ids = {item.session_id for item in items if item.session_id}
+    # One read for the batch, whether or not the items carry their session.
+    off = (
+        set(
+            Session.objects.filter(
+                pk__in=session_ids, status=SessionStatus.CANCELLED
+            ).values_list("pk", flat=True)
+        )
+        if session_ids
+        else set()
+    )
     changed = 0
     for item in items:
+        if item.session_id in off:
+            continue
         if evaluate_item(item) is not None:
             changed += 1
     return changed
