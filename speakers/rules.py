@@ -14,7 +14,7 @@ from attendee.models import PretixOrder
 from ticketing.adapters import REGISTERED
 
 from .checklists import block_item, complete_item, reopen_item
-from .constants import AutoRule, ItemStatus, MediaKind, MediaStatus
+from .constants import AutoRule, ItemStatus, MediaKind, MediaStatus, SessionStatus
 from .media import video_limit_minutes
 from .models import (
     ChecklistItem,
@@ -194,10 +194,15 @@ def evaluate_item(item):
 
     Items a person skipped are left alone. An item the rule completed is
     re-opened when the rule stops holding (the bio was cleared, a new guide
-    version was published); one a person completed by hand is not.
+    version was published); one a person completed by hand is not. Nothing
+    moves on a cancelled session: its checklist is closed, and an item
+    opened there would be nobody's to do and missing from what a restore
+    reopens. Restoring the session reads its rules again.
     """
     func = RULES.get(item.auto_complete_rule)
     if func is None or item.status == ItemStatus.SKIPPED:
+        return None
+    if item.session_id is not None and item.session.status == SessionStatus.CANCELLED:
         return None
     result = func(item)
     if isinstance(result, Blocked):

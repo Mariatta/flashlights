@@ -564,6 +564,39 @@ class TestRestoreSession:
         confirmed = ActivityLog.for_target(session).filter(action="session.confirmed")
         assert confirmed.count() == 1
 
+    def test_a_rule_does_not_reopen_its_item_while_cancelled(
+        self, conference, enabled, organizer
+    ):
+        """A publish while the session is off takes its time off the
+        speakers' schedule. The item that rule had ticked must not open on
+        a cancelled session, where the restore would not know about it and
+        a required one would hold the session as a draft."""
+        session = confirmed_session(conference)
+        make_slot(session, start_utc=T0)
+        item = item_for(session, "Session scheduled")
+        type(item).objects.filter(pk=item.pk).update(
+            is_required=True, auto_complete_rule=AutoRule.SESSION_SCHEDULED
+        )
+        make_published_slot(session)
+        item.refresh_from_db()
+        assert item.status == ItemStatus.DONE
+        cancel_session(session, actor=organizer, notify=False)
+
+        PublishedSlot.objects.get(session=session).delete()
+
+        item.refresh_from_db()
+        assert item.status == ItemStatus.DONE
+        restore_session(session, actor=organizer, notify=False)
+        session.refresh_from_db()
+        item.refresh_from_db()
+        # Back as far as it was, and the item now says what is true: it
+        # has no published time. The next publish ticks it again.
+        assert session.status == SessionStatus.CONFIRMED
+        assert item.status == ItemStatus.TODO
+        make_published_slot(session)
+        item.refresh_from_db()
+        assert item.status == ItemStatus.DONE
+
     def test_a_program_item_is_confirmed_again(self, conference, enabled, organizer):
         coffee = make_session(
             conference, title="Coffee", kind="BREAK", status=SessionStatus.CONFIRMED

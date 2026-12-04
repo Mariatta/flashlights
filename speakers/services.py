@@ -644,6 +644,15 @@ def restore_session(session, actor=None, notify=True):
         _confirm_general_acceptances(session, actor)
         _confirm_restored(session, actor)
         slot_dropped = _settle_restored_slot(session)
+        # The rules did not run while it was off, so an item one of them
+        # had ticked may no longer be true (a publish took its time off the
+        # schedule). Read now, after the confirmation: it came back as far
+        # as it was, and the item says what is left to do.
+        evaluate_items(
+            ChecklistItem.objects.filter(session=session)
+            .exclude(auto_complete_rule="")
+            .select_related("presenter", "session", "conference")
+        )
         entry = ActivityLog.record(
             session.conference,
             "session.restored",
