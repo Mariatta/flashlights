@@ -613,6 +613,12 @@ def restore_session(session, actor=None, notify=True):
     the entry says which). It is not public again until someone publishes
     it, except a program item (a break, the opening), which is public
     wherever the published schedule carries it. Its speakers get an email.
+
+    A presenter whose acceptance of the event in general skipped the
+    session while it was off is confirmed on it now
+    (``confirmed_presenter_ids`` on the entry). They get the
+    added-to-session email instead, also with ``notify`` off: that one
+    belongs to their confirmation, not to the restore.
     """
     with transaction.atomic():
         _lock_session(session)
@@ -642,7 +648,7 @@ def restore_session(session, actor=None, notify=True):
         # Before the next step confirms anyone: only those who were on it
         # when it was cancelled are told it is back.
         told = [presenter.pk for presenter in session_speakers(session)]
-        _confirm_general_acceptances(session, actor)
+        confirmed = _confirm_general_acceptances(session, actor)
         _confirm_restored(session, actor)
         slot_dropped = _settle_restored_slot(session)
         # The rules did not run while it was off, so an item one of them
@@ -660,6 +666,7 @@ def restore_session(session, actor=None, notify=True):
             target=session,
             actor=actor,
             reopened_item_ids=[item.pk for item in reopened],
+            confirmed_presenter_ids=confirmed,
             slot_dropped=slot_dropped,
             emailed=len(told) if notify else 0,
         )
@@ -674,12 +681,17 @@ def _confirm_general_acceptances(session, actor):
     """Confirm whoever accepted the event in general while the session was
     cancelled, or was added to it then: the acceptance skipped the session
     while it was off. They get its checklist and the added-to-session
-    email, as they would have."""
-    for link in session.session_presenters.filter(
-        confirmed_at__isnull=True
-    ).select_related("presenter"):
+    email, as they would have. Returns the ids of the presenters confirmed."""
+    confirmed = []
+    for link in (
+        session.session_presenters.filter(confirmed_at__isnull=True)
+        .select_related("presenter")
+        .order_by("id")
+    ):
         link.session = session
-        presenter_added_to_session(link, actor=actor)
+        if presenter_added_to_session(link, actor=actor):
+            confirmed.append(link.presenter_id)
+    return confirmed
 
 
 def _confirm_restored(session, actor):

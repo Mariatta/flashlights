@@ -397,9 +397,21 @@ class TestGeneralInvitation:
         # They were never told it was off, so not that it is back: the
         # email is the one for being confirmed on a session.
         assert entry.data["emailed"] == 0
+        assert entry.data["confirmed_presenter_ids"] == [invitation.presenter_id]
         (message,) = mail.outbox
         assert "back on" not in message.subject
         assert SentEmail.objects.filter(template=ADDED_TO_SESSION_TEMPLATE).exists()
+
+    def test_the_page_says_who_was_confirmed_by_the_restore(
+        self, client, off, organizer
+    ):
+        off, _, invitation = off
+        accept_invitation(invitation)
+        client.force_login(organizer)
+        page = client.post(restore_url(off), follow=True).content.decode()
+        assert "0 speaker(s) are being emailed" in page
+        assert "1 presenter(s) who had accepted the event in general" in page
+        assert "are now confirmed on it" in page
 
     def test_added_to_a_cancelled_session_after_accepting(
         self, conference, off, organizer
@@ -466,6 +478,7 @@ class TestRestoreSession:
         assert entry.action == "session.restored" and entry.actor == organizer
         assert entry.data == {
             "reopened_item_ids": [todo.pk],
+            "confirmed_presenter_ids": [],
             "slot_dropped": False,
             "emailed": 1,
         }

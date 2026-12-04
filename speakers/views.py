@@ -1099,6 +1099,13 @@ class SessionRestoreView(OrganizerSessionActionMixin, View):
             f"{len(entry.data['reopened_item_ids'])} checklist item(s) reopened "
             f"and {entry.data['emailed']} speaker(s) are being emailed."
         )
+        confirmed = len(entry.data["confirmed_presenter_ids"])
+        if confirmed:
+            note += (
+                f" {confirmed} presenter(s) who had accepted the event in "
+                "general while it was cancelled are now confirmed on it, "
+                "with their checklist, and are being emailed too."
+            )
         if entry.data["slot_dropped"]:
             note += (
                 " Its earlier time is taken by another session now, so its "
