@@ -179,7 +179,8 @@ badge. To bring it back, open it and choose **Restore**. The items the
 cancellation skipped are opened again (one that was blocked comes back
 blocked; those of someone you took off the session in the meantime stay
 closed), the session is confirmed again when nothing blocks that
-(otherwise it is a draft), and its speakers get an email. Its slot is
+(otherwise it is a draft), and its speakers get an email, if they were
+emailed about the cancellation. Its slot is
 kept when the time is still free; when another session took it in the
 meantime the slot is removed, the page says so, and you place the
 session on the schedule again. The speakers stop seeing the old time on

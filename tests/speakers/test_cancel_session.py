@@ -564,7 +564,7 @@ class TestRestoreSession:
         todo = item_for(session, "Send your slides", presenter=ada)
         by_hand = item_for(session, "Not needed", presenter=ada)
         skip_item(by_hand)
-        cancel_session(session, actor=organizer, notify=False)
+        cancel_session(session, actor=organizer)
         mail.outbox.clear()
 
         entry = run(restore_session, session, actor=organizer)
@@ -594,6 +594,20 @@ class TestRestoreSession:
         assert f"/speakers/me/sessions/{session.slug}/" in message.body
         assert SentEmail.objects.filter(template=SESSION_RESTORED_TEMPLATE).exists()
 
+    def test_nobody_is_told_it_is_back_who_was_not_told_it_was_off(
+        self, conference, enabled, organizer, run
+    ):
+        """Cancelled quietly, or by hand in the admin with no entry."""
+        quiet = confirmed_session(conference, title="Quiet")
+        cancel_session(quiet, actor=organizer, notify=False)
+        by_hand = confirmed_session(conference, title="By hand", speakers=("Bea",))
+        by_hand.cancel()
+        mail.outbox.clear()
+        for session in (quiet, by_hand):
+            entry = run(restore_session, session, actor=organizer)
+            assert entry.data["emailed"] == 0
+        assert mail.outbox == []
+
     def test_only_a_cancelled_session(self, conference, enabled, organizer):
         session = confirmed_session(conference)
         with pytest.raises(SessionError, match="Only a cancelled session"):
@@ -605,7 +619,7 @@ class TestRestoreSession:
         """A double click on Restore: the second must not send a confirmed
         session back to draft, nor mail the speakers again."""
         session = confirmed_session(conference)
-        cancel_session(session, actor=organizer, notify=False)
+        cancel_session(session, actor=organizer)
         second = type(session).objects.get(pk=session.pk)
         mail.outbox.clear()
         run(restore_session, session, actor=organizer)
@@ -801,7 +815,7 @@ class TestRestoreSession:
     ):
         room = make_room(conference)
         session = published_session(conference, room=room)
-        cancel_session(session, actor=organizer, notify=False)
+        cancel_session(session, actor=organizer)
         other = confirmed_session(conference, title="Took its place", speakers=("Zed",))
         make_slot(other, room=room, start_utc=T0)
         mail.outbox.clear()
@@ -1013,7 +1027,7 @@ class TestEmailTasks:
             presenter=grace,
             session=session,
         )
-        cancel_session(session, actor=organizer, notify=False)
+        cancel_session(session, actor=organizer)
         mail.outbox.clear()
         run(restore_session, session, actor=organizer)
         bodies = {message.to[0]: message.body for message in mail.outbox}

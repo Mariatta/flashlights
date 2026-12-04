@@ -631,7 +631,8 @@ def restore_session(session, actor=None, notify=True):
     or removed while it was off, the time the speakers were shown goes too
     (``published_time_removed``). It is not public again until someone publishes
     it, except a program item (a break, the opening), which is public
-    wherever the published schedule carries it. Its speakers get an email.
+    wherever the published schedule carries it. Its speakers get an email,
+    if the cancellation sent them one.
 
     A presenter whose acceptance of the event in general skipped the
     session while it was off is confirmed on it now
@@ -673,8 +674,11 @@ def restore_session(session, actor=None, notify=True):
         )
         evaluate_items(automatic.filter(status__in=list(OPEN_ITEM_STATUSES)))
         # Before the next step confirms anyone: only those who were on it
-        # when it was cancelled are told it is back.
-        told = [presenter.pk for presenter in session_speakers(session)]
+        # when it was cancelled are told it is back. And only when the
+        # cancellation was announced: "back on" means nothing to someone
+        # never told it was off (cancelled quietly, or by hand in the admin).
+        announced = bool(recorded.get("emailed"))
+        told = [presenter.pk for presenter in session_speakers(session) if announced]
         confirmed = _confirm_general_acceptances(session, actor)
         _confirm_restored(session, actor)
         slot_dropped, time_removed = _settle_restored_slot(session)
