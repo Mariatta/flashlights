@@ -183,7 +183,8 @@ closed), the session is confirmed again when nothing blocks that
 emailed about the cancellation. Its slot is
 kept when the time is still free; when another session took it in the
 meantime the slot is removed, the page says so, and you place the
-session on the schedule again. The speakers stop seeing the old time on
+session on the schedule again. The same goes for a session whose slot
+you removed while it was cancelled. The speakers stop seeing the old time on
 their pages and in their calendars at once, and their email says a new
 time will follow; they are told the new one when you next publish the
 schedule. A restored session is not public until you publish it again.

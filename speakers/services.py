@@ -518,16 +518,41 @@ def remove_presenter(link, actor=None):
             .values_list("pk", flat=True)
         )
         skipped = _skip_open_items(items, actor)
+        closed, was_blocked = _closed_by_cancellation(session, items)
         ActivityLog.record(
             session.conference,
             "session.presenter_removed",
             target=session,
             actor=actor,
             presenter_id=presenter.pk,
-            skipped_item_ids=skipped,
-            blocked_item_ids=blocked,
+            skipped_item_ids=sorted({*skipped, *closed}),
+            blocked_item_ids=sorted({*blocked, *was_blocked}),
         )
     return skipped
+
+
+def _closed_by_cancellation(session, items):
+    """Of ``items``, the ones the session's cancellation closed and that are
+    still skipped, and those of them that were blocked: two lists of ids.
+
+    Someone taken off a cancelled session has no open item left to skip,
+    so their removal would record none, and a restore leaves a removed
+    presenter's items closed. Listing these on the removal is what lets
+    them open again if the presenter is put back after the restore.
+    """
+    if session.status != SessionStatus.CANCELLED:
+        return [], []
+    cancelled = latest_cancellation(session)
+    recorded = cancelled.data if cancelled else {}
+    closed = list(
+        items.filter(
+            pk__in=recorded.get("skipped_item_ids", []), status=ItemStatus.SKIPPED
+        )
+        .order_by("id")
+        .values_list("pk", flat=True)
+    )
+    was_blocked = [pk for pk in recorded.get("blocked_item_ids", []) if pk in closed]
+    return closed, was_blocked
 
 
 # ---- Cancelling a session, and bringing it back ------------------------------

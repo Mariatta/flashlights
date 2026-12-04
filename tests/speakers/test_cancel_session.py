@@ -564,6 +564,47 @@ class TestRemovedAndAddedBack:
         item.refresh_from_db()
         assert item.status == ItemStatus.TODO
 
+    def test_removed_while_cancelled_and_added_back_after_the_restore(
+        self, conference, enabled, organizer
+    ):
+        """The cancellation had already closed their items, so the removal
+        skipped none itself, and the restore left them closed. They still
+        come back when the presenter does."""
+        session = confirmed_session(conference, speakers=("Ada", "Grace"))
+        ada = session.session_presenters.get(presenter__display_name="Ada").presenter
+        todo = item_for(session, "Send your slides", presenter=ada)
+        waiting = item_for(session, "Sign the release", presenter=ada)
+        block_item(waiting, "waiting on legal")
+        by_hand = item_for(session, "Not needed", presenter=ada)
+        skip_item(by_hand)
+        cancel_session(session, actor=organizer)
+        assert remove_presenter(session.session_presenters.get(presenter=ada)) == []
+        restore_session(session, actor=organizer)
+        todo.refresh_from_db()
+        assert todo.status == ItemStatus.SKIPPED
+
+        add_presenter(session, ada)
+        invitation = make_invitation(ada, session)
+        send_invitation(invitation)
+        accept_invitation(invitation)
+
+        for item in (todo, waiting, by_hand):
+            item.refresh_from_db()
+        assert todo.status == ItemStatus.TODO
+        assert waiting.status == ItemStatus.BLOCKED
+        assert by_hand.status == ItemStatus.SKIPPED
+
+    def test_removed_from_a_session_cancelled_by_hand(
+        self, conference, enabled, organizer
+    ):
+        """No cancellation on record: nothing to list, and nothing breaks."""
+        session = confirmed_session(conference)
+        link = session.session_presenters.get()
+        session.cancel()
+        assert remove_presenter(link) == []
+        entry = ActivityLog.for_target(session).get(action="session.presenter_removed")
+        assert entry.data["skipped_item_ids"] == []
+
     def test_someone_never_removed_gets_nothing_reopened(
         self, conference, enabled, organizer
     ):
