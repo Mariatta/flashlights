@@ -1077,8 +1077,26 @@ class TestCancelPages:
         client.force_login(organizer)
         page = client.post(restore_url(coffee), follow=True).content.decode()
         assert coffee not in public_program(conference)
-        assert "the next time the schedule is published" in page
+        assert "once it is on the published schedule" in page
         assert "stays off the public schedule" not in page
+
+    def test_a_restored_program_item_while_the_program_is_internal(
+        self, client, conference, enabled, organizer
+    ):
+        """Its published time is kept, but nothing is public yet."""
+        enabled.program_visibility = ProgramVisibility.INTERNAL
+        enabled.save()
+        coffee = make_session(
+            conference, title="Coffee", kind="BREAK", status=SessionStatus.CONFIRMED
+        )
+        make_slot(coffee, start_utc=T0)
+        make_published_slot(coffee)
+        cancel_session(coffee, actor=organizer)
+        client.force_login(organizer)
+        page = client.post(restore_url(coffee), follow=True).content.decode()
+        assert coffee not in public_program(conference)
+        assert "back on the public schedule" not in page
+        assert "and the program is public" in page
 
     def test_restore_says_when_the_slot_went(
         self, client, conference, enabled, organizer

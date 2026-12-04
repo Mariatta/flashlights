@@ -165,6 +165,7 @@ from .pretix import (
     lookup_presenter_orders,
     unlink_presenter_order,
 )
+from .public import program_is_published
 from .questions import (
     QuestionAnswersForm,
     answers_queryset,
@@ -1113,7 +1114,7 @@ class SessionRestoreView(OrganizerSessionActionMixin, View):
             )
         if session.is_content:
             note += " It stays off the public schedule until it is published again."
-        elif session.has_published_slot:
+        elif session.has_published_slot and program_is_published(self.conference):
             # A break or an opening is public with the schedule itself.
             note += (
                 " It is a program item, so it is back on the public schedule "
@@ -1121,8 +1122,8 @@ class SessionRestoreView(OrganizerSessionActionMixin, View):
             )
         else:
             note += (
-                " It is a program item, so it is on the public schedule again "
-                "the next time the schedule is published."
+                " It is a program item, so it is public again once it is on "
+                "the published schedule and the program is public."
             )
         messages.success(request, note)
         return redirect(session.get_absolute_url())
