@@ -233,8 +233,9 @@ def accept_invitation(invitation):
     """Link the account, confirm the presenter, advance the session, signal.
 
     Returns the user to log in. An invitation with no session (a general
-    conference invitation) confirms every session the presenter is on.
-    An invitation to a cancelled session raises InvitationError.
+    conference invitation) confirms every session the presenter is on,
+    except a cancelled one. An invitation to a cancelled session raises
+    InvitationError.
     """
     _refuse_cancelled_session(invitation)
     presenter = invitation.presenter
@@ -243,8 +244,13 @@ def accept_invitation(invitation):
     with transaction.atomic():
         user = link_presenter_user(presenter, email=invitation.sent_to)
         now = timezone.now()
-        links = presenter.session_presenters.select_related("session").filter(
-            confirmed_at__isnull=True
+        # A general acceptance does not reach a cancelled session: nobody
+        # is confirmed, or handed a checklist, on a session that is off.
+        # ``restore_session`` picks them up if it comes back.
+        links = (
+            presenter.session_presenters.select_related("session")
+            .filter(confirmed_at__isnull=True)
+            .exclude(session__status=SessionStatus.CANCELLED)
         )
         if invitation.session_id is not None:
             links = links.filter(session=invitation.session)
@@ -322,8 +328,11 @@ def presenter_added_to_session(link, actor=None):
     A presenter who already accepted a general invitation is confirmed on
     the new session straight away, gets that session's checklist and an
     email saying so, and the session's confirmation is re-tried. Returns
-    whether that happened.
+    whether that happened. Not on a cancelled session: that waits for the
+    session to be restored, which calls this again.
     """
+    if link.session.status == SessionStatus.CANCELLED:
+        return False
     if link.is_confirmed or not has_accepted_generally(link.presenter):
         return False
     # All or nothing, as accept_invitation is: a receiver that fails must not
@@ -629,9 +638,12 @@ def restore_session(session, actor=None, notify=True):
             set_item_status(item, status, actor=actor, manual=False)
         # An item that completes itself is ticked again where its rule holds.
         evaluate_items(reopened)
+        # Before the next step confirms anyone: only those who were on it
+        # when it was cancelled are told it is back.
+        told = [presenter.pk for presenter in session_speakers(session)]
+        _confirm_general_acceptances(session, actor)
         _confirm_restored(session, actor)
         slot_dropped = _settle_restored_slot(session)
-        told = [presenter.pk for presenter in session_speakers(session)]
         entry = ActivityLog.record(
             session.conference,
             "session.restored",
@@ -648,9 +660,22 @@ def restore_session(session, actor=None, notify=True):
     return entry
 
 
+def _confirm_general_acceptances(session, actor):
+    """Confirm whoever accepted the event in general while the session was
+    cancelled, or was added to it then: the acceptance skipped the session
+    while it was off. They get its checklist and the added-to-session
+    email, as they would have."""
+    for link in session.session_presenters.filter(
+        confirmed_at__isnull=True
+    ).select_related("presenter"):
+        link.session = session
+        presenter_added_to_session(link, actor=actor)
+
+
 def _confirm_restored(session, actor):
     """Move a just-restored draft as far as it can go on its own."""
-    # A rule ticking a reopened item may already have confirmed it.
+    # A rule ticking a reopened item, or a general acceptance reaching it,
+    # may already have confirmed it.
     session.refresh_from_db(fields=["status"])
     if session.status != SessionStatus.DRAFT:
         return

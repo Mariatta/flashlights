@@ -21,6 +21,7 @@ from speakers.constants import (
     SessionStatus,
 )
 from speakers.emails import (
+    ADDED_TO_SESSION_TEMPLATE,
     SESSION_CANCELLED_TEMPLATE,
     SESSION_RESTORED_TEMPLATE,
     presenter_email_context,
@@ -41,6 +42,7 @@ from speakers.services import (
     SessionError,
     accept_invitation,
     cancel_session,
+    presenter_added_to_session,
     remove_presenter,
     restore_session,
     send_invitation,
@@ -353,6 +355,68 @@ class TestOpenInvitation:
             response, reverse("speakers:index"), fetch_redirect_response=False
         )
         assert invitation.session.session_presenters.get().confirmed_at is not None
+
+
+@pytest.mark.django_db
+class TestGeneralInvitation:
+    """An invitation to the event as a whole, accepted while one of the
+    presenter's sessions is cancelled."""
+
+    @pytest.fixture
+    def off(self, conference, enabled, organizer):
+        """Ada is on two sessions, one of them cancelled, and is invited
+        to the event in general."""
+        ada = make_presenter(conference, display_name="Ada", email="ada@example.com")
+        off = make_session(conference, title="Off", kind="PANEL")
+        on = make_session(conference, title="On", kind="PANEL")
+        add_presenter(off, ada)
+        add_presenter(on, ada)
+        cancel_session(off, actor=organizer)
+        invitation = make_invitation(ada)
+        send_invitation(invitation)
+        return off, on, invitation
+
+    def test_accepting_does_not_reach_the_cancelled_session(self, off):
+        off, on, invitation = off
+        accept_invitation(invitation)
+        assert on.session_presenters.get().confirmed_at is not None
+        assert off.session_presenters.get().confirmed_at is None
+        on.refresh_from_db()
+        off.refresh_from_db()
+        assert on.status == SessionStatus.CONFIRMED
+        assert off.status == SessionStatus.CANCELLED
+
+    def test_restoring_confirms_them_then(self, off, organizer, run):
+        off, _, invitation = off
+        accept_invitation(invitation)
+        mail.outbox.clear()
+        entry = run(restore_session, off, actor=organizer)
+        off.refresh_from_db()
+        assert off.session_presenters.get().confirmed_at is not None
+        assert off.status == SessionStatus.CONFIRMED
+        # They were never told it was off, so not that it is back: the
+        # email is the one for being confirmed on a session.
+        assert entry.data["emailed"] == 0
+        (message,) = mail.outbox
+        assert "back on" not in message.subject
+        assert SentEmail.objects.filter(template=ADDED_TO_SESSION_TEMPLATE).exists()
+
+    def test_added_to_a_cancelled_session_after_accepting(
+        self, conference, off, organizer
+    ):
+        """The other way round: accepted first, then put on a session that
+        is off. Confirmed when it is restored, not before."""
+        _, _, invitation = off
+        accept_invitation(invitation)
+        late = make_session(conference, title="Late", kind="PANEL")
+        cancel_session(late, actor=organizer)
+        link = add_presenter(late, invitation.presenter)
+        assert presenter_added_to_session(link, actor=organizer) is False
+        link.refresh_from_db()
+        assert link.confirmed_at is None
+        restore_session(late, actor=organizer)
+        link.refresh_from_db()
+        assert link.confirmed_at is not None
 
 
 @pytest.mark.django_db
