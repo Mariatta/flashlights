@@ -54,6 +54,30 @@ for community apps is marked **Breaking**.
   their parts with commas: the session and the due date, and in the
   organizers' copies of the reminder and the notice, who the item is
   for.
+- **Organizers can cancel a session, and bring it back.** On a session's
+  page, whoever runs the program can choose "Cancel this session". A
+  page says what will happen first: the session leaves the public
+  schedule, the embed and the calendar feeds right away, its open
+  checklist items are skipped so nobody is reminded about them, and each
+  speaker who confirmed on it gets an email, with a note from you if you
+  write one. An optional reason is kept in the activity log for the team
+  only. A cancelled session can be restored from its page: the skipped
+  items open again (blocked ones come back blocked), it is confirmed
+  again when nothing blocks that, and its speakers are told if they were
+  told of the cancellation. Its slot is kept when the time is still
+  free; otherwise the slot and the time shown to the speakers are both
+  removed until it is placed and published again. It is not public again
+  until you publish it, except a break or another program item, which
+  returns with the schedule itself. An invitation to a cancelled session
+  cannot be answered until the session is restored, and accepting an
+  invitation to the event in general does not confirm anyone on a
+  cancelled session until then.
+- **Removing a presenter from a session closes their to-dos for it.**
+  Their open checklist items for that session are now skipped, so the
+  reminder emails stop chasing them for a session they are no longer on.
+  Items they finished, and their items for other sessions, are
+  untouched. If you add them back and they are confirmed on it again,
+  those items open again.
 
 ## 0.5.1 (2026-11-11)
 
