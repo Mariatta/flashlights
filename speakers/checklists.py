@@ -264,6 +264,10 @@ def reopen_removed_items(link):
         .order_by("id")
     )
     for item in items:
+        # The link's own copy of the session: a rule ticking one of these
+        # may confirm it, and whoever confirmed the link looks at that copy
+        # next. With a copy of its own the session would be confirmed twice.
+        item.session = link.session
         status = ItemStatus.BLOCKED if item.pk in blocked else ItemStatus.TODO
         set_item_status(item, status, manual=False)
     return items

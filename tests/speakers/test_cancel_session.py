@@ -518,6 +518,52 @@ class TestRemovedAndAddedBack:
         # Skipped before the removal, so not the removal's to reopen.
         assert by_hand.status == ItemStatus.SKIPPED
 
+    def test_a_reopened_item_that_ticks_itself_confirms_the_session_once(
+        self, conference, enabled, organizer
+    ):
+        """Ada's required automatic item is reopened as she accepts, its
+        rule holds, and ticking it confirms the session. The acceptance
+        must see that, not confirm from its own stale copy."""
+        session = make_session(conference, title="Twice", kind="PANEL")
+        ada = make_presenter(conference, display_name="Ada", email="ada@example.com")
+        grace = make_presenter(conference, display_name="Bea", email="bea@example.com")
+        add_presenter(session, ada, confirmed=True)
+        add_presenter(session, grace)
+        item = item_for(session, "Session scheduled", presenter=ada)
+        type(item).objects.filter(pk=item.pk).update(
+            is_required=True, auto_complete_rule=AutoRule.SESSION_SCHEDULED
+        )
+        remove_presenter(session.session_presenters.get(presenter=ada))
+        make_slot(session, start_utc=T0)
+        make_published_slot(session)
+        add_presenter(session, ada)
+        for presenter in (grace, ada):
+            invitation = make_invitation(presenter, session)
+            send_invitation(invitation)
+            accept_invitation(invitation)
+
+        item.refresh_from_db()
+        session.refresh_from_db()
+        assert item.status == ItemStatus.DONE
+        assert session.status == SessionStatus.CONFIRMED
+        actions = list(ActivityLog.for_target(session).values_list("action", flat=True))
+        assert actions.count("session.confirmed") == 1
+        assert "session.confirm_blocked" not in actions
+
+    def test_only_their_own_removal_counts(self, conference, enabled, organizer):
+        """Someone else taken off the session later does not hide it."""
+        session = confirmed_session(conference, speakers=("Ada", "Grace"))
+        ada = session.session_presenters.get(presenter__display_name="Ada").presenter
+        item = item_for(session, "Send your slides", presenter=ada)
+        remove_presenter(session.session_presenters.get(presenter=ada))
+        remove_presenter(session.session_presenters.get())
+        add_presenter(session, ada)
+        invitation = make_invitation(ada, session)
+        send_invitation(invitation)
+        accept_invitation(invitation)
+        item.refresh_from_db()
+        assert item.status == ItemStatus.TODO
+
     def test_someone_never_removed_gets_nothing_reopened(
         self, conference, enabled, organizer
     ):
