@@ -41,6 +41,7 @@ from speakers.services import (
     SessionError,
     accept_invitation,
     cancel_session,
+    remove_presenter,
     restore_session,
     send_invitation,
 )
@@ -608,6 +609,31 @@ class TestRestoreSession:
         assert session.status == SessionStatus.CONFIRMED
         assert item.status == ItemStatus.TODO
         assert entry.data["reopened_item_ids"] == []
+
+    def test_a_presenter_removed_meanwhile_gets_nothing_back(
+        self, conference, enabled, organizer
+    ):
+        """Taken off the session while it was cancelled: their required
+        item must not hold the session as a draft, nor be chased."""
+        session = confirmed_session(conference, speakers=("Ada", "Grace"))
+        ada, grace = (
+            link.presenter
+            for link in session.session_presenters.order_by("presenter__display_name")
+        )
+        stays = item_for(session, "Send your slides", presenter=ada)
+        gone = item_for(session, "Sign the form", presenter=grace)
+        shared = item_for(session, "Book the room")
+        type(gone).objects.filter(pk=gone.pk).update(is_required=True)
+        cancel_session(session, actor=organizer, notify=False)
+        remove_presenter(session.session_presenters.get(presenter=grace))
+
+        entry = restore_session(session, actor=organizer, notify=False)
+
+        gone.refresh_from_db()
+        session.refresh_from_db()
+        assert gone.status == ItemStatus.SKIPPED
+        assert entry.data["reopened_item_ids"] == [stays.pk, shared.pk]
+        assert session.status == SessionStatus.CONFIRMED
 
     def test_an_earlier_cancellation_already_restored_is_not_read_again(
         self, client, conference, enabled, organizer

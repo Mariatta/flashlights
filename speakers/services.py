@@ -598,7 +598,8 @@ def restore_session(session, actor=None, notify=True):
     It comes back as a draft and is confirmed again when nothing blocks
     that, the same check an acceptance runs. The items the cancellation
     skipped are reopened if they are still skipped, blocked again if they
-    were. Its slot is kept when the time is still free, and dropped
+    were; those of a presenter taken off the session since stay closed.
+    Its slot is kept when the time is still free, and dropped
     otherwise, with the time the speakers were shown (``slot_dropped`` on
     the entry says which). It is not public again until someone publishes
     it. Its speakers get an email.
@@ -615,6 +616,12 @@ def restore_session(session, actor=None, notify=True):
         reopened = list(
             ChecklistItem.objects.filter(
                 session=session, pk__in=skipped, status=ItemStatus.SKIPPED
+            )
+            # Someone taken off the session while it was cancelled has
+            # nothing to do for it: their items stay closed.
+            .filter(
+                Q(presenter__isnull=True)
+                | Q(presenter__in=session.session_presenters.values("presenter"))
             ).order_by("id")
         )
         for item in reopened:
