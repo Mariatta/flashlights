@@ -433,6 +433,58 @@ class TestGeneralInvitation:
 
 
 @pytest.mark.django_db
+class TestRemovedAndAddedBack:
+    """Removing a presenter closes their open items for the session. Put
+    back and confirmed, they get those items again."""
+
+    def test_their_items_open_again_once_they_are_confirmed(
+        self, conference, enabled, organizer
+    ):
+        session = confirmed_session(conference, speakers=("Ada", "Grace"))
+        ada = session.session_presenters.get(presenter__display_name="Ada").presenter
+        todo = item_for(session, "Send your slides", presenter=ada)
+        waiting = item_for(session, "Sign the release", presenter=ada)
+        block_item(waiting, "waiting on legal")
+        done = item_for(session, "Pick a title", presenter=ada)
+        complete_item(done)
+        by_hand = item_for(session, "Not needed", presenter=ada)
+        skip_item(by_hand)
+
+        skipped = remove_presenter(session.session_presenters.get(presenter=ada))
+        assert skipped == [todo.pk, waiting.pk]
+        add_presenter(session, ada)
+        todo.refresh_from_db()
+        # Not yet: they have not said yes to being back on it.
+        assert todo.status == ItemStatus.SKIPPED
+        invitation = make_invitation(ada, session)
+        send_invitation(invitation)
+        accept_invitation(invitation)
+
+        for item in (todo, waiting, done, by_hand):
+            item.refresh_from_db()
+        assert todo.status == ItemStatus.TODO
+        assert waiting.status == ItemStatus.BLOCKED
+        assert waiting.note == "waiting on legal"
+        assert done.status == ItemStatus.DONE
+        # Skipped before the removal, so not the removal's to reopen.
+        assert by_hand.status == ItemStatus.SKIPPED
+
+    def test_someone_never_removed_gets_nothing_reopened(
+        self, conference, enabled, organizer
+    ):
+        session = make_session(conference, title="Fresh", kind="PANEL")
+        ada = make_presenter(conference, email="ada@example.com")
+        add_presenter(session, ada)
+        item = item_for(session, "Not needed", presenter=ada)
+        skip_item(item)
+        invitation = make_invitation(ada, session)
+        send_invitation(invitation)
+        accept_invitation(invitation)
+        item.refresh_from_db()
+        assert item.status == ItemStatus.SKIPPED
+
+
+@pytest.mark.django_db
 class TestReminders:
     def test_nobody_is_chased_for_a_cancelled_session(
         self, conference, enabled, organizer

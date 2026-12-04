@@ -21,6 +21,7 @@ from .checklists import (
     instantiate_presenter_checklist,
     instantiate_session_checklist,
     reanchor_session,
+    reopen_removed_items,
 )
 from .constants import VIDEO_KINDS, AutoRule, ReadyRule
 from .media import MediaBucket, MediaStorageNotConfigured, uploading_presenter
@@ -77,7 +78,9 @@ def create_presenter_checklists(
     evaluate_items(instantiate_general_checklist(presenter, accepted_at=accepted_at))
     for link in session_presenters:
         created = instantiate_presenter_checklist(link, accepted_at=accepted_at)
-        evaluate_items(created)
+        # Someone taken off the session and put back: what their removal
+        # closed is theirs to do again.
+        evaluate_items(created + reopen_removed_items(link))
 
 
 @receiver(session_confirmed, dispatch_uid="speakers.checklists.on_confirm")

@@ -467,6 +467,9 @@ def remove_presenter(link, actor=None):
     no longer on would still accept. Their open checklist items for this
     session are skipped, so the reminders stop chasing them for it; what
     they did stays done, and their items for other sessions are untouched.
+    The ids go on the entry, with the ones that were blocked, so the items
+    open again if the presenter is put back and confirmed
+    (``checklists.reopen_removed_items``).
     """
     session, presenter = link.session, link.presenter
     with transaction.atomic():
@@ -480,9 +483,13 @@ def remove_presenter(link, actor=None):
             i.is_open for i in Invitation.objects.filter(session=session)
         ):
             session.back_to_draft()
-        skipped = _skip_open_items(
-            ChecklistItem.objects.filter(session=session, presenter=presenter), actor
+        items = ChecklistItem.objects.filter(session=session, presenter=presenter)
+        blocked = list(
+            items.filter(status=ItemStatus.BLOCKED)
+            .order_by("id")
+            .values_list("pk", flat=True)
         )
+        skipped = _skip_open_items(items, actor)
         ActivityLog.record(
             session.conference,
             "session.presenter_removed",
@@ -490,6 +497,7 @@ def remove_presenter(link, actor=None):
             actor=actor,
             presenter_id=presenter.pk,
             skipped_item_ids=skipped,
+            blocked_item_ids=blocked,
         )
     return skipped
 

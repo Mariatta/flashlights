@@ -230,6 +230,45 @@ def instantiate_presenter_checklist(link, accepted_at=None):
     return _settle_readiness(created)
 
 
+def reopen_removed_items(link):
+    """Give a presenter put back on a session the items their removal
+    closed. Returns the items reopened.
+
+    Removing them skipped their open items for the session and listed the
+    ids on the ``session.presenter_removed`` entry. Instantiating the
+    checklist again creates nothing for a line that already has its row,
+    so without this they would come back with those lines closed for good.
+    Only the latest removal counts, only items still skipped, and not the
+    lines of a role they no longer hold.
+    """
+    removal = (
+        ActivityLog.for_target(link.session)
+        .filter(
+            action="session.presenter_removed", data__presenter_id=link.presenter_id
+        )
+        .first()
+    )
+    if removal is None:
+        return []
+    blocked = set(removal.data.get("blocked_item_ids", []))
+    items = list(
+        ChecklistItem.objects.filter(
+            session=link.session,
+            presenter=link.presenter,
+            pk__in=removal.data.get("skipped_item_ids", []),
+            status=ItemStatus.SKIPPED,
+        )
+        .filter(
+            Q(template_item__isnull=True) | Q(template_item__template__role=link.role)
+        )
+        .order_by("id")
+    )
+    for item in items:
+        status = ItemStatus.BLOCKED if item.pk in blocked else ItemStatus.TODO
+        set_item_status(item, status, manual=False)
+    return items
+
+
 def _settle_readiness(created):
     """Re-evaluate a batch once all of it exists.
 

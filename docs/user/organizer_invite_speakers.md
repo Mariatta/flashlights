@@ -193,7 +193,8 @@ otherwise once you place it and publish the schedule.
 
 To take one person off a session and keep the session, use **Remove from
 session** next to their name instead. Their open checklist items for that
-session are skipped.
+session are skipped, and open again if you add them back and they are
+confirmed on it.
 
 A proposal is not cancelled: answer it on the **Proposals** page.
 
