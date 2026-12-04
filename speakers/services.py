@@ -694,6 +694,10 @@ def _confirm_general_acceptances(session, actor):
     cancelled, or was added to it then: the acceptance skipped the session
     while it was off. They get its checklist and the added-to-session
     email, as they would have. Returns the ids of the presenters confirmed."""
+    # A rule ticking a reopened item may already have confirmed the session
+    # through its own copy of it: confirming from a stale draft here would
+    # log and signal the confirmation a second time.
+    session.refresh_from_db(fields=["status"])
     confirmed = []
     for link in (
         session.session_presenters.filter(confirmed_at__isnull=True)

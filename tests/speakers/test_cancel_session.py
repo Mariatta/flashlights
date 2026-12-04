@@ -414,6 +414,31 @@ class TestGeneralInvitation:
         assert "1 presenter(s) who had accepted the event in general" in page
         assert "are now confirmed on it" in page
 
+    def test_a_session_a_rule_already_confirmed_is_not_confirmed_twice(
+        self, conference, off, organizer
+    ):
+        """The restore ticks a required automatic item, which confirms the
+        session, and then reaches a presenter whose general acceptance had
+        skipped it. That second step must not confirm it again."""
+        _, _, invitation = off
+        late = confirmed_session(conference, title="Late", speakers=("Grace",))
+        make_slot(late, start_utc=T0)
+        item = item_for(late, "Session scheduled")
+        type(item).objects.filter(pk=item.pk).update(
+            is_required=True, auto_complete_rule=AutoRule.SESSION_SCHEDULED
+        )
+        cancel_session(late, actor=organizer, notify=False)
+        add_presenter(late, invitation.presenter, is_required=False)
+        accept_invitation(invitation)
+        make_published_slot(late)
+
+        entry = restore_session(late, actor=organizer, notify=False)
+
+        assert entry.data["confirmed_presenter_ids"] == [invitation.presenter_id]
+        actions = list(ActivityLog.for_target(late).values_list("action", flat=True))
+        assert actions.count("session.confirmed") == 1
+        assert "session.confirm_blocked" not in actions
+
     def test_added_to_a_cancelled_session_after_accepting(
         self, conference, off, organizer
     ):
