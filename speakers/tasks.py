@@ -42,6 +42,7 @@ from .emails import (
     upload_notice_recorded,
 )
 from .exports import build_zip, expire_zips, zip_url
+from .lifecycle import latest_cancel_or_restore
 from .media import expire_abandoned_uploads, uploading_presenter
 from .models import (
     ActivityLog,
@@ -385,6 +386,17 @@ def _session_notice(session_id, presenter_id, entry_id):
     return session, presenter, entry
 
 
+def _superseded(session, entry):
+    """Whether the session was cancelled or restored again after ``entry``.
+
+    A task that runs late must not send for an action that is no longer
+    the latest: its email would carry the old note, and its record would
+    then pass for the newer action's, whose own task would skip.
+    """
+    latest = latest_cancel_or_restore(session)
+    return latest is not None and latest.pk != entry.pk
+
+
 @email_task()
 def send_session_cancelled_email_task(session_id, presenter_id, entry_id):
     """Tell one speaker their session was cancelled."""
@@ -394,6 +406,8 @@ def send_session_cancelled_email_task(session_id, presenter_id, entry_id):
     session, presenter, entry = found
     if session.status != SessionStatus.CANCELLED:
         return f"Session {session_id} is no longer cancelled"
+    if _superseded(session, entry):
+        return f"Session {session_id} was cancelled again since"
     if session_notice_recorded(SESSION_CANCELLED_TEMPLATE, entry, presenter, session):
         return f"Cancellation email for session {session_id} was already sent"
     send_session_cancelled_email(session, presenter, note=entry.data.get("note", ""))
@@ -409,6 +423,8 @@ def send_session_restored_email_task(session_id, presenter_id, entry_id):
     session, presenter, entry = found
     if session.status == SessionStatus.CANCELLED:
         return f"Session {session_id} was cancelled again"
+    if _superseded(session, entry):
+        return f"Session {session_id} was restored again since"
     if session_notice_recorded(SESSION_RESTORED_TEMPLATE, entry, presenter, session):
         return f"Restore email for session {session_id} was already sent"
     # Theirs among the items the restore reopened, and still to do: a rule

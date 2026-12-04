@@ -28,7 +28,7 @@ from .constants import (
 )
 from .editions import program_editions
 from .emails import INVITATION_SALT
-from .lifecycle import confirm_session_if_ready
+from .lifecycle import confirm_session_if_ready, latest_cancellation
 from .models import (
     ActivityLog,
     ChecklistItem,
@@ -617,24 +617,6 @@ def cancel_session(session, actor=None, reason="", note="", notify=True):
                 send_session_cancelled_email_task, session, told, entry
             )
     return entry
-
-
-def latest_cancellation(session):
-    """The activity entry of the cancellation the session is under, or None.
-
-    A session cancelled outside ``cancel_session`` (by hand in the admin)
-    leaves no entry. The newest one on record then belongs to an earlier
-    cancellation that was already restored: it says nothing about this one,
-    and the items it lists are not this one's to reopen.
-    """
-    latest = (
-        ActivityLog.for_target(session)
-        .filter(action__in=["session.cancelled", "session.restored"])
-        .first()
-    )
-    if latest is None or latest.action != "session.cancelled":
-        return None
-    return latest
 
 
 def restore_session(session, actor=None, notify=True):

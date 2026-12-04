@@ -74,3 +74,28 @@ def _label(waiting):
     if waiting["presenter"]:
         return f"{waiting['title']} ({waiting['presenter']})"
     return waiting["title"]
+
+
+def latest_cancel_or_restore(session):
+    """The newest ``session.cancelled`` or ``session.restored`` entry of
+    the session, or None: the last time it was taken off or brought back
+    through the portal."""
+    return (
+        ActivityLog.for_target(session)
+        .filter(action__in=["session.cancelled", "session.restored"])
+        .first()
+    )
+
+
+def latest_cancellation(session):
+    """The activity entry of the cancellation the session is under, or None.
+
+    A session cancelled outside ``services.cancel_session`` (by hand in the
+    admin) leaves no entry. The newest one on record then belongs to an
+    earlier cancellation that was already restored: it says nothing about
+    this one, and the items it lists are not this one's to reopen.
+    """
+    latest = latest_cancel_or_restore(session)
+    if latest is None or latest.action != "session.cancelled":
+        return None
+    return latest

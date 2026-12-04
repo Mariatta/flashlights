@@ -1056,6 +1056,47 @@ class TestEmailTasks:
         )
         assert mail.outbox == []
 
+    def test_a_late_task_of_an_earlier_cancellation_sends_nothing(
+        self, conference, enabled, organizer
+    ):
+        """Cancelled with one note, restored, cancelled with another. The
+        first cancellation's task, running late, must not send its note:
+        its record would then stand in for the second's email."""
+        session = confirmed_session(conference)
+        presenter = session.session_presenters.get().presenter
+        first = cancel_session(session, actor=organizer, note="First note")
+        restore_session(session, actor=organizer)
+        second = cancel_session(session, actor=organizer, note="Second note")
+        mail.outbox.clear()
+        assert "cancelled again since" in send_session_cancelled_email_task(
+            session.pk, presenter.pk, first.pk
+        )
+        assert mail.outbox == []
+        assert "Sent cancellation" in send_session_cancelled_email_task(
+            session.pk, presenter.pk, second.pk
+        )
+        (message,) = mail.outbox
+        assert "Second note" in message.body and "First note" not in message.body
+
+    def test_a_late_task_of_an_earlier_restore_sends_nothing(
+        self, conference, enabled, organizer
+    ):
+        session = confirmed_session(conference)
+        presenter = session.session_presenters.get().presenter
+        cancel_session(session, actor=organizer)
+        first = restore_session(session, actor=organizer)
+        cancel_session(session, actor=organizer)
+        second = restore_session(session, actor=organizer)
+        mail.outbox.clear()
+        assert "restored again since" in send_session_restored_email_task(
+            session.pk, presenter.pk, first.pk
+        )
+        assert mail.outbox == []
+        assert "Sent restore" in send_session_restored_email_task(
+            session.pk, presenter.pk, second.pk
+        )
+        assert len(mail.outbox) == 1
+
     def test_each_cancellation_mails_again(self, conference, enabled, organizer, run):
         session = confirmed_session(conference)
         mail.outbox.clear()
