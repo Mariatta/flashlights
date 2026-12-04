@@ -237,11 +237,12 @@ def accept_invitation(invitation):
     except a cancelled one. An invitation to a cancelled session raises
     InvitationError.
     """
-    _refuse_cancelled_session(invitation)
     presenter = invitation.presenter
     # All or nothing: a receiver of ``invitation_accepted`` that fails must
     # not leave the account linked and the session half confirmed.
     with transaction.atomic():
+        _lock_sessions_to_confirm(invitation)
+        _refuse_cancelled_session(invitation)
         user = link_presenter_user(presenter, email=invitation.sent_to)
         now = timezone.now()
         # A general acceptance does not reach a cancelled session: nobody
@@ -286,6 +287,33 @@ def accept_invitation(invitation):
             lambda: enqueue(send_acceptance_email_task, invitation.pk)
         )
     return user
+
+
+def _lock_sessions_to_confirm(invitation):
+    """Hold the rows of the sessions this acceptance may confirm someone
+    on, and read the invitation's own session again under the lock.
+
+    The invitation was loaded before the transaction. A cancellation
+    landing in between would otherwise go unseen: the invitee confirmed,
+    with an open checklist, on a session that is off, never told and with
+    items the cancellation did not skip. ``cancel_session`` takes the same
+    lock, so one of the two waits for the other.
+    """
+    if invitation.session_id is not None:
+        session_ids = [invitation.session_id]
+    else:
+        session_ids = invitation.presenter.session_presenters.filter(
+            confirmed_at__isnull=True
+        ).values_list("session_id", flat=True)
+    # In one order, so two acceptances never wait on each other.
+    locked = {
+        session.pk: session
+        for session in Session.objects.select_for_update()
+        .filter(pk__in=list(session_ids))
+        .order_by("pk")
+    }
+    if invitation.session_id is not None:
+        invitation.session = locked[invitation.session_id]
 
 
 def decline_invitation(invitation):

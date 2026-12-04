@@ -274,7 +274,7 @@ class TestCancelSession:
             restore_session(session, actor=organizer)
         for captured in (queries, again):
             locks = [q["sql"] for q in captured if "FOR UPDATE" in q["sql"]]
-            assert len(locks) == 1 and "speakers_session" in locks[0]
+            assert len(locks) == 1 and 'FROM "speakers_session"' in locks[0]
 
     def test_a_waiting_or_automatic_item_is_skipped_too(
         self, conference, enabled, organizer
@@ -348,6 +348,24 @@ class TestOpenInvitation:
             accept_invitation(invitation)
         assert invitation.session.session_presenters.get().confirmed_at is None
 
+    def test_accepting_sees_a_cancellation_made_since_it_was_loaded(
+        self, invitation, organizer
+    ):
+        """The page loaded the invitation, then the session was cancelled
+        by another request: the acceptance reads the session again, with
+        its row locked, and is refused."""
+        stale = type(invitation).objects.select_related("session").get(pk=invitation.pk)
+        assert stale.session.status == SessionStatus.INVITED
+        cancel_session(invitation.session, actor=organizer)
+        with CaptureQueriesContext(connection) as queries:
+            with pytest.raises(InvitationError, match="session_cancelled"):
+                accept_invitation(stale)
+        assert any(
+            "FOR UPDATE" in q["sql"] and 'FROM "speakers_session"' in q["sql"]
+            for q in queries
+        )
+        assert invitation.session.session_presenters.get().confirmed_at is None
+
     def test_the_link_works_again_once_restored(self, client, invitation, organizer):
         cancel_session(invitation.session, actor=organizer)
         restore_session(invitation.session, actor=organizer)
@@ -379,7 +397,13 @@ class TestGeneralInvitation:
 
     def test_accepting_does_not_reach_the_cancelled_session(self, off):
         off, on, invitation = off
-        accept_invitation(invitation)
+        with CaptureQueriesContext(connection) as queries:
+            accept_invitation(invitation)
+        # Every session it might confirm them on is locked first.
+        assert any(
+            "FOR UPDATE" in q["sql"] and 'FROM "speakers_session"' in q["sql"]
+            for q in queries
+        )
         assert on.session_presenters.get().confirmed_at is not None
         assert off.session_presenters.get().confirmed_at is None
         on.refresh_from_db()
