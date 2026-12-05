@@ -765,6 +765,10 @@ class TestTheOrganizersPages:
         html = client.get(session.get_absolute_url()).content.decode()
         assert "Ada withdrew from this session" in html
         assert "Flight &lt;b&gt;cancelled&lt;/b&gt;" in html
+        assert "Ada wrote:" in html
+        start, end = html.index("<blockquote"), html.index("</blockquote>")
+        quote = html[start:end]
+        assert "bg-warning-subtle" in quote and "Flight &lt;b&gt;" in quote
         still_on = "This session still has an active speaker, so it is still on"
         assert (
             html.index("Flight &lt;b&gt;")

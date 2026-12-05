@@ -123,9 +123,14 @@ open the tab their target lives in.
                         {% blocktranslate with when=link.withdrew_at|date:"j M Y, H:i" %}On {{ when }} UTC.{% endblocktranslate %}
                     </p>
                     {% if link.withdrawal_message %}
-                        <blockquote class="small border-start ps-3 mt-2 mb-0">
-                            {{ link.withdrawal_message|linebreaksbr }}
-                        </blockquote>
+                        <figure class="withdrew-message mt-2 mb-0">
+                            <figcaption class="small fw-semibold text-body-emphasis mb-1">
+                                {% blocktranslate with who=link.presenter.display_name %}{{ who }} wrote:{% endblocktranslate %}
+                            </figcaption>
+                            <blockquote class="bg-warning-subtle text-body-emphasis fst-italic border-start border-warning border-3 rounded-end px-3 py-2 mb-0">
+                                {{ link.withdrawal_message|linebreaksbr }}
+                            </blockquote>
+                        </figure>
                     {% endif %}
                     <p class="text-body-secondary mt-2 mb-0 small">
                         {% trans "This session still has an active speaker, so it is still on the schedule." %}
