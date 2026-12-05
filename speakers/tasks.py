@@ -22,6 +22,7 @@ from .emails import (
     PROPOSAL_REJECTED_TEMPLATE,
     SESSION_CANCELLED_TEMPLATE,
     SESSION_RESTORED_TEMPLATE,
+    WITHDRAWAL_CONFIRMED_TEMPLATE,
     acceptance_email_recorded,
     added_to_session_email_recorded,
     invitation_email_recorded,
@@ -31,6 +32,7 @@ from .emails import (
     send_added_to_session_email,
     send_copresenter_suggestion_email,
     send_invitation_email,
+    send_presenter_withdrew_notice,
     send_proposal_approved_email,
     send_proposal_received_email,
     send_proposal_rejected_email,
@@ -38,6 +40,7 @@ from .emails import (
     send_session_cancelled_email,
     send_session_restored_email,
     send_upload_notice_email,
+    send_withdrawal_confirmation_email,
     session_notice_recorded,
     upload_notice_recorded,
 )
@@ -412,6 +415,45 @@ def send_session_cancelled_email_task(session_id, presenter_id, entry_id):
         return f"Cancellation email for session {session_id} was already sent"
     send_session_cancelled_email(session, presenter, note=entry.data.get("note", ""))
     return f"Sent cancellation email for session {session_id}"
+
+
+@email_task()
+def send_withdrawal_confirmation_email_task(session_id, presenter_id, entry_id):
+    """Tell the speaker who withdrew that we have it."""
+    found = _session_notice(session_id, presenter_id, entry_id)
+    if found is None:
+        return f"Nothing to send for session {session_id}"
+    session, presenter, entry = found
+    if session_notice_recorded(
+        WITHDRAWAL_CONFIRMED_TEMPLATE, entry, presenter, session
+    ):
+        return f"Withdrawal confirmation for session {session_id} was already sent"
+    send_withdrawal_confirmation_email(
+        session, presenter, cancelled=entry.data.get("cancelled", False)
+    )
+    return f"Sent withdrawal confirmation for session {session_id}"
+
+
+@shared_task
+def send_presenter_withdrew_notice_task(session_id, presenter_id, entry_id):
+    """Tell the team and the speaker's liaison that a speaker withdrew."""
+    found = _session_notice(session_id, presenter_id, entry_id)
+    if found is None:
+        return f"Nothing to send for session {session_id}"
+    session, presenter, entry = found
+    # Who was left when they withdrew, not who is left now: a notice sent
+    # late must not name someone who has since withdrawn or been removed.
+    left = entry.data.get("remaining_presenter_ids", [])
+    by_id = Presenter.objects.in_bulk(left)
+    remaining = [by_id[pk] for pk in left if pk in by_id]
+    sent = send_presenter_withdrew_notice(
+        session,
+        presenter,
+        message=entry.message,
+        cancelled=entry.data.get("cancelled", False),
+        remaining=remaining,
+    )
+    return f"Sent withdrawal notice to {sent} recipient(s)"
 
 
 @email_task()

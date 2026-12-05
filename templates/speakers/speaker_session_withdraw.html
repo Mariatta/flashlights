@@ -1,0 +1,79 @@
+{% extends "speakers/_speaker_shell.html" %}
+{% load i18n %}
+{% load django_bootstrap5 %}
+{% block head_title %}
+    {% blocktranslate with title=session.title %}Withdraw from {{ title }}{% endblocktranslate %}
+{% endblock head_title %}
+{% block breadcrumb %}
+    {% url 'speakers:my_sessions' as bc_url %}
+    {% trans "My sessions" as bc_section %}
+    {% trans "Withdraw" as bc_page %}
+    {% include "portal/_breadcrumbs.html" with section=bc_section section_url=bc_url page=bc_page %}
+{% endblock breadcrumb %}
+{% block sidebar %}
+    {% include "speakers/_speaker_rail.html" with active="sessions" %}
+{% endblock sidebar %}
+{% block content %}
+    <h1 class="h3 mb-1">
+        {% trans "Withdraw from this session?" %}
+    </h1>
+    <p class="text-body-secondary">
+        {{ session.title }} · {{ session.kind.name }}
+        {% if slot %}
+            · {{ slot.start_utc|date:"D j M H:i" }} UTC
+        {% endif %}
+    </p>
+    <div class="col-lg-8">
+        <p>
+            {% trans "Plans change, and we would rather hear it from you, however late. Thank you for telling us." %}
+        </p>
+        {% if remaining %}
+            <div class="alert alert-warning" id="withdraw-co-presenters">
+                {% blocktranslate count counter=remaining|length with names=remaining_names %}Because there is still an active co-presenter ({{ names }}), the session stays on the program.{% plural %}Because there are still active co-presenters ({{ names }}), the session stays on the program.{% endblocktranslate %}
+                {% trans "If you want it cancelled for the other speakers as well, leave that note in the message below, and the organizing team will cancel it for you." %}
+            </div>
+        {% endif %}
+        <div class="card mb-3">
+            <div class="card-body">
+                <h2 class="h6">
+                    {% trans "What happens" %}
+                </h2>
+                <ul class="mb-0" id="withdraw-effects">
+                    {% if remaining %}
+                        <li>
+                            {% trans "The organizing team is emailed now, and decides whether to take you off the session or cancel it." %}
+                        </li>
+                        <li>
+                            {% trans "You get no more reminders about your to-dos for it." %}
+                        </li>
+                        <li>
+                            {% trans "Only this session is affected." %}
+                        </li>
+                    {% else %}
+                        <li>
+                            {% trans "The session is taken off the schedule and the calendar feeds immediately." %}
+                        </li>
+                        <li>
+                            {% trans "The organizing team is emailed now, so they can update the schedule." %}
+                        </li>
+                        <li>
+                            {% trans "Only this session is cancelled." %}
+                        </li>
+                    {% endif %}
+                    <li>
+                        {% trans "You cannot undo this here. If things change, write to the team and they can put it back." %}
+                    </li>
+                </ul>
+            </div>
+        </div>
+        <form method="post">
+            {% csrf_token %}
+            {% bootstrap_form form %}
+            <button class="btn btn-danger" type="submit">
+                <i class="icon-log-out"></i> {% trans "Withdraw from this session" %}
+            </button>
+            <a href="{% url 'speakers:my_session_detail' session.slug %}"
+               class="btn btn-link">{% trans "Stay on it" %}</a>
+        </form>
+    </div>
+{% endblock content %}

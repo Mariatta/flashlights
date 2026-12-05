@@ -12,6 +12,7 @@ from django.contrib.sites.models import Site
 from django.core import signing
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.text import get_text_list
 
 from common.markdown_emails import MarkdownEmailRenderer, add_email_chrome
 from common.models import SentEmail, SentEmailStatus
@@ -21,11 +22,12 @@ from common.send_emails import send_email
 from .constants import (
     MANAGE_PROGRAM,
     SPEAKER_EMAIL_STATES,
+    SPEAKER_WITHDREW_EMAIL_STATE,
     AnswerVisibility,
     QuestionKind,
     SessionStatus,
 )
-from .models import MediaAsset, ProposalAnswer, SpeakerSettings
+from .models import MediaAsset, ProposalAnswer, ScheduleSlot, SpeakerSettings
 from .people import user_label
 from .rooms import Locations
 
@@ -37,6 +39,8 @@ PROPOSAL_RECEIVED_TEMPLATE = "emails/speakers/proposal_received.md"
 PROPOSAL_APPROVED_TEMPLATE = "emails/speakers/proposal_approved.md"
 PROPOSAL_REJECTED_TEMPLATE = "emails/speakers/proposal_rejected.md"
 SESSION_CANCELLED_TEMPLATE = "emails/speakers/session_cancelled.md"
+WITHDRAWAL_CONFIRMED_TEMPLATE = "emails/speakers/withdrawal_confirmed.md"
+PRESENTER_WITHDREW_TEMPLATE = "emails/speakers/presenter_withdrew_for_organizers.md"
 SESSION_RESTORED_TEMPLATE = "emails/speakers/session_restored.md"
 # The web and the worker keep their own clocks.
 RECORD_CLOCK_SLACK = timedelta(minutes=1)
@@ -524,7 +528,12 @@ def presenter_email_context(presenter):
                 "kind": link.session.kind.name,
                 "role": link.role.name.lower(),
                 "starts": slot.start_utc.astimezone(presenter.tzinfo) if slot else None,
-                "state": SPEAKER_EMAIL_STATES.get(link.session.speaker_state),
+                "state": (
+                    SPEAKER_EMAIL_STATES.get(link.session.speaker_state)
+                    # Still on the program, with others: what they are
+                    # told is that they left it.
+                    or (SPEAKER_WITHDREW_EMAIL_STATE if link.has_withdrawn else None)
+                ),
             }
         )
     return {
@@ -772,3 +781,65 @@ def send_session_restored_email(session, presenter, time_removed=False, reopened
         },
         reply_to=team_reply_to(session.conference),
     )
+
+
+def send_withdrawal_confirmation_email(session, presenter, cancelled):
+    """To the speaker who withdrew: we have it, and what it did.
+    ``cancelled`` says they were the last one on it, so it is off the
+    program; otherwise the team decides what happens next."""
+    send_email(
+        f"{settings.ACCOUNT_EMAIL_SUBJECT_PREFIX}You have withdrawn from "
+        f"{session.title}",
+        [presenter.email],
+        markdown_template=WITHDRAWAL_CONFIRMED_TEMPLATE,
+        context={
+            "presenter": presenter,
+            "conference": session.conference,
+            "session": session,
+            "cancelled": cancelled,
+            "dashboard_url": absolute_url(reverse("speakers:my_dashboard")),
+        },
+        reply_to=team_reply_to(session.conference),
+    )
+
+
+def send_presenter_withdrew_notice(session, presenter, message, cancelled, remaining):
+    """Tell the team, and the speaker's liaison, that a speaker withdrew
+    from an accepted session, so they can follow up: who, from what, when
+    it is scheduled, what it did to the session and what they wrote.
+    Returns the number of recipients."""
+    recipients = organizer_inbox(session.conference, presenter)
+    if not recipients:
+        return 0
+    slot = (
+        ScheduleSlot.objects.filter(session=session)
+        .select_related("room", "room__venue")
+        .first()
+    )
+    locations = Locations(session.conference)
+    send_email(
+        f"{settings.ACCOUNT_EMAIL_SUBJECT_PREFIX}A speaker withdrew: {session.title}",
+        recipients,
+        markdown_template=PRESENTER_WITHDREW_TEMPLATE,
+        context={
+            "presenter": presenter,
+            "conference": session.conference,
+            "session": session,
+            # Their words, shown as words: see ``as_written``.
+            "title": as_written(session.title),
+            "speaker": as_written(presenter.display_name),
+            "cancelled": cancelled,
+            "remaining": get_text_list(
+                [as_written(p.display_name) for p in remaining], "and"
+            ),
+            "several": len(remaining) > 1,
+            "starts": slot.start_utc.astimezone(locations.tz) if slot else None,
+            "where": locations(slot.start_utc, slot.room) if slot else "",
+            "timezone": str(locations.tz),
+            # A literal block, as a co-presenter suggestion's note is: no
+            # links, headings or markup of theirs reach the organizers.
+            "note": message.replace(FENCE, "'" * 3).strip(),
+            "session_url": absolute_url(session.get_absolute_url()),
+        },
+    )
+    return len(recipients)

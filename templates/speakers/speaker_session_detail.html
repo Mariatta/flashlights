@@ -58,8 +58,25 @@ upload action open the tab their target lives in.
                href="{% url 'speakers:my_session_edit' session.slug %}">
                 <i class="icon-pen"></i> {% trans "Edit details" %}
             </a>
+            {% if can_withdraw %}
+                <a class="btn btn-outline-danger"
+                   id="withdraw"
+                   href="{% url 'speakers:my_session_withdraw' session.slug %}">
+                    <i class="icon-log-out"></i> {% trans "Withdraw from this session" %}
+                </a>
+            {% endif %}
         </div>
     </div>
+    {% if session.status == "CANCELLED" %}
+        <div class="alert alert-secondary" id="cancelled-notice">
+            {% trans "This session is cancelled and off the program. There is nothing more for you to do for it." %}
+        </div>
+    {% elif link.has_withdrawn %}
+        <div class="alert alert-warning" id="withdrew-notice">
+            {% blocktranslate with when=link.withdrew_at|date:"j M Y, H:i" %}You withdrew from this session on {{ when }} UTC.{% endblocktranslate %}
+            {% trans "The organizing team has been told and decides what happens to the session. You get no more reminders about its to-dos." %}
+        </div>
+    {% endif %}
     {# At a glance: what is theirs to do, each tile a link to its section. #}
     <div class="row g-2 mb-4" id="glance">
         <div class="col-6 col-lg">

@@ -592,9 +592,7 @@ def new_shared_files(presenter, *, media_on=None, told=None):
     if told is None:
         told = told_files(presenter.conference)
     already = told.get(presenter.pk, set())
-    links = presenter.session_presenters.filter(
-        confirmed_at__isnull=False
-    ).select_related("session")
+    links = presenter.session_presenters.still_speaking().select_related("session")
     sessions = sorted(
         {
             link.session

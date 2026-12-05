@@ -146,6 +146,12 @@ SPEAKER_EMAIL_STATES = {
     )
 }
 
+# A speaker who withdrew from a session others are still giving: the
+# session's own status has not changed, so these say what theirs is, on
+# their pages and in the emails' list of sessions, until the team acts.
+SPEAKER_WITHDREW_LABEL = "You withdrew; the team will be in touch"
+SPEAKER_WITHDREW_EMAIL_STATE = "you withdrew"
+
 
 # Decisions that are the proposer's own to change: they may edit these and
 # send them again, and only a pending one counts towards the cap.
