@@ -14,6 +14,7 @@ from collections import defaultdict
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Exists, OuterRef
 from django.urls import reverse
 from django.utils import timezone
 
@@ -126,9 +127,19 @@ def send_checklist_digests(conference, now=None):
         )
         # A cancelled session's open items are skipped when it is cancelled;
         # one opened by hand afterwards is still nobody's to be chased for.
-        .exclude(session__status=SessionStatus.CANCELLED).select_related(
-            "presenter", "session", "assignee", "team"
-        )
+        .exclude(session__status=SessionStatus.CANCELLED)
+        # Whether the item's presenter has withdrawn from its session:
+        # they are no longer chased for it, though the item stays open
+        # until an organizer takes them off the session.
+        .annotate(
+            presenter_withdrew=Exists(
+                SessionPresenter.objects.filter(
+                    session=OuterRef("session"),
+                    presenter=OuterRef("presenter"),
+                    withdrew_at__isnull=False,
+                )
+            )
+        ).select_related("presenter", "session", "assignee", "team")
     )
     emails = DigestCount(0)
     emails += _speaker_digests(conference, items, now, sent)
@@ -142,7 +153,11 @@ def send_checklist_digests(conference, now=None):
 def _speaker_digests(conference, items, now, sent):
     by_presenter = defaultdict(list)
     for item in items:
-        if item.owner == ItemOwner.SPEAKER and item.presenter_id is not None:
+        if (
+            item.owner == ItemOwner.SPEAKER
+            and item.presenter_id is not None
+            and not item.presenter_withdrew
+        ):
             by_presenter[item.presenter].append(item)
     # A presenter with a new file and nothing due still hears from us. The
     # edition's switch and who has been told what are read once, not once

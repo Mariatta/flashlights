@@ -15,6 +15,11 @@ UNCONFIRMED_MARK = mark_safe(
     ' <i class="icon-clock text-secondary" title="Not yet confirmed"></i>'
 )
 
+# Next to the status of a session one of its speakers withdrew from.
+WITHDREW_BADGE = mark_safe(
+    '<span class="badge text-bg-warning">Speaker withdrew</span>'
+)
+
 # A confirmed session is light green, short of a published one's solid
 # green, so it no longer reads as a grey draft.
 CONFIRMED_BADGE = "bg-success-subtle text-success-emphasis border border-success"
@@ -79,7 +84,14 @@ class SessionTable(tables.Table):
         )
 
     def render_status(self, record):
-        return status_badge(record)
+        badge = status_badge(record)
+        # A speaker said they can no longer do it and is still on it: the
+        # organizers' to act on, unless the session is off anyway.
+        if record.status != SessionStatus.CANCELLED and any(
+            link.has_withdrawn for link in record.presenter_links
+        ):
+            return format_html("{} {}", badge, WITHDREW_BADGE)
+        return badge
 
     def render_slot(self, record):
         slot = getattr(record, "slot", None)

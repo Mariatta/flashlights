@@ -184,6 +184,8 @@ Once you are on the program, the **Speaking** menu opens your speaker area.
   If the team cancels one of your sessions you get an email at once, the
   session shows as **Cancelled**, and its open to-dos are closed. If it is
   brought back you get an email too, and those to-dos open again.
+  If you can no longer give a session, see
+  [Withdrawing from a session](#withdrawing-from-a-session).
 - **My speaker checklist:** everything we need from you, and everything we are
   doing for you. See below.
 - **My speaker profile:** your display name, bio, headshot, location, timezone
@@ -249,6 +251,39 @@ have more than one session.
 
 We send you one reminder email when items are due within 7, 3 and 1 days, so
 you do not have to keep the checklist open.
+
+### Withdrawing from a session
+
+Plans change: you fall ill, a flight is cancelled, something comes up. If
+you can no longer give a session you were accepted on, tell us through
+the portal, however late; we would much rather know. You can do it any
+time until the session ends.
+
+1. Open the session from **My sessions**.
+2. On the **Overview** tab, under the co-presenters, choose **Withdraw
+   from this session**.
+3. The next page says what will happen. Add a **Message to the team** if
+   you like (what happened, or who could give the session instead), and
+   choose **Withdraw from this session**.
+
+What happens depends on who else is on the session:
+
+- **You are the only one on it:** the session is cancelled. It leaves the
+  public schedule and the calendar feeds right away, and its open to-dos
+  are closed.
+- **Others are on it too:** the session stays on the program for now, and
+  the organizing team decides whether to take you off it or cancel it.
+  Your dashboard shows **You withdrew; the team will be in touch** until
+  they do, and you get no more reminders about your to-dos for it.
+
+Either way the organizing team is emailed at once, with your message, and
+you get an email confirming it. Your other sessions are not affected.
+
+You cannot take a withdrawal back yourself. If things change, reply to
+that email and the team can put the session, or you, back.
+
+This is for a session that was accepted. A proposal that is still
+waiting for an answer is withdrawn from **My proposals** instead.
 
 ## Your information
 

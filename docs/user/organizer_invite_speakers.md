@@ -200,6 +200,36 @@ confirmed on it.
 
 A proposal is not cancelled: answer it on the **Proposals** page.
 
+## When a speaker withdraws
+
+A speaker can withdraw from a session they were accepted on, from the
+session's page in their speaker area, any time until the session ends.
+You are emailed at once: the Speaker team address when it is set
+(otherwise everyone who runs the program), and the speaker's liaison. The
+email says who withdrew, from which session and when it is scheduled, and
+carries the message they wrote, if any. The speaker gets a confirmation.
+
+What it does depends on who else is on the session:
+
+- **They were the only one on it:** the session is cancelled at once, the
+  same as when you cancel it: off the public schedule, its open checklist
+  items skipped. Its page says who cancelled it and shows their message as
+  the reason. If someone else can give it, add them and choose **Restore**.
+  Restoring also puts the speaker who withdrew back on it; use **Remove
+  from session** if they should not be.
+- **Others are still on it:** nothing changes on the program. The session
+  gets a **Speaker withdrew** badge in the **Sessions** list, and its page
+  shows who withdrew, when, and their message, with two choices: **Remove
+  from session**, which keeps the session with the others and skips that
+  speaker's open checklist items, or **Cancel this session**. Until you
+  choose, they stay listed on the session, also on the public program;
+  their checklist items stay open but they are no longer reminded about
+  them. The other speakers are not emailed about the withdrawal.
+
+A speaker cannot take a withdrawal back themselves: they write to you.
+There is no button to clear the flag and keep them on the session; if
+they change their mind, remove them and add them again.
+
 ## Tips
 
 - Invite from the presenter page rather than typing addresses into the email

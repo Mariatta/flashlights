@@ -2,6 +2,8 @@
 {% comment %}
 What the session's state means to the speaker, as one badge. Params:
     session — the Session
+    link — optional, the speaker's own SessionPresenter on it: a second
+        badge says they withdrew, while the team has not yet acted on it
 A proposal says so and points at the page where it can be withdrawn, or
 says it was withdrawn; an accepted session says whether it is arranged,
 scheduled or public.
@@ -12,3 +14,6 @@ scheduled or public.
     {% endif %}
     {{ session.speaker_status }}
 </span>
+{% if link.has_withdrawn and session.status != "CANCELLED" %}
+    <span class="badge text-bg-warning">{% trans "You withdrew; the team will be in touch" %}</span>
+{% endif %}

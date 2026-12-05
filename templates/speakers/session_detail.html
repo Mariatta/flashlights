@@ -111,6 +111,41 @@ open the tab their target lives in.
             </div>
         </div>
     {% endif %}
+    {% for link in withdrawn_links %}
+        <div class="card border-warning mb-3 withdrew-notice">
+            <div class="card-body d-flex flex-wrap align-items-center gap-3">
+                <div class="flex-grow-1">
+                    <h2 class="h6 text-body-emphasis mb-1">
+                        <i class="icon-log-out text-warning-emphasis"></i>
+                        {% blocktranslate with who=link.presenter.display_name %}{{ who }} withdrew from this session{% endblocktranslate %}
+                    </h2>
+                    <p class="text-body-secondary mb-0 small">
+                        {% blocktranslate with when=link.withdrew_at|date:"j M Y, H:i" %}On {{ when }} UTC.{% endblocktranslate %}
+                        {% trans "Others are still on it, so nothing has changed: it is where it was on the schedule, and they are still listed on it. They get no more reminders about its checklist." %}
+                        {% if perms.speakers.manage_program %}
+                            {% trans "Remove them from the session, or cancel it." %}
+                        {% endif %}
+                    </p>
+                    {% if link.withdrawal_message %}
+                        <blockquote class="small border-start ps-3 mt-2 mb-0">
+                            {{ link.withdrawal_message|linebreaksbr }}
+                        </blockquote>
+                    {% endif %}
+                </div>
+                {% if perms.speakers.manage_program %}
+                    <form method="post"
+                          action="{% url 'speakers:session_remove_presenter' session.slug link.pk %}">
+                        {% csrf_token %}
+                        <button class="btn btn-sm btn-primary" type="submit">
+                            {% trans "Remove from session" %}
+                        </button>
+                    </form>
+                    <a class="btn btn-sm btn-outline-danger"
+                       href="{% url 'speakers:session_cancel' session.slug %}">{% trans "Cancel this session" %}</a>
+                {% endif %}
+            </div>
+        </div>
+    {% endfor %}
     {% if proposal %}
         <div class="card border-primary-subtle mb-3">
             <div class="card-body d-flex flex-wrap align-items-center gap-3">
@@ -445,6 +480,9 @@ open the tab their target lives in.
                                                 <span class="badge text-bg-light border">{{ link.role.name }}</span>
                                                 {% if not link.is_required %}
                                                     <span class="badge text-bg-light border">{% trans "optional" %}</span>
+                                                {% endif %}
+                                                {% if link.has_withdrawn %}
+                                                    <span class="badge text-bg-warning">{% blocktranslate with when=link.withdrew_at|date:"j M" %}withdrew {{ when }}{% endblocktranslate %}</span>
                                                 {% endif %}
                                             </span>
                                             {% if link.is_confirmed %}

@@ -378,6 +378,11 @@ urlpatterns = [
         name="my_session_edit",
     ),
     path(
+        "me/sessions/<slug:slug>/withdraw/",
+        views.SpeakerSessionWithdrawView.as_view(),
+        name="my_session_withdraw",
+    ),
+    path(
         "me/sessions/<slug:slug>/suggest/",
         views.SuggestCoPresenterView.as_view(),
         name="my_session_suggest",

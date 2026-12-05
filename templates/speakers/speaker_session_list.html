@@ -55,7 +55,7 @@
                         </div>
                     </div>
                     <div class="d-flex flex-wrap align-items-center gap-2">
-                        {% include "speakers/_speaker_session_status.html" with session=link.session %}
+                        {% include "speakers/_speaker_session_status.html" with session=link.session link=link %}
                         {% if not link.session.is_public and not link.session.is_a_proposal %}
                             <span class="badge text-bg-secondary">{% trans "Not yet public" %}</span>
                         {% endif %}

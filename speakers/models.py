@@ -1847,6 +1847,18 @@ class SessionPresenter(TimestampedModel):
         "has accepted.",
     )
     confirmed_at = models.DateTimeField(null=True, blank=True)
+    # The presenter said they can no longer do it while others are still on
+    # the session: a flag for the organizers, who then take them off it or
+    # cancel it. The last one withdrawing cancels the session instead.
+    withdrew_at = models.DateTimeField(null=True, blank=True, editable=False)
+    withdrawal_message = models.TextField(
+        blank=True,
+        # A database default, so the release before this column can still
+        # add a presenter while the new one rolls out.
+        db_default="",
+        editable=False,
+        help_text="What the presenter wrote to the team when withdrawing.",
+    )
 
     class Meta:
         ordering = ["order", "id"]
@@ -1888,6 +1900,10 @@ class SessionPresenter(TimestampedModel):
     @property
     def is_confirmed(self):
         return self.confirmed_at is not None
+
+    @property
+    def has_withdrawn(self):
+        return self.withdrew_at is not None
 
     def confirm(self, when=None):
         """Record the presenter's acceptance."""

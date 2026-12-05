@@ -50,11 +50,13 @@ from .tasks import (
     send_acceptance_email_task,
     send_added_to_session_email_task,
     send_invitation_email_task,
+    send_presenter_withdrew_notice_task,
     send_proposal_approved_email_task,
     send_proposal_received_email_task,
     send_proposal_rejected_email_task,
     send_session_cancelled_email_task,
     send_session_restored_email_task,
+    send_withdrawal_confirmation_email_task,
 )
 
 logger = logging.getLogger(__name__)
@@ -574,11 +576,12 @@ def cancel_refusal(session):
 def session_speakers(session):
     """Who is told when the session is cancelled or restored: the presenters
     who said yes. Someone added or invited who has not answered was never
-    told it was happening."""
+    told it was happening, and someone who withdrew from it has already
+    left: they got their own email then."""
     return [
         link.presenter
         for link in session.session_presenters.filter(
-            confirmed_at__isnull=False
+            confirmed_at__isnull=False, withdrew_at__isnull=True
         ).select_related("presenter")
     ]
 
@@ -806,6 +809,100 @@ def _queue_session_emails(task, session, presenter_ids, entry):
         transaction.on_commit(
             lambda p=presenter_id: enqueue(task, session.pk, p, entry.pk)
         )
+
+
+# ---- A speaker withdrawing from a session they were accepted on -------------
+
+
+def session_ended(session, now=None):
+    """Whether the session has taken place: by the time its speakers were
+    shown, else by where the working schedule has it. One with no time
+    yet has not."""
+    slot = (
+        PublishedSlot.objects.filter(session=session).first()
+        or ScheduleSlot.objects.filter(session=session).first()
+    )
+    return slot is not None and slot.end_utc <= (now or timezone.now())
+
+
+def withdrawal_refusal(link, now=None):
+    """Why this presenter cannot withdraw from the session, or an empty
+    string when they can: any time until it ends, however late."""
+    session = link.session
+    if session.is_a_proposal:
+        return "This is still a proposal: withdraw it from My proposals."
+    if session.status == SessionStatus.CANCELLED:
+        return "This session is already cancelled."
+    if link.has_withdrawn:
+        return "You have already withdrawn from this session."
+    if session_ended(session, now):
+        return "This session has already taken place."
+    return ""
+
+
+def remaining_speakers(link):
+    """Who would still be on the session without this presenter: everyone
+    else on it who has not withdrawn too."""
+    return [
+        other.presenter
+        for other in link.session.session_presenters.exclude(pk=link.pk)
+        .filter(withdrew_at__isnull=True)
+        .select_related("presenter")
+    ]
+
+
+def withdraw_from_session(link, actor=None, message="", now=None):
+    """A presenter says they can no longer do a session they were accepted
+    on. Returns the activity entry.
+
+    The last one on it cancels it at once (``cancelled`` on the entry): it
+    leaves the public program and its open items are skipped, as when an
+    organizer cancels, and an organizer can restore it. While anyone else
+    is still on it, nothing changes but a flag on this presenter's link:
+    the organizers are the ones to take them off it or to cancel it. Their
+    items stay open meanwhile, and the reminders stop chasing them for it.
+
+    Either way the team, with this presenter's liaison, is emailed at once
+    with ``message``, and the presenter gets a confirmation.
+    """
+    session = link.session
+    with transaction.atomic():
+        _lock_session(session)
+        try:
+            # Under the lock: a double click, or an organizer taking them
+            # off the session in the meantime.
+            link.refresh_from_db(fields=["withdrew_at"])
+        except SessionPresenter.DoesNotExist:
+            raise SessionError("You are no longer on this session.") from None
+        refusal = withdrawal_refusal(link, now)
+        if refusal:
+            raise SessionError(refusal)
+        cancelled = not remaining_speakers(link)
+        if cancelled:
+            # Their own email says they withdrew; nobody else is on it to
+            # be told it is off.
+            cancel_session(session, actor=actor, reason=message, notify=False)
+        else:
+            link.withdrew_at = now or timezone.now()
+            link.withdrawal_message = message
+            link.save(update_fields=["withdrew_at", "withdrawal_message"])
+        entry = ActivityLog.record(
+            session.conference,
+            "session.presenter_withdrew",
+            target=session,
+            actor=actor,
+            message=message,
+            presenter_id=link.presenter_id,
+            cancelled=cancelled,
+        )
+        for task in (
+            send_presenter_withdrew_notice_task,
+            send_withdrawal_confirmation_email_task,
+        ):
+            transaction.on_commit(
+                lambda t=task: enqueue(t, session.pk, link.presenter_id, entry.pk)
+            )
+    return entry
 
 
 # ---- Proposals: people asking to give a session -----------------------------

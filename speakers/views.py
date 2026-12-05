@@ -92,6 +92,7 @@ from .forms import (
     SessionPresenterRoleForm,
     SessionTypeForm,
     SessionVideoForm,
+    SessionWithdrawForm,
     SpeakerOnboardingForm,
     SpeakerProfileForm,
     SpeakerSessionForm,
@@ -195,6 +196,7 @@ from .services import (
     presenter_added_to_session,
     proposals_open,
     reject_proposal,
+    remaining_speakers,
     remove_presenter,
     resolve_invitation,
     restore_session,
@@ -202,7 +204,9 @@ from .services import (
     send_invitation,
     session_speakers,
     submit_proposal,
+    withdraw_from_session,
     withdraw_proposal,
+    withdrawal_refusal,
 )
 from .tables import PresenterDataTable, PresenterTable, SessionTable
 from .tasks import send_copresenter_suggestion_task
@@ -390,6 +394,13 @@ class SessionDetailView(SessionScopedMixin, DetailView):
             if self.object.status == SessionStatus.CANCELLED
             else None
         )
+        # Speakers who said they can no longer do it and are still on it:
+        # the organizers' to act on, unless the session is off anyway.
+        context["withdrawn_links"] = [
+            link
+            for link in self.object.presenter_links
+            if link.has_withdrawn and self.object.status != SessionStatus.CANCELLED
+        ]
         context["add_presenter_form"] = SessionPresenterForm(session=self.object)
         roles = list(
             self.object.kind.roles.filter(is_active=True).order_by("sort_order", "name")
@@ -1798,6 +1809,7 @@ class SpeakerSessionDetailView(SpeakerSessionMixin, TemplateView):
                 "team_files": team_files(session) if media_on else [],
                 "line_titles": line_titles(session) if media_on else {},
                 "auto_transcribe": media_on and auto_transcribe(self.conference),
+                "can_withdraw": not withdrawal_refusal(link),
             }
         )
         # The strip under the title: their to-dos, counted from the list
@@ -1864,6 +1876,71 @@ class SpeakerSessionUpdateView(SpeakerSessionMixin, UpdateView):
             presenter=self.presenter
         ).select_related("presenter")
         return context
+
+
+class SpeakerSessionWithdrawView(SpeakerSessionMixin, View):
+    """Withdraw from an accepted session: a page saying what will happen,
+    then the POST. Open until the session ends, however late."""
+
+    template_name = "speakers/speaker_session_withdraw.html"
+
+    def get_link(self):
+        session = self.get_session()
+        link = session.session_presenters.select_related("presenter").get(
+            presenter=self.presenter
+        )
+        link.session = session
+        return link
+
+    def get(self, request, slug):
+        link = self.get_link()
+        refusal = withdrawal_refusal(link)
+        if refusal:
+            messages.error(request, refusal)
+            return redirect("speakers:my_session_detail", slug=link.session.slug)
+        return self.render(link, SessionWithdrawForm())
+
+    def post(self, request, slug):
+        link = self.get_link()
+        session = link.session
+        form = SessionWithdrawForm(request.POST)
+        if not form.is_valid():
+            return self.render(link, form)
+        try:
+            entry = withdraw_from_session(
+                link, actor=request.user, message=form.cleaned_data["message"]
+            )
+        except SessionError as error:
+            messages.error(request, str(error))
+            return redirect("speakers:my_session_detail", slug=session.slug)
+        if entry.data["cancelled"]:
+            note = "It is cancelled and off the program."
+        else:
+            note = "It stays on the program for now, and the team decides what next."
+        messages.success(
+            request,
+            f"You have withdrawn from “{session.title}”. {note} The organizing "
+            "team has been told and will be in touch.",
+        )
+        return redirect("speakers:my_dashboard")
+
+    def render(self, link, form):
+        session = link.session
+        remaining = remaining_speakers(link)
+        return render(
+            self.request,
+            self.template_name,
+            {
+                "session": session,
+                "link": link,
+                "form": form,
+                "conference": self.conference,
+                "presenter": self.presenter,
+                "remaining": remaining,
+                "remaining_names": ", ".join(p.display_name for p in remaining),
+                "slot": getattr(session, "published_slot", None),
+            },
+        )
 
 
 class SuggestCoPresenterView(SpeakerSessionMixin, View):
