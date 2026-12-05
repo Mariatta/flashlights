@@ -47,6 +47,7 @@ from .constants import (
     SLUG_BASE_LENGTH,
     SLUG_MAX_LENGTH,
     SPEAKER_STATUS_LABELS,
+    SPEAKER_WITHDREW_LABEL,
     UNACCEPTED_STATUSES,
     AnswerVisibility,
     AssigneeDefault,
@@ -1904,6 +1905,9 @@ class SessionPresenter(TimestampedModel):
     @property
     def has_withdrawn(self):
         return self.withdrew_at is not None
+
+    #: What the speaker's own pages call a link they withdrew from.
+    withdrew_label = SPEAKER_WITHDREW_LABEL
 
     def confirm(self, when=None):
         """Record the presenter's acceptance."""

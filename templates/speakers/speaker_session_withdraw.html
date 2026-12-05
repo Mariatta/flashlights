@@ -35,7 +35,7 @@
                 <ul class="mb-0" id="withdraw-effects">
                     {% if remaining %}
                         <li>
-                            {% blocktranslate with names=remaining_names %}The session stays on the program for now, because others are still on it: {{ names }}.{% endblocktranslate %}
+                            {% blocktranslate with names=remaining_names %}The session stays on the program for now, because others are still giving it: {{ names }}.{% endblocktranslate %}
                         </li>
                         <li>
                             {% trans "The organizing team is emailed now, and decides whether to take you off the session or cancel it." %}
@@ -45,7 +45,7 @@
                         </li>
                     {% else %}
                         <li>
-                            {% trans "You are the only one on it, so the session is cancelled: it leaves the public schedule and the calendar feeds right away." %}
+                            {% trans "Nobody else has confirmed on it, so the session is cancelled: it leaves the public schedule and the calendar feeds right away." %}
                         </li>
                         <li>
                             {% trans "The organizing team is emailed now, so they can update the schedule." %}

@@ -268,10 +268,10 @@ time until the session ends.
 
 What happens depends on who else is on the session:
 
-- **You are the only one on it:** the session is cancelled. It leaves the
+- **Nobody else has confirmed on it:** the session is cancelled. It leaves the
   public schedule and the calendar feeds right away, and its open to-dos
   are closed.
-- **Others are on it too:** the session stays on the program for now, and
+- **Others are giving it too:** the session stays on the program for now, and
   the organizing team decides whether to take you off it or cancel it.
   Your dashboard shows **You withdrew; the team will be in touch** until
   they do, and you get no more reminders about your to-dos for it.

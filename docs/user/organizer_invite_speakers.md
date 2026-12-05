@@ -211,13 +211,14 @@ carries the message they wrote, if any. The speaker gets a confirmation.
 
 What it does depends on who else is on the session:
 
-- **They were the only one on it:** the session is cancelled at once, the
+- **Nobody else had confirmed on it:** the session is cancelled at once,
+  also when you had added or invited someone who has not answered yet, the
   same as when you cancel it: off the public schedule, its open checklist
   items skipped. Its page says who cancelled it and shows their message as
   the reason. If someone else can give it, add them and choose **Restore**.
   Restoring also puts the speaker who withdrew back on it; use **Remove
   from session** if they should not be.
-- **Others are still on it:** nothing changes on the program. The session
+- **Others have confirmed on it:** nothing changes on the program. The session
   gets a **Speaker withdrew** badge in the **Sessions** list, and its page
   shows who withdrew, when, and their message, with two choices: **Remove
   from session**, which keeps the session with the others and skips that

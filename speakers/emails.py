@@ -21,6 +21,7 @@ from common.send_emails import send_email
 from .constants import (
     MANAGE_PROGRAM,
     SPEAKER_EMAIL_STATES,
+    SPEAKER_WITHDREW_EMAIL_STATE,
     AnswerVisibility,
     QuestionKind,
     SessionStatus,
@@ -530,7 +531,7 @@ def presenter_email_context(presenter):
                     SPEAKER_EMAIL_STATES.get(link.session.speaker_state)
                     # Still on the program, with others: what they are
                     # told is that they left it.
-                    or ("you withdrew" if link.has_withdrawn else None)
+                    or (SPEAKER_WITHDREW_EMAIL_STATE if link.has_withdrawn else None)
                 ),
             }
         )

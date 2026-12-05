@@ -83,9 +83,9 @@ for community apps is marked **Breaking**.
   now a speaker who could no longer give a session had to write an email.
   Their session page now has "Withdraw from this session", any time until
   the session ends. A page says what will happen first, with room for a
-  message to the team. When they are the only one on the session it is
-  cancelled at once: off the public schedule, its open checklist items
-  skipped, and an organizer can restore it. When others are on it too,
+  message to the team. When nobody else has confirmed on the session it
+  is cancelled at once: off the public schedule, its open checklist items
+  skipped, and an organizer can restore it. When others have confirmed on it too,
   nothing changes on the program: the session gets a "Speaker withdrew"
   badge in the Sessions list and a notice on its page with the speaker's
   message, and whoever runs the program chooses between "Remove from

@@ -835,18 +835,23 @@ def withdrawal_refusal(link, now=None):
         return "This session is already cancelled."
     if link.has_withdrawn:
         return "You have already withdrawn from this session."
+    if not link.is_confirmed:
+        # Never said yes: an invitation is declined, not withdrawn from.
+        return "You have not confirmed on this session yet."
     if session_ended(session, now):
         return "This session has already taken place."
     return ""
 
 
 def remaining_speakers(link):
-    """Who would still be on the session without this presenter: everyone
-    else on it who has not withdrawn too."""
+    """Who would still be giving the session without this presenter:
+    everyone else who said yes to it and has not withdrawn too. Someone
+    added or invited who never answered is not a speaker it can run on,
+    the same reading as ``session_speakers``."""
     return [
         other.presenter
         for other in link.session.session_presenters.exclude(pk=link.pk)
-        .filter(withdrew_at__isnull=True)
+        .filter(confirmed_at__isnull=False, withdrew_at__isnull=True)
         .select_related("presenter")
     ]
 
@@ -871,7 +876,7 @@ def withdraw_from_session(link, actor=None, message="", now=None):
         try:
             # Under the lock: a double click, or an organizer taking them
             # off the session in the meantime.
-            link.refresh_from_db(fields=["withdrew_at"])
+            link.refresh_from_db(fields=["withdrew_at", "confirmed_at"])
         except SessionPresenter.DoesNotExist:
             raise SessionError("You are no longer on this session.") from None
         refusal = withdrawal_refusal(link, now)

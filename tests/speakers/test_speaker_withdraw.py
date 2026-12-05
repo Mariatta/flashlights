@@ -187,7 +187,7 @@ class TestTheLastSpeaker:
         run(withdraw_from_session, link, message="I am ill")
         (theirs,) = sent_to("ada@example.com")
         assert theirs.subject.endswith("You have withdrawn from Django 101")
-        assert "the session is cancelled and off the program" in theirs.body
+        assert "so the session is cancelled and off the program" in theirs.body
         assert theirs.reply_to == ["team@example.com"]
         assert not any("was cancelled" in m.subject for m in mail.outbox)
 
@@ -220,6 +220,18 @@ class TestTheLastSpeaker:
         assert session.status != SessionStatus.CANCELLED
         assert todo.status == ItemStatus.TODO
         assert link.presenter in session_speakers(session)
+
+    def test_someone_who_never_answered_does_not_keep_it_alive(
+        self, conference, enabled, run
+    ):
+        """Added or invited, not confirmed: not a speaker it can run on."""
+        session = published_session(conference)
+        add_presenter(session, make_presenter(conference, display_name="Bob"))
+        entry = run(withdraw_from_session, link_of(session, "Ada"))
+        session.refresh_from_db()
+        assert entry.data["cancelled"] is True
+        assert session.status == SessionStatus.CANCELLED
+        assert session not in public_program(conference)
 
     def test_someone_who_already_withdrew_does_not_keep_it_alive(
         self, conference, enabled, run
@@ -403,6 +415,16 @@ class TestRefusals:
         with pytest.raises(SessionError, match="already withdrawn"):
             withdraw_from_session(link)
 
+    def test_not_before_saying_yes(self, conference, enabled):
+        """Someone confirmed elsewhere reaches the page of a session they
+        were only added to: that one is not theirs to call off."""
+        session = published_session(conference)
+        bob = add_presenter(session, make_presenter(conference, display_name="Bob"))
+        with pytest.raises(SessionError, match="not confirmed on this session"):
+            withdraw_from_session(bob)
+        session.refresh_from_db()
+        assert session.status == SessionStatus.PUBLISHED
+
     def test_not_from_a_cancelled_session(self, conference, enabled, organizer):
         session = published_session(conference)
         cancel_session(session, actor=organizer, notify=False)
@@ -529,7 +551,7 @@ class TestTheSpeakersPages:
         session = published_session(conference)
         client.force_login(link_of(session, "Ada").presenter.user)
         html = client.get(withdraw_url(session)).content.decode()
-        assert "You are the only one on it, so the session is cancelled" in html
+        assert "Nobody else has confirmed on it, so the session is cancelled" in html
         assert "stays on the program" not in html
 
     def test_the_page_says_what_happens_with_others_on_it(
@@ -538,7 +560,7 @@ class TestTheSpeakersPages:
         session = published_session(conference, speakers=("Ada", "Grace"))
         client.force_login(link_of(session, "Ada").presenter.user)
         html = client.get(withdraw_url(session)).content.decode()
-        assert "others are still on it: Grace." in html
+        assert "others are still giving it: Grace." in html
         assert "the session is cancelled" not in html
 
     def test_withdrawing_as_the_only_speaker(self, conference, enabled, client):
