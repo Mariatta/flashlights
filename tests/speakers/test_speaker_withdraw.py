@@ -285,6 +285,17 @@ class TestOneOfSeveral:
         assert "it stays on the program for now" in theirs.body
         assert "no more reminders" in theirs.body
 
+    def test_the_team_is_told_only_of_those_who_confirmed(
+        self, conference, enabled, run
+    ):
+        session = published_session(conference, speakers=("Ada", "Grace"))
+        add_presenter(session, make_presenter(conference, display_name="Bob"))
+        mail.outbox.clear()
+        run(withdraw_from_session, link_of(session, "Ada"))
+        (notice,) = sent_to("team@example.com")
+        assert "Still on it: Grace." in notice.body
+        assert "Bob" not in notice.body
+
     def test_reminders_stop_for_them_and_go_on_for_the_others(
         self, conference, enabled, run
     ):
@@ -424,6 +435,16 @@ class TestRefusals:
             withdraw_from_session(bob)
         session.refresh_from_db()
         assert session.status == SessionStatus.PUBLISHED
+
+    def test_a_confirmation_made_meanwhile_is_read(self, conference, enabled):
+        """The link was loaded before they were confirmed on it."""
+        session = published_session(conference)
+        bob = add_presenter(session, make_presenter(conference, display_name="Bob"))
+        SessionPresenter.objects.filter(pk=bob.pk).update(
+            confirmed_at=datetime.now(tz=timezone.utc)
+        )
+        entry = withdraw_from_session(bob)
+        assert entry.data["cancelled"] is False
 
     def test_not_from_a_cancelled_session(self, conference, enabled, organizer):
         session = published_session(conference)

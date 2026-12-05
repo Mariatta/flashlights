@@ -860,10 +860,11 @@ def withdraw_from_session(link, actor=None, message="", now=None):
     """A presenter says they can no longer do a session they were accepted
     on. Returns the activity entry.
 
-    The last one on it cancels it at once (``cancelled`` on the entry): it
+    With nobody else confirmed on it, it is cancelled at once (``cancelled``
+    on the entry): it
     leaves the public program and its open items are skipped, as when an
     organizer cancels, and an organizer can restore it. While anyone else
-    is still on it, nothing changes but a flag on this presenter's link:
+    confirmed is still on it, nothing changes but a flag on this presenter's link:
     the organizers are the ones to take them off it or to cancel it. Their
     items stay open meanwhile, and the reminders stop chasing them for it.
 
@@ -884,8 +885,8 @@ def withdraw_from_session(link, actor=None, message="", now=None):
             raise SessionError(refusal)
         cancelled = not remaining_speakers(link)
         if cancelled:
-            # Their own email says they withdrew; nobody else is on it to
-            # be told it is off.
+            # Their own email says they withdrew; nobody else confirmed on
+            # it, so there is nobody to tell it is off.
             cancel_session(session, actor=actor, reason=message, notify=False)
         else:
             link.withdrew_at = now or timezone.now()

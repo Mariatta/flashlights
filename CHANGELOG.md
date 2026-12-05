@@ -83,18 +83,18 @@ for community apps is marked **Breaking**.
   now a speaker who could no longer give a session had to write an email.
   Their session page now has "Withdraw from this session", any time until
   the session ends. A page says what will happen first, with room for a
-  message to the team. When nobody else has confirmed on the session it
-  is cancelled at once: off the public schedule, its open checklist items
-  skipped, and an organizer can restore it. When others have confirmed on it too,
-  nothing changes on the program: the session gets a "Speaker withdrew"
-  badge in the Sessions list and a notice on its page with the speaker's
-  message, and whoever runs the program chooses between "Remove from
-  session" and "Cancel this session". That speaker gets no more checklist
-  reminders for the session meanwhile. Either way the team (the Speaker
-  team address, or everyone who runs the program) and the speaker's
-  liaison are emailed at once, and the speaker gets a confirmation. A
-  speaker who withdrew is not emailed again if the session is cancelled
-  or restored later. Adds a migration.
+  message to the team. When nobody else has confirmed on the session it is
+  cancelled at once: off the public schedule, its open checklist items
+  skipped, and an organizer can restore it. When others have confirmed on
+  it too, nothing changes on the program: the session gets a "Speaker
+  withdrew" badge in the Sessions list and a notice on its page with the
+  speaker's message, and whoever runs the program chooses between "Remove
+  from session" and "Cancel this session". That speaker gets no more
+  checklist reminders for the session meanwhile. Either way the team (the
+  Speaker team address, or everyone who runs the program) and the
+  speaker's liaison are emailed at once, and the speaker gets a
+  confirmation. A speaker who withdrew is not emailed again if the session
+  is cancelled or restored later. Adds a migration.
 
 ## 0.5.1 (2026-11-11)
 
