@@ -172,13 +172,17 @@ class TestTheLastSpeaker:
         assert session.status == SessionStatus.CANCELLED
         assert session not in public_program(conference)
         assert todo.status == ItemStatus.SKIPPED
-        # The cancellation is the record: the link carries no flag, so a
-        # restore brings them back as they were.
-        assert link.withdrew_at is None
+        # Flagged as well: a restore brings the session back, not them.
+        assert link.has_withdrawn
+        assert link.withdrawal_message == "I am ill, sorry."
         assert entry.action == "session.presenter_withdrew"
         assert entry.actor == link.presenter.user
         assert entry.message == "I am ill, sorry."
-        assert entry.data == {"presenter_id": link.presenter_id, "cancelled": True}
+        assert entry.data == {
+            "presenter_id": link.presenter_id,
+            "cancelled": True,
+            "remaining_presenter_ids": [],
+        }
         cancelled = ActivityLog.for_target(session).get(action="session.cancelled")
         assert cancelled.message == "I am ill, sorry."
         assert cancelled.data["emailed"] == 0
@@ -214,19 +218,61 @@ class TestTheLastSpeaker:
         assert session.get_absolute_url() in notice.body
         assert "restore it" in notice.body
 
-    def test_an_organizer_can_restore_it_with_them_back_on(
-        self, conference, enabled, organizer, run
+    def test_a_restore_brings_the_session_back_and_not_them(
+        self, conference, enabled, organizer, client, run
     ):
         session = published_session(conference)
         link = link_of(session, "Ada")
-        todo = item_for(session, "Send your slides", presenter=link.presenter)
-        run(withdraw_from_session, link)
-        restore_session(session, actor=organizer)
+        todo = item_for(
+            session, "Send your slides", presenter=link.presenter, due_date=due_soon()
+        )
+        run(withdraw_from_session, link, message="I am ill, sorry.")
+        mail.outbox.clear()
+        run(restore_session, session, actor=organizer)
         session.refresh_from_db()
         todo.refresh_from_db()
         assert session.status != SessionStatus.CANCELLED
         assert todo.status == ItemStatus.TODO
+        # Still someone who left: not told it is back, not reminded, and
+        # the team sees their notice again, with nobody else on it.
+        assert link.presenter not in session_speakers(session)
+        send_checklist_digests(conference)
+        assert sent_to("ada@example.com") == []
+        client.force_login(organizer)
+        html = client.get(session.get_absolute_url()).content.decode()
+        assert "Ada withdrew from this session" in html
+        assert "I am ill, sorry." in html
+        assert "Nobody else is speaking on this session." in html
+        assert "still has an active speaker" not in html
+        assert "Put back on session" in html
+
+    def test_put_back_after_a_restore_they_are_a_speaker_again(
+        self, conference, enabled, organizer, run
+    ):
+        session = published_session(conference)
+        link = link_of(session, "Ada")
+        run(withdraw_from_session, link)
+        restore_session(session, actor=organizer)
+        undo_withdrawal(link, actor=organizer)
         assert link.presenter in session_speakers(session)
+
+    def test_the_second_of_two_is_flagged_too_and_named_after_a_restore(
+        self, conference, enabled, organizer, client, run
+    ):
+        session = published_session(conference, speakers=("Ada", "Grace"))
+        run(withdraw_from_session, link_of(session, "Ada"))
+        run(withdraw_from_session, link_of(session, "Grace"), message="Me too")
+        run(restore_session, session, actor=organizer)
+        assert session_speakers(session) == []
+        client.force_login(organizer)
+        html = client.get(session.get_absolute_url()).content.decode()
+        assert "Ada withdrew from this session" in html
+        assert "Grace withdrew from this session" in html
+        assert "Me too" in html
+        assert "still has an active speaker" not in html
+        mail.outbox.clear()
+        run(cancel_session, session, actor=organizer)
+        assert mail.outbox == []
 
     def test_someone_who_never_answered_does_not_keep_it_alive(
         self, conference, enabled, run
@@ -274,7 +320,11 @@ class TestOneOfSeveral:
         assert todo.status == ItemStatus.TODO
         assert link.has_withdrawn and link.is_confirmed
         assert link.withdrawal_message == "Flight cancelled"
-        assert entry.data == {"presenter_id": link.presenter_id, "cancelled": False}
+        assert entry.data == {
+            "presenter_id": link.presenter_id,
+            "cancelled": False,
+            "remaining_presenter_ids": [link_of(session, "Grace").presenter_id],
+        }
         assert entry.message == "Flight cancelled"
         assert not ActivityLog.for_target(session).filter(action="session.cancelled")
 
@@ -284,7 +334,7 @@ class TestOneOfSeveral:
         run(withdraw_from_session, link_of(session, "Ada"))
         (notice,) = sent_to("team@example.com")
         assert "Because Grace is still on it, the session has not been" in notice.body
-        assert "remove Ada from it, or cancel it" in notice.body
+        assert "remove Ada from it, cancel it, or put them back" in notice.body
         assert "Their message" not in notice.body
         # Their co-speaker hears nothing from the portal: the team decides.
         assert sent_to("grace@example.com") == []
@@ -308,6 +358,26 @@ class TestOneOfSeveral:
         assert "Because Grace is still on it, the session has not been" in notice.body
         assert "Bob" not in notice.body
 
+    def test_a_late_notice_names_who_was_left_then(self, conference, enabled):
+        """Sent after the co-presenter left too: still what was true when
+        this speaker withdrew, and never an empty name."""
+        session = published_session(conference, speakers=("Ada", "Grace"))
+        ada, grace = link_of(session, "Ada"), link_of(session, "Grace")
+        entry = withdraw_from_session(ada)
+        grace_id = grace.presenter_id
+        withdraw_from_session(grace)
+        mail.outbox.clear()
+        send_presenter_withdrew_notice_task(session.pk, ada.presenter_id, entry.pk)
+        (notice,) = sent_to("team@example.com")
+        assert "Because Grace is still on it" in notice.body
+        grace.presenter.delete()
+        assert grace_id in entry.data["remaining_presenter_ids"]
+        mail.outbox.clear()
+        send_presenter_withdrew_notice_task(session.pk, ada.presenter_id, entry.pk)
+        (notice,) = sent_to("team@example.com")
+        assert "The session has not been cancelled" in notice.body
+        assert "Because" not in notice.body
+
     def test_the_team_is_told_who_is_left_after_each_withdrawal(
         self, conference, enabled, run
     ):
@@ -315,7 +385,7 @@ class TestOneOfSeveral:
         mail.outbox.clear()
         run(withdraw_from_session, link_of(session, "Grace"))
         (first,) = sent_to("team@example.com")
-        assert "Because Ada, Eve are still on it" in first.body
+        assert "Because Ada and Eve are still on it" in first.body
         mail.outbox.clear()
         run(withdraw_from_session, link_of(session, "Ada"))
         (second,) = sent_to("team@example.com")

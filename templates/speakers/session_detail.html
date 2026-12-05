@@ -133,7 +133,11 @@ open the tab their target lives in.
                         </figure>
                     {% endif %}
                     <p class="text-body-secondary mt-2 mb-0 small">
-                        {% trans "This session still has an active speaker, so it is still on the schedule." %}
+                        {% if has_active_speaker %}
+                            {% trans "This session still has an active speaker, so it is still on the schedule." %}
+                        {% else %}
+                            {% trans "Nobody else is speaking on this session." %}
+                        {% endif %}
                         {% if perms.speakers.manage_program %}
                             {% blocktranslate with who=link.presenter.display_name %}Remove {{ who }} from the session, or cancel it. If they can give it after all, put them back.{% endblocktranslate %}
                         {% endif %}

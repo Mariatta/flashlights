@@ -402,6 +402,10 @@ class SessionDetailView(SessionScopedMixin, DetailView):
             for link in self.object.presenter_links
             if link.has_withdrawn and self.object.status != SessionStatus.CANCELLED
         ]
+        context["has_active_speaker"] = any(
+            link.is_confirmed and not link.has_withdrawn
+            for link in self.object.presenter_links
+        )
         context["add_presenter_form"] = SessionPresenterForm(session=self.object)
         roles = list(
             self.object.kind.roles.filter(is_active=True).order_by("sort_order", "name")

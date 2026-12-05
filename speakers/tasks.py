@@ -441,12 +441,11 @@ def send_presenter_withdrew_notice_task(session_id, presenter_id, entry_id):
     if found is None:
         return f"Nothing to send for session {session_id}"
     session, presenter, entry = found
-    remaining = [
-        link.presenter
-        for link in session.session_presenters.still_speaking()
-        .exclude(presenter=presenter)
-        .select_related("presenter")
-    ]
+    # Who was left when they withdrew, not who is left now: a notice sent
+    # late must not name someone who has since withdrawn or been removed.
+    left = entry.data.get("remaining_presenter_ids", [])
+    by_id = Presenter.objects.in_bulk(left)
+    remaining = [by_id[pk] for pk in left if pk in by_id]
     sent = send_presenter_withdrew_notice(
         session,
         presenter,

@@ -860,13 +860,17 @@ def withdraw_from_session(link, actor=None, message="", now=None):
     """A presenter says they can no longer do a session they were accepted
     on. Returns the activity entry.
 
-    With nobody else confirmed on it, it is cancelled at once (``cancelled``
-    on the entry): it
-    leaves the public program and its open items are skipped, as when an
-    organizer cancels, and an organizer can restore it. While anyone else
-    confirmed is still on it, nothing changes but a flag on this presenter's link:
-    the organizers are the ones to take them off it or to cancel it. Their
-    items stay open meanwhile, and the reminders stop chasing them for it.
+    Their link is flagged (``withdrew_at``, ``withdrawal_message``), which
+    takes them out of ``still_speaking``: no more reminders or emails about
+    the session reach them, and the organizers see who left and why until
+    they take them off it, cancel it or put them back.
+
+    With nobody else still speaking on it, the session is also cancelled
+    at once (``cancelled`` on the entry): it leaves the public program and
+    its open items are skipped, as when an organizer cancels. An organizer
+    can restore it, and it comes back with the flag still on the link.
+    While anyone else is still speaking on it, the session itself is left
+    alone; who that was is on the entry (``remaining_presenter_ids``).
 
     Either way the team, with this presenter's liaison, is emailed at once
     with ``message``, and the presenter gets a confirmation.
@@ -883,15 +887,17 @@ def withdraw_from_session(link, actor=None, message="", now=None):
         refusal = withdrawal_refusal(link, now)
         if refusal:
             raise SessionError(refusal)
-        cancelled = not remaining_speakers(link)
+        remaining = remaining_speakers(link)
+        cancelled = not remaining
         if cancelled:
             # Their own email says they withdrew; nobody else confirmed on
             # it, so there is nobody to tell it is off.
             cancel_session(session, actor=actor, reason=message, notify=False)
-        else:
-            link.withdrew_at = now or timezone.now()
-            link.withdrawal_message = message
-            link.save(update_fields=["withdrew_at", "withdrawal_message"])
+        # Flagged either way: should the session be restored, they are
+        # still someone who left it, until the team puts them back.
+        link.withdrew_at = now or timezone.now()
+        link.withdrawal_message = message
+        link.save(update_fields=["withdrew_at", "withdrawal_message"])
         entry = ActivityLog.record(
             session.conference,
             "session.presenter_withdrew",
@@ -900,6 +906,9 @@ def withdraw_from_session(link, actor=None, message="", now=None):
             message=message,
             presenter_id=link.presenter_id,
             cancelled=cancelled,
+            # Who was left at that moment: the team's notice names them,
+            # whenever it is sent.
+            remaining_presenter_ids=[presenter.pk for presenter in remaining],
         )
         for task in (
             send_presenter_withdrew_notice_task,
@@ -919,8 +928,7 @@ def undo_withdrawal(link, actor=None):
     Only the flag on their link goes: they are a speaker of the session
     again, with their reminders, and the session was never changed. A
     cancelled session is refused, as its page offers no such button: it
-    is restored first. One cancelled because its last speaker withdrew
-    has no flag to clear, and ``restore_session`` brings them back too.
+    is restored first, also when their withdrawal is what cancelled it.
     """
     session = link.session
     with transaction.atomic():

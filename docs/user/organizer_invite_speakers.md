@@ -212,12 +212,14 @@ carries the message they wrote, if any. The speaker gets a confirmation.
 What it does depends on who else is on the session:
 
 - **Nobody else had confirmed on it:** the session is cancelled at once,
-  also when you had added or invited someone who has not answered yet, the
-  same as when you cancel it: off the public schedule, its open checklist
-  items skipped. Its page says who cancelled it and shows their message as
-  the reason. If someone else can give it, add them and choose **Restore**.
-  Restoring also puts the speaker who withdrew back on it; use **Remove
-  from session** if they should not be.
+  the same as when you cancel it: off the public schedule, its open
+  checklist items skipped. Someone you added or invited who has not
+  answered yet does not count as confirmed. The session's page says who
+  cancelled it and shows their message as the reason. If someone else
+  can give it, add them and choose **Restore**. Restoring brings the
+  session back, not the speaker: they are still marked as withdrawn,
+  and the notice described below asks you to remove them or put them
+  back.
 - **Others have confirmed on it:** nothing changes on the program. The session
   gets a **Speaker withdrew** badge in the **Sessions** list, and its page
   shows who withdrew, when, and their message, with three choices: **Remove
@@ -232,8 +234,12 @@ A speaker cannot take a withdrawal back themselves: they write to you.
 **Put back on session**, on the session's page, undoes it: the badge and
 the notice go, they are a speaker of the session again and their
 reminders resume. They are not emailed about it, so let them know. When
-their withdrawal cancelled the session, **Restore** brings it back with
-them on it.
+their withdrawal cancelled the session, choose **Restore** first, then
+**Put back on session**.
+
+Until you put them back, a speaker who withdrew gets no more emails
+about that session: no checklist reminders, no schedule changes, no
+shared files, and nothing about a later cancellation or restore.
 
 ## Tips
 

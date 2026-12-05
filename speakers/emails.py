@@ -12,6 +12,7 @@ from django.contrib.sites.models import Site
 from django.core import signing
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.text import get_text_list
 
 from common.markdown_emails import MarkdownEmailRenderer, add_email_chrome
 from common.models import SentEmail, SentEmailStatus
@@ -828,7 +829,9 @@ def send_presenter_withdrew_notice(session, presenter, message, cancelled, remai
             "title": as_written(session.title),
             "speaker": as_written(presenter.display_name),
             "cancelled": cancelled,
-            "remaining": ", ".join(as_written(p.display_name) for p in remaining),
+            "remaining": get_text_list(
+                [as_written(p.display_name) for p in remaining], "and"
+            ),
             "several": len(remaining) > 1,
             "starts": slot.start_utc.astimezone(locations.tz) if slot else None,
             "where": locations(slot.start_utc, slot.room) if slot else "",
