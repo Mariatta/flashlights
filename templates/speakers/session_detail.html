@@ -121,16 +121,18 @@ open the tab their target lives in.
                     </h2>
                     <p class="text-body-secondary mb-0 small">
                         {% blocktranslate with when=link.withdrew_at|date:"j M Y, H:i" %}On {{ when }} UTC.{% endblocktranslate %}
-                        {% trans "Others are still on it, so nothing has changed: it is where it was on the schedule, and they are still listed on it. They get no more reminders about its checklist." %}
-                        {% if perms.speakers.manage_program %}
-                            {% trans "Remove them from the session, or cancel it." %}
-                        {% endif %}
                     </p>
                     {% if link.withdrawal_message %}
                         <blockquote class="small border-start ps-3 mt-2 mb-0">
                             {{ link.withdrawal_message|linebreaksbr }}
                         </blockquote>
                     {% endif %}
+                    <p class="text-body-secondary mt-2 mb-0 small withdrew-next">
+                        {% trans "This session still has an active speaker, so it is still on the schedule." %}
+                        {% if perms.speakers.manage_program %}
+                            {% trans "Remove them from the session, or cancel it." %}
+                        {% endif %}
+                    </p>
                 </div>
                 {% if perms.speakers.manage_program %}
                     <form method="post"

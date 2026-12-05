@@ -764,6 +764,13 @@ class TestTheOrganizersPages:
         html = client.get(session.get_absolute_url()).content.decode()
         assert "Ada withdrew from this session" in html
         assert "Flight &lt;b&gt;cancelled&lt;/b&gt;" in html
+        still_on = "This session still has an active speaker, so it is still on"
+        assert (
+            html.index("Flight &lt;b&gt;")
+            < html.index(still_on)
+            < html.index("Remove from session")
+        )
+        assert "checklist. Remove them" not in html
         remove = reverse(
             "speakers:session_remove_presenter", args=[session.slug, link.pk]
         )
