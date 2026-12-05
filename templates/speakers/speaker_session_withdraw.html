@@ -27,6 +27,12 @@
         <p>
             {% trans "Plans change, and we would rather hear it from you, however late. Thank you for telling us." %}
         </p>
+        {% if remaining %}
+            <p id="withdraw-co-presenters">
+                {% blocktranslate count counter=remaining|length with names=remaining_names %}Because there is still an active co-presenter ({{ names }}), the session stays on the program.{% plural %}Because there are still active co-presenters ({{ names }}), the session stays on the program.{% endblocktranslate %}
+                {% trans "If you want it cancelled for the other speakers as well, leave that note in the message below, and the organizing team will cancel it for you." %}
+            </p>
+        {% endif %}
         <div class="card mb-3">
             <div class="card-body">
                 <h2 class="h6">
@@ -34,9 +40,6 @@
                 </h2>
                 <ul class="mb-0" id="withdraw-effects">
                     {% if remaining %}
-                        <li>
-                            {% blocktranslate with names=remaining_names %}The session stays on the program for now, because others are still giving it: {{ names }}.{% endblocktranslate %}
-                        </li>
                         <li>
                             {% trans "The organizing team is emailed now, and decides whether to take you off the session or cancel it." %}
                         </li>

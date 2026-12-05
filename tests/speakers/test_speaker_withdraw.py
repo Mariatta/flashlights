@@ -284,7 +284,11 @@ class TestOneOfSeveral:
         # Their co-speaker hears nothing from the portal: the team decides.
         assert sent_to("grace@example.com") == []
         (theirs,) = sent_to("ada@example.com")
-        assert "it stays on the program for now" in theirs.body
+        assert (
+            "Because there is still an active co-presenter, the session stays "
+            "on the program." in theirs.body
+        )
+        assert "reply to this email and the organizing team will cancel" in theirs.body
         assert "no more reminders" in theirs.body
 
     def test_the_team_is_told_only_of_those_who_confirmed(
@@ -581,6 +585,7 @@ class TestTheSpeakersPages:
         assert "taken off the schedule and the calendar feeds immediately" in html
         assert "Only this session is cancelled." in html
         assert "stays on the program" not in html
+        assert "withdraw-co-presenters" not in html
 
     def test_the_page_says_what_happens_with_others_on_it(
         self, conference, enabled, client
@@ -588,7 +593,12 @@ class TestTheSpeakersPages:
         session = published_session(conference, speakers=("Ada", "Grace"))
         client.force_login(link_of(session, "Ada").presenter.user)
         html = client.get(withdraw_url(session)).content.decode()
-        assert "others are still giving it: Grace." in html
+        assert (
+            "Because there is still an active co-presenter (Grace), the "
+            "session stays on the program." in html
+        )
+        assert "leave that note in the message below" in html
+        assert html.index('id="withdraw-co-presenters"') < html.index("What happens")
         assert "Only this session is affected." in html
         assert "is cancelled" not in html
 
@@ -613,6 +623,12 @@ class TestTheSpeakersPages:
         html = client.get(page_url(session)).content.decode()
         assert 'id="cancelled-notice"' in html
         assert withdraw_url(session) not in html
+
+    def test_the_page_names_several_co_presenters(self, conference, enabled, client):
+        session = published_session(conference, speakers=("Ada", "Grace", "Eve"))
+        client.force_login(link_of(session, "Ada").presenter.user)
+        html = client.get(withdraw_url(session)).content.decode()
+        assert "there are still active co-presenters (Grace, Eve)" in html
 
     def test_withdrawing_with_others_on_it(self, conference, enabled, client):
         session = published_session(conference, speakers=("Ada", "Grace"))
