@@ -13,7 +13,7 @@ from django.urls import reverse
 from pytest_django.asserts import assertRedirects
 
 from common.models import SentEmail
-from speakers.checklists import add_adhoc_item, complete_item
+from speakers.checklists import add_adhoc_item
 from speakers.constants import (
     ItemOwner,
     ItemStatus,
@@ -478,27 +478,33 @@ class TestOneOfSeveral:
         assert send_checklist_digests(conference) == 1
         assert "Order the badge" in mail.outbox[0].body
 
-    def test_leaving_them_out_of_the_digest_costs_no_query(
+    def test_the_digest_costs_the_same_for_one_withdrawal_or_three(
         self, conference, enabled, run
     ):
-        """Whether a speaker withdrew is read with the items: a run that
-        leaves their open item out costs what a run costs when that item
-        is simply done."""
-        session = published_session(conference, speakers=("Ada", "Grace"))
-        ada, grace = link_of(session, "Ada"), link_of(session, "Grace")
-        theirs = item_for(
-            session, "Slides", presenter=ada.presenter, due_date=due_soon()
-        )
-        item_for(session, "Slides", presenter=grace.presenter, due_date=due_soon())
-        run(withdraw_from_session, ada)
+        """Whether a speaker withdrew is read with the items, in the one
+        query that loads them: more sessions with someone withdrawn cost
+        no more queries."""
+
+        def withdrawn(n):
+            session = published_session(
+                conference,
+                speakers=(f"Ada{n}", f"Grace{n}"),
+                title=f"Talk {n}",
+                room=f"Room {n}",
+            )
+            ada = link_of(session, f"Ada{n}")
+            item_for(session, "Slides", presenter=ada.presenter, due_date=due_soon())
+            run(withdraw_from_session, ada)
+
+        withdrawn(1)
         send_checklist_digests(conference)
-        with CaptureQueriesContext(connection) as withdrawn:
+        with CaptureQueriesContext(connection) as one:
             assert send_checklist_digests(conference) == 0
-        SessionPresenter.objects.filter(pk=ada.pk).update(withdrew_at=None)
-        complete_item(theirs)
-        with CaptureQueriesContext(connection) as done:
+        withdrawn(2)
+        withdrawn(3)
+        with CaptureQueriesContext(connection) as three:
             assert send_checklist_digests(conference) == 0
-        assert len(withdrawn) == len(done)
+        assert len(one) == len(three)
 
     def test_removing_them_clears_the_flag_and_closes_their_items(
         self, conference, enabled, organizer, run
@@ -853,17 +859,33 @@ class TestTheOrganizersPages:
         # The record of who left stays on the presenter's row.
         assert "withdrew " in page
 
-    def test_the_sessions_list_costs_no_more_queries(
+    def test_the_sessions_list_costs_the_same_for_one_withdrawal_or_three(
         self, conference, enabled, organizer, client
     ):
-        session = published_session(conference, speakers=("Ada", "Grace"))
+        """The badge is read from what the list already loads: more
+        sessions with someone withdrawn cost no more queries."""
+
+        def withdrawn(n):
+            session = published_session(
+                conference,
+                speakers=(f"Ada{n}", f"Grace{n}"),
+                title=f"Talk {n}",
+                room=f"Room {n}",
+            )
+            withdraw_from_session(link_of(session, f"Ada{n}"))
+
         client.force_login(organizer)
-        with CaptureQueriesContext(connection) as before:
-            client.get(SESSIONS)
-        withdraw_from_session(link_of(session, "Ada"))
-        with CaptureQueriesContext(connection) as after:
-            client.get(SESSIONS)
-        assert len(before) == len(after)
+        withdrawn(1)
+        client.get(SESSIONS)
+        with CaptureQueriesContext(connection) as one:
+            html = client.get(SESSIONS).content.decode()
+        assert html.count("Speaker withdrew") == 1
+        withdrawn(2)
+        withdrawn(3)
+        with CaptureQueriesContext(connection) as three:
+            html = client.get(SESSIONS).content.decode()
+        assert html.count("Speaker withdrew") == 3
+        assert len(one) == len(three)
 
     def test_the_session_page_names_who_when_and_why_with_both_actions(
         self, conference, enabled, organizer, client
