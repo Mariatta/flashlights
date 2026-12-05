@@ -7,7 +7,7 @@
 - **{{ title }}** ({{ session.kind.name }})
 - {% if starts %}Scheduled {{ starts|date:"l j F, H:i" }} {{ timezone }}, {{ where }}{% else %}Not scheduled yet{% endif %}
 {% if cancelled %}
-- Nobody else has confirmed on it, so **the session is cancelled**: it is off the public schedule and its open checklist items are skipped.
+- **The session is cancelled**: it is off the public schedule and its open checklist items are skipped.
 {% else %}
 - Still on it: {{ remaining }}. **The session is unchanged and waiting for you**: remove {{ speaker }} from it, or cancel it.
 {% endif %}

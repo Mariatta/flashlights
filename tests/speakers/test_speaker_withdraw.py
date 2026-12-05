@@ -187,7 +187,9 @@ class TestTheLastSpeaker:
         run(withdraw_from_session, link, message="I am ill")
         (theirs,) = sent_to("ada@example.com")
         assert theirs.subject.endswith("You have withdrawn from Django 101")
-        assert "so the session is cancelled and off the program" in theirs.body
+        assert "The session is cancelled and has been taken off the schedule" in (
+            theirs.body
+        )
         assert theirs.reply_to == ["team@example.com"]
         assert not any("was cancelled" in m.subject for m in mail.outbox)
 
@@ -199,7 +201,7 @@ class TestTheLastSpeaker:
         (notice,) = sent_to("team@example.com")
         assert notice.subject.endswith("A speaker withdrew: Django 101")
         assert "Ada (ada@example.com) has withdrawn" in notice.body
-        assert "the session is cancelled" in notice.body
+        assert "The session is cancelled: it is off the public schedule" in notice.body
         assert f"Scheduled {SOON:%A} {SOON.day} {SOON:%B, %H:%M} UTC, Hall" in (
             notice.body
         )
