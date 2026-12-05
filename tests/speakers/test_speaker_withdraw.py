@@ -862,6 +862,22 @@ class TestTheOrganizersPages:
         with pytest.raises(SessionError, match="no longer on this session"):
             undo_withdrawal(link, actor=organizer)
 
+    def test_putting_back_on_a_cancelled_session_is_refused(
+        self, conference, enabled, organizer, client
+    ):
+        session = published_session(conference, speakers=("Ada", "Grace"))
+        link = link_of(session, "Ada")
+        withdraw_from_session(link)
+        cancel_session(session, actor=organizer, notify=False)
+        client.force_login(organizer)
+        undo = reverse("speakers:session_undo_withdrawal", args=[session.slug, link.pk])
+        response = client.post(undo, follow=True)
+        assert "This session is cancelled: restore it first." in (
+            response.content.decode()
+        )
+        link.refresh_from_db()
+        assert link.has_withdrawn
+
     def test_only_organizers_can_put_them_back(self, conference, enabled, client):
         session = published_session(conference, speakers=("Ada", "Grace"))
         link = link_of(session, "Ada")

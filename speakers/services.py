@@ -918,8 +918,9 @@ def undo_withdrawal(link, actor=None):
 
     Only the flag on their link goes: they are a speaker of the session
     again, with their reminders, and the session was never changed. A
-    session that was cancelled because its last speaker withdrew has no
-    flag to clear and comes back with ``restore_session``.
+    cancelled session is refused, as its page offers no such button: it
+    is restored first. One cancelled because its last speaker withdrew
+    has no flag to clear, and ``restore_session`` brings them back too.
     """
     session = link.session
     with transaction.atomic():
@@ -930,6 +931,8 @@ def undo_withdrawal(link, actor=None):
             raise SessionError("They are no longer on this session.") from None
         if not link.has_withdrawn:
             raise SessionError("They have not withdrawn from this session.")
+        if session.status == SessionStatus.CANCELLED:
+            raise SessionError("This session is cancelled: restore it first.")
         link.withdrew_at = None
         link.withdrawal_message = ""
         link.save(update_fields=["withdrew_at", "withdrawal_message"])
