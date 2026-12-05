@@ -911,6 +911,37 @@ def withdraw_from_session(link, actor=None, message="", now=None):
     return entry
 
 
+def undo_withdrawal(link, actor=None):
+    """Put a presenter who withdrew back on their session, for an organizer
+    who heard from them that they can give it after all. Returns the
+    activity entry.
+
+    Only the flag on their link goes: they are a speaker of the session
+    again, with their reminders, and the session was never changed. A
+    session that was cancelled because its last speaker withdrew has no
+    flag to clear and comes back with ``restore_session``.
+    """
+    session = link.session
+    with transaction.atomic():
+        _lock_session(session)
+        try:
+            link.refresh_from_db(fields=["withdrew_at"])
+        except SessionPresenter.DoesNotExist:
+            raise SessionError("They are no longer on this session.") from None
+        if not link.has_withdrawn:
+            raise SessionError("They have not withdrawn from this session.")
+        link.withdrew_at = None
+        link.withdrawal_message = ""
+        link.save(update_fields=["withdrew_at", "withdrawal_message"])
+        return ActivityLog.record(
+            session.conference,
+            "session.withdrawal_undone",
+            target=session,
+            actor=actor,
+            presenter_id=link.presenter_id,
+        )
+
+
 # ---- Proposals: people asking to give a session -----------------------------
 
 

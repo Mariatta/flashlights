@@ -204,6 +204,7 @@ from .services import (
     send_invitation,
     session_speakers,
     submit_proposal,
+    undo_withdrawal,
     withdraw_from_session,
     withdraw_proposal,
     withdrawal_refusal,
@@ -1035,6 +1036,27 @@ class SessionRemovePresenterView(OrganizerSessionActionMixin, View):
         if skipped:
             note += f" {len(skipped)} open checklist item(s) of theirs skipped."
         messages.success(request, note)
+        return redirect(session.get_absolute_url())
+
+
+class SessionUndoWithdrawalView(OrganizerSessionActionMixin, View):
+    """Put a speaker who withdrew back on the session."""
+
+    def post(self, request, slug, link_pk):
+        session = self.get_session()
+        link = get_object_or_404(
+            session.session_presenters.select_related("presenter"), pk=link_pk
+        )
+        try:
+            undo_withdrawal(link, actor=request.user)
+        except SessionError as error:
+            messages.error(request, str(error))
+        else:
+            messages.success(
+                request,
+                f"{link.presenter.display_name} is back on the session. "
+                "They are not emailed about it: let them know.",
+            )
         return redirect(session.get_absolute_url())
 
 

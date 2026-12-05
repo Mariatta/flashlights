@@ -89,7 +89,8 @@ for community apps is marked **Breaking**.
   it too, nothing changes on the program: the session gets a "Speaker
   withdrew" badge in the Sessions list and a notice on its page with the
   speaker's message, and whoever runs the program chooses between "Remove
-  from session" and "Cancel this session". That speaker gets no more
+  from session", "Cancel this session" and, when the speaker can give it
+  after all, "Put back on session". That speaker gets no more
   checklist reminders for the session meanwhile. Either way the team (the
   Speaker team address, or everyone who runs the program) and the
   speaker's liaison are emailed at once, and the speaker gets a

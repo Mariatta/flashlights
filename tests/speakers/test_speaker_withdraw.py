@@ -35,6 +35,7 @@ from speakers.services import (
     restore_session,
     session_speakers,
     submit_proposal,
+    undo_withdrawal,
     withdraw_from_session,
 )
 from speakers.tasks import (
@@ -770,7 +771,8 @@ class TestTheOrganizersPages:
             < html.index(still_on)
             < html.index("Remove from session")
         )
-        assert "checklist. Remove them" not in html
+        assert "reminders about its checklist" not in html
+        assert "Remove Ada from the session, or cancel it." in html
         remove = reverse(
             "speakers:session_remove_presenter", args=[session.slug, link.pk]
         )
@@ -788,7 +790,7 @@ class TestTheOrganizersPages:
         client.force_login(reader)
         html = client.get(session.get_absolute_url()).content.decode()
         assert "Ada withdrew from this session" in html
-        assert "Remove them from the session, or cancel it." not in html
+        assert "from the session, or cancel it." not in html
         remove = reverse(
             "speakers:session_remove_presenter", args=[session.slug, link.pk]
         )
@@ -808,3 +810,60 @@ class TestTheOrganizersPages:
         html = response.content.decode()
         assert "Removed Ada from the session." in html
         assert "withdrew-notice" not in html
+
+    def test_putting_them_back_undoes_the_withdrawal(
+        self, conference, enabled, organizer, client
+    ):
+        session = published_session(conference, speakers=("Ada", "Grace"))
+        link = link_of(session, "Ada")
+        withdraw_from_session(link, message="Flight cancelled")
+        client.force_login(organizer)
+        undo = reverse("speakers:session_undo_withdrawal", args=[session.slug, link.pk])
+        assert (
+            f'action="{undo}"'
+            in client.get(session.get_absolute_url()).content.decode()
+        )
+        mail.outbox.clear()
+        response = client.post(undo, follow=True)
+        html = response.content.decode()
+        assert "Ada is back on the session." in html
+        assert "withdrew-notice" not in html
+        link.refresh_from_db()
+        assert not link.has_withdrawn and link.withdrawal_message == ""
+        assert link.presenter in session_speakers(session)
+        assert "Speaker withdrew" not in client.get(SESSIONS).content.decode()
+        assert mail.outbox == []
+        entry = ActivityLog.objects.get(action="session.withdrawal_undone")
+        assert entry.actor == organizer
+        assert entry.data == {"presenter_id": link.presenter_id}
+
+    def test_putting_back_someone_who_has_not_withdrawn_is_refused(
+        self, conference, enabled, organizer, client
+    ):
+        session = published_session(conference, speakers=("Ada", "Grace"))
+        link = link_of(session, "Ada")
+        client.force_login(organizer)
+        undo = reverse("speakers:session_undo_withdrawal", args=[session.slug, link.pk])
+        response = client.post(undo, follow=True)
+        assert "They have not withdrawn from this session." in response.content.decode()
+        assert not ActivityLog.objects.filter(action="session.withdrawal_undone")
+
+    def test_putting_back_someone_taken_off_meanwhile_is_refused(
+        self, conference, enabled, organizer
+    ):
+        session = published_session(conference, speakers=("Ada", "Grace"))
+        link = link_of(session, "Ada")
+        withdraw_from_session(link)
+        remove_presenter(link_of(session, "Ada"), actor=organizer)
+        with pytest.raises(SessionError, match="no longer on this session"):
+            undo_withdrawal(link, actor=organizer)
+
+    def test_only_organizers_can_put_them_back(self, conference, enabled, client):
+        session = published_session(conference, speakers=("Ada", "Grace"))
+        link = link_of(session, "Ada")
+        withdraw_from_session(link)
+        client.force_login(link_of(session, "Grace").presenter.user)
+        undo = reverse("speakers:session_undo_withdrawal", args=[session.slug, link.pk])
+        assert client.post(undo).status_code == 403
+        link.refresh_from_db()
+        assert link.has_withdrawn

@@ -220,16 +220,20 @@ What it does depends on who else is on the session:
   from session** if they should not be.
 - **Others have confirmed on it:** nothing changes on the program. The session
   gets a **Speaker withdrew** badge in the **Sessions** list, and its page
-  shows who withdrew, when, and their message, with two choices: **Remove
+  shows who withdrew, when, and their message, with three choices: **Remove
   from session**, which keeps the session with the others and skips that
-  speaker's open checklist items, or **Cancel this session**. Until you
+  speaker's open checklist items, **Cancel this session**, or **Put back
+  on session** when they can give it after all. Until you
   choose, they stay listed on the session, also on the public program;
   their checklist items stay open but they are no longer reminded about
   them. The other speakers are not emailed about the withdrawal.
 
 A speaker cannot take a withdrawal back themselves: they write to you.
-There is no button to clear the flag and keep them on the session; if
-they change their mind, remove them and add them again.
+**Put back on session**, on the session's page, undoes it: the badge and
+the notice go, they are a speaker of the session again and their
+reminders resume. They are not emailed about it, so let them know. When
+their withdrawal cancelled the session, **Restore** brings it back with
+them on it.
 
 ## Tips
 

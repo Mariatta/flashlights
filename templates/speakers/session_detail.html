@@ -127,10 +127,10 @@ open the tab their target lives in.
                             {{ link.withdrawal_message|linebreaksbr }}
                         </blockquote>
                     {% endif %}
-                    <p class="text-body-secondary mt-2 mb-0 small withdrew-next">
+                    <p class="text-body-secondary mt-2 mb-0 small">
                         {% trans "This session still has an active speaker, so it is still on the schedule." %}
                         {% if perms.speakers.manage_program %}
-                            {% trans "Remove them from the session, or cancel it." %}
+                            {% blocktranslate with who=link.presenter.display_name %}Remove {{ who }} from the session, or cancel it. If they can give it after all, put them back.{% endblocktranslate %}
                         {% endif %}
                     </p>
                 </div>
@@ -144,6 +144,13 @@ open the tab their target lives in.
                     </form>
                     <a class="btn btn-sm btn-outline-danger"
                        href="{% url 'speakers:session_cancel' session.slug %}">{% trans "Cancel this session" %}</a>
+                    <form method="post"
+                          action="{% url 'speakers:session_undo_withdrawal' session.slug link.pk %}">
+                        {% csrf_token %}
+                        <button class="btn btn-sm btn-outline-secondary" type="submit">
+                            {% trans "Put back on session" %}
+                        </button>
+                    </form>
                 {% endif %}
             </div>
         </div>
