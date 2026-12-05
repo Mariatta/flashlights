@@ -289,6 +289,7 @@ class TestOneOfSeveral:
             "on the program." in theirs.body
         )
         assert "reply to this email and the organizing team will cancel" in theirs.body
+        assert "Thank you for letting the organizing team know." in theirs.body
         assert "reminders" not in theirs.body
 
     def test_the_team_is_told_only_of_those_who_confirmed(

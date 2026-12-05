@@ -4,7 +4,7 @@
 
 Hi {{ presenter.display_name }},
 
-We have your withdrawal from **{{ session.title }}** at {{ conference.name }}. Thank you for telling us, and the organizing team has been told.
+We have your withdrawal from **{{ session.title }}** at {{ conference.name }}. Thank you for letting the organizing team know.
 
 {% if cancelled %}
 The session is cancelled and has been taken off the schedule and the calendar feeds. There is nothing more for you to do for it.
