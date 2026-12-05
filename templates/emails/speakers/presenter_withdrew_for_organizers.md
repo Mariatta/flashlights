@@ -9,7 +9,8 @@
 {% if cancelled %}
 - **The session is cancelled**: it is off the public schedule and its open checklist items are skipped.
 {% else %}
-- Still on it: {{ remaining }}. **The session is unchanged and waiting for you**: remove {{ speaker }} from it, or cancel it.
+
+**Because {{ remaining }} {% if several %}are{% else %}is{% endif %} still on it, the session has not been cancelled and stays on the program.** It is waiting for you: remove {{ speaker }} from it, or cancel it.
 {% endif %}
 {% if note %}
 

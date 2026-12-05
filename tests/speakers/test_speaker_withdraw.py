@@ -278,7 +278,7 @@ class TestOneOfSeveral:
         mail.outbox.clear()
         run(withdraw_from_session, link_of(session, "Ada"))
         (notice,) = sent_to("team@example.com")
-        assert "Still on it: Grace." in notice.body
+        assert "Because Grace is still on it, the session has not been" in notice.body
         assert "remove Ada from it, or cancel it" in notice.body
         assert "Their message" not in notice.body
         # Their co-speaker hears nothing from the portal: the team decides.
@@ -299,8 +299,22 @@ class TestOneOfSeveral:
         mail.outbox.clear()
         run(withdraw_from_session, link_of(session, "Ada"))
         (notice,) = sent_to("team@example.com")
-        assert "Still on it: Grace." in notice.body
+        assert "Because Grace is still on it, the session has not been" in notice.body
         assert "Bob" not in notice.body
+
+    def test_the_team_is_told_who_is_left_after_each_withdrawal(
+        self, conference, enabled, run
+    ):
+        session = published_session(conference, speakers=("Ada", "Grace", "Eve"))
+        mail.outbox.clear()
+        run(withdraw_from_session, link_of(session, "Grace"))
+        (first,) = sent_to("team@example.com")
+        assert "Because Ada, Eve are still on it" in first.body
+        mail.outbox.clear()
+        run(withdraw_from_session, link_of(session, "Ada"))
+        (second,) = sent_to("team@example.com")
+        assert "Because Eve is still on it" in second.body
+        assert "Grace" not in second.body
 
     def test_reminders_stop_for_them_and_go_on_for_the_others(
         self, conference, enabled, run

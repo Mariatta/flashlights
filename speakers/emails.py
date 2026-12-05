@@ -829,6 +829,7 @@ def send_presenter_withdrew_notice(session, presenter, message, cancelled, remai
             "speaker": as_written(presenter.display_name),
             "cancelled": cancelled,
             "remaining": ", ".join(as_written(p.display_name) for p in remaining),
+            "several": len(remaining) > 1,
             "starts": slot.start_utc.astimezone(locations.tz) if slot else None,
             "where": locations(slot.start_utc, slot.room) if slot else "",
             "timezone": str(locations.tz),
