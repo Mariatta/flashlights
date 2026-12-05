@@ -260,8 +260,8 @@ the portal, however late; we would much rather know. You can do it any
 time until the session ends.
 
 1. Open the session from **My sessions**.
-2. On the **Overview** tab, under the co-presenters, choose **Withdraw
-   from this session**.
+2. Choose **Withdraw from this session**, at the top of the page next
+   to **Edit details**.
 3. The next page says what will happen. Add a **Message to the team** if
    you like (what happened, or who could give the session instead), and
    choose **Withdraw from this session**.

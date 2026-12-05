@@ -559,12 +559,16 @@ class TestTheEmails:
 
 @pytest.mark.django_db
 class TestTheSpeakersPages:
-    def test_the_session_page_offers_it_quietly(self, conference, enabled, client):
+    def test_the_session_page_offers_it_as_a_button(self, conference, enabled, client):
         session = published_session(conference)
         client.force_login(link_of(session, "Ada").presenter.user)
         response = client.get(page_url(session))
         assert response.context["can_withdraw"] is True
-        assert withdraw_url(session) in response.content.decode()
+        html = response.content.decode()
+        start, end = html.index('id="quick-actions"'), html.index('id="glance"')
+        actions = html[start:end]
+        assert f'href="{withdraw_url(session)}"' in actions
+        assert "btn btn-outline-danger" in actions
 
     def test_the_page_says_what_happens_to_a_session_of_their_own(
         self, conference, enabled, client

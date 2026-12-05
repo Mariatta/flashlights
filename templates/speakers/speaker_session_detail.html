@@ -58,6 +58,13 @@ upload action open the tab their target lives in.
                href="{% url 'speakers:my_session_edit' session.slug %}">
                 <i class="icon-pen"></i> {% trans "Edit details" %}
             </a>
+            {% if can_withdraw %}
+                <a class="btn btn-outline-danger"
+                   id="withdraw"
+                   href="{% url 'speakers:my_session_withdraw' session.slug %}">
+                    <i class="icon-log-out"></i> {% trans "Withdraw from this session" %}
+                </a>
+            {% endif %}
         </div>
     </div>
     {% if session.status == "CANCELLED" %}
@@ -307,12 +314,6 @@ upload action open the tab their target lives in.
                             {% endfor %}
                         </ul>
                     </div>
-                    {% if can_withdraw %}
-                        <p class="small text-secondary mt-3 mb-0" id="withdraw">
-                            {% trans "Can no longer give this session?" %}
-                            <a href="{% url 'speakers:my_session_withdraw' session.slug %}">{% trans "Withdraw from this session" %}</a>
-                        </p>
-                    {% endif %}
                 </div>
             </div>
         </div>
