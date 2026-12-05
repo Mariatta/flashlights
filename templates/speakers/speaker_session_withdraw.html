@@ -43,20 +43,20 @@
                         <li>
                             {% trans "You get no more reminders about your to-dos for it." %}
                         </li>
+                        <li>
+                            {% trans "Only this session is affected." %}
+                        </li>
                     {% else %}
                         <li>
-                            {% trans "Nobody else has confirmed on it, so the session is cancelled: it leaves the public schedule and the calendar feeds right away." %}
+                            {% trans "The session is taken off the schedule and the calendar feeds immediately." %}
                         </li>
                         <li>
                             {% trans "The organizing team is emailed now, so they can update the schedule." %}
                         </li>
                         <li>
-                            {% trans "Its open to-dos are closed, so nobody is reminded about them." %}
+                            {% trans "Only this session is cancelled." %}
                         </li>
                     {% endif %}
-                    <li>
-                        {% trans "You get an email confirming it. Your other sessions are not affected." %}
-                    </li>
                     <li>
                         {% trans "You cannot undo this here. If things change, write to the team and they can put it back." %}
                     </li>

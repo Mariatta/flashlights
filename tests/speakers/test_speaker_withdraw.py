@@ -576,7 +576,8 @@ class TestTheSpeakersPages:
         session = published_session(conference)
         client.force_login(link_of(session, "Ada").presenter.user)
         html = client.get(withdraw_url(session)).content.decode()
-        assert "Nobody else has confirmed on it, so the session is cancelled" in html
+        assert "taken off the schedule and the calendar feeds immediately" in html
+        assert "Only this session is cancelled." in html
         assert "stays on the program" not in html
 
     def test_the_page_says_what_happens_with_others_on_it(
@@ -586,7 +587,8 @@ class TestTheSpeakersPages:
         client.force_login(link_of(session, "Ada").presenter.user)
         html = client.get(withdraw_url(session)).content.decode()
         assert "others are still giving it: Grace." in html
-        assert "the session is cancelled" not in html
+        assert "Only this session is affected." in html
+        assert "is cancelled" not in html
 
     def test_withdrawing_as_the_only_speaker(self, conference, enabled, client):
         session = published_session(conference)
