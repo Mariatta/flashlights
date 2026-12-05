@@ -131,3 +131,12 @@ class PresenterQuerySet(models.QuerySet):
                 to_attr="invitation_history",
             ),
         )
+
+
+class SessionPresenterQuerySet(models.QuerySet):
+    def still_speaking(self):
+        """The links of those giving their session: they said yes to it
+        and have not withdrawn since. Someone added or invited who never
+        answered is not a speaker a session can run on, and someone who
+        withdrew has left it, whatever the team does next."""
+        return self.filter(confirmed_at__isnull=False, withdrew_at__isnull=True)

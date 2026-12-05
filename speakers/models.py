@@ -78,7 +78,7 @@ from .constants import (
     format_owner,
 )
 from .encryption import EncryptedTextField
-from .querysets import PresenterQuerySet, SessionQuerySet
+from .querysets import PresenterQuerySet, SessionPresenterQuerySet, SessionQuerySet
 from .signals import session_confirmed
 
 
@@ -1860,6 +1860,8 @@ class SessionPresenter(TimestampedModel):
         editable=False,
         help_text="What the presenter wrote to the team when withdrawing.",
     )
+
+    objects = SessionPresenterQuerySet.as_manager()
 
     class Meta:
         ordering = ["order", "id"]

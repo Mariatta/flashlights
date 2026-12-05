@@ -580,9 +580,9 @@ def session_speakers(session):
     left: they got their own email then."""
     return [
         link.presenter
-        for link in session.session_presenters.filter(
-            confirmed_at__isnull=False, withdrew_at__isnull=True
-        ).select_related("presenter")
+        for link in session.session_presenters.still_speaking().select_related(
+            "presenter"
+        )
     ]
 
 
@@ -850,8 +850,8 @@ def remaining_speakers(link):
     the same reading as ``session_speakers``."""
     return [
         other.presenter
-        for other in link.session.session_presenters.exclude(pk=link.pk)
-        .filter(confirmed_at__isnull=False, withdrew_at__isnull=True)
+        for other in link.session.session_presenters.still_speaking()
+        .exclude(pk=link.pk)
         .select_related("presenter")
     ]
 

@@ -443,9 +443,7 @@ def send_presenter_withdrew_notice_task(session_id, presenter_id, entry_id):
     session, presenter, entry = found
     remaining = [
         link.presenter
-        for link in session.session_presenters.filter(
-            confirmed_at__isnull=False, withdrew_at__isnull=True
-        )
+        for link in session.session_presenters.still_speaking()
         .exclude(presenter=presenter)
         .select_related("presenter")
     ]
