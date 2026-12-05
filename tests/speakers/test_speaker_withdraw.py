@@ -598,7 +598,8 @@ class TestTheSpeakersPages:
             "session stays on the program." in html
         )
         assert "leave that note in the message below" in html
-        assert html.index('id="withdraw-co-presenters"') < html.index("What happens")
+        box = '<div class="alert alert-warning" id="withdraw-co-presenters">'
+        assert html.index(box) < html.index("What happens")
         assert "Only this session is affected." in html
         assert "is cancelled" not in html
 
