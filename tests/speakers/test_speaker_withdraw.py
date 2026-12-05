@@ -17,6 +17,8 @@ from speakers.checklists import add_adhoc_item, complete_item
 from speakers.constants import (
     ItemOwner,
     ItemStatus,
+    MediaKind,
+    MediaStatus,
     ProgramVisibility,
     SessionStatus,
 )
@@ -25,9 +27,11 @@ from speakers.emails import (
     WITHDRAWAL_CONFIRMED_TEMPLATE,
     presenter_email_context,
 )
-from speakers.models import ActivityLog, SessionPresenter
+from speakers.media import new_shared_files
+from speakers.models import ActivityLog, MediaAsset, SessionPresenter
 from speakers.public import public_program
 from speakers.reminders import send_checklist_digests
+from speakers.schedule import publish_schedule
 from speakers.services import (
     SessionError,
     cancel_session,
@@ -349,6 +353,42 @@ class TestOneOfSeveral:
         assert "Bring a laptop" in digest.body
         assert "Send your slides" not in digest.body
         assert "Django 101 (Panel, panelist): you withdrew" in digest.body
+
+    def test_a_schedule_change_is_not_sent_to_them(
+        self, conference, enabled, organizer, run
+    ):
+        session = published_session(conference, speakers=("Ada", "Grace"))
+        withdraw_from_session(link_of(session, "Ada"))
+        slot = session.slot
+        slot.start_utc += timedelta(hours=1)
+        slot.end_utc += timedelta(hours=1)
+        slot.save()
+        mail.outbox.clear()
+        run(publish_schedule, conference, organizer)
+        assert len(sent_to("grace@example.com")) == 1
+        assert sent_to("ada@example.com") == []
+
+    def test_a_file_shared_on_it_is_not_announced_to_them(self, conference, enabled):
+        session = published_session(conference, speakers=("Ada", "Grace"))
+        withdraw_from_session(link_of(session, "Ada"))
+        shared = MediaAsset.objects.create(
+            session=session,
+            kind=MediaKind.PROMO,
+            version=1,
+            status=MediaStatus.READY,
+            shared_with_speaker=True,
+            shared_at=datetime.now(tz=timezone.utc) - timedelta(hours=3),
+            storage_key=f"speaker-media/{session.slug}/promo/1.png",
+            original_filename="promo-v1.png",
+        )
+        assert new_shared_files(link_of(session, "Ada").presenter) == []
+        assert new_shared_files(link_of(session, "Grace").presenter) == [
+            (session, [shared])
+        ]
+        mail.outbox.clear()
+        send_checklist_digests(conference)
+        assert len(sent_to("grace@example.com")) == 1
+        assert sent_to("ada@example.com") == []
 
     def test_the_team_digest_still_carries_the_sessions_items(
         self, conference, enabled, run

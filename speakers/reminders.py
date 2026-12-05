@@ -84,17 +84,18 @@ def _session_files_url(session):
 
 
 def _presenters_with_shared_files(conference):
-    """Presenters who might have a file to hear about: a confirmed link on a
-    session that has a shared, ready file. ``new_shared_files`` then says
+    """Presenters who might have a file to hear about: a confirmed link,
+    not withdrawn from, on a session that has a shared, ready file. ``new_shared_files`` then says
     which of those files they have not been told of."""
     return Presenter.objects.filter(
         conference=conference,
-        pk__in=SessionPresenter.objects.filter(
+        pk__in=SessionPresenter.objects.still_speaking()
+        .filter(
             conference=conference,
-            confirmed_at__isnull=False,
             session__media_assets__shared_with_speaker=True,
             session__media_assets__status=MediaStatus.READY,
-        ).values("presenter_id"),
+        )
+        .values("presenter_id"),
     )
 
 
