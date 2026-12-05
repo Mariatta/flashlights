@@ -17,17 +17,18 @@ from django.utils import timezone
 from common.tasks import enqueue
 from portal_account.handles import adopt_role_handles
 
-from .checklists import instantiate_presenter_checklist
+from .checklists import instantiate_presenter_checklist, set_item_status
 from .constants import (
     MAX_PENDING_PROPOSALS,
     OPEN_ITEM_STATUSES,
     ChecklistScope,
+    ItemStatus,
     ProposalDecision,
     SessionStatus,
 )
 from .editions import program_editions
 from .emails import INVITATION_SALT
-from .lifecycle import confirm_session_if_ready
+from .lifecycle import confirm_session_if_ready, latest_cancellation
 from .models import (
     ActivityLog,
     ChecklistItem,
@@ -35,9 +36,13 @@ from .models import (
     InvitationStatus,
     Presenter,
     Proposal,
+    PublishedSlot,
+    ScheduleSlot,
+    Session,
     SessionPresenter,
     SessionType,
     SpeakerSettings,
+    TransitionError,
 )
 from .rules import evaluate_items
 from .signals import invitation_accepted
@@ -48,6 +53,8 @@ from .tasks import (
     send_proposal_approved_email_task,
     send_proposal_received_email_task,
     send_proposal_rejected_email_task,
+    send_session_cancelled_email_task,
+    send_session_restored_email_task,
 )
 
 logger = logging.getLogger(__name__)
@@ -137,9 +144,21 @@ def resolve_invitation(signed, conference):
         # A newer link was sent since this one.
         raise InvitationError("superseded")
     status = invitation.status
-    if status in (InvitationStatus.SENT, InvitationStatus.OPENED):
-        return invitation
-    raise InvitationError(status.lower())
+    if status not in (InvitationStatus.SENT, InvitationStatus.OPENED):
+        raise InvitationError(status.lower())
+    _refuse_cancelled_session(invitation)
+    return invitation
+
+
+def _refuse_cancelled_session(invitation):
+    """An invitation to a cancelled session cannot be answered.
+
+    It stays open, so the link works again if the session is restored;
+    until then, accepting would confirm someone on a session that is off.
+    """
+    session = invitation.session
+    if session is not None and session.status == SessionStatus.CANCELLED:
+        raise InvitationError("session_cancelled")
 
 
 def _unique_username(base):
@@ -214,16 +233,25 @@ def accept_invitation(invitation):
     """Link the account, confirm the presenter, advance the session, signal.
 
     Returns the user to log in. An invitation with no session (a general
-    conference invitation) confirms every session the presenter is on.
+    conference invitation) confirms every session the presenter is on,
+    except a cancelled one. An invitation to a cancelled session raises
+    InvitationError.
     """
     presenter = invitation.presenter
     # All or nothing: a receiver of ``invitation_accepted`` that fails must
     # not leave the account linked and the session half confirmed.
     with transaction.atomic():
+        _lock_sessions_to_confirm(invitation)
+        _refuse_cancelled_session(invitation)
         user = link_presenter_user(presenter, email=invitation.sent_to)
         now = timezone.now()
-        links = presenter.session_presenters.select_related("session").filter(
-            confirmed_at__isnull=True
+        # A general acceptance does not reach a cancelled session: nobody
+        # is confirmed, or handed a checklist, on a session that is off.
+        # ``restore_session`` picks them up if it comes back.
+        links = (
+            presenter.session_presenters.select_related("session")
+            .filter(confirmed_at__isnull=True)
+            .exclude(session__status=SessionStatus.CANCELLED)
         )
         if invitation.session_id is not None:
             links = links.filter(session=invitation.session)
@@ -259,6 +287,33 @@ def accept_invitation(invitation):
             lambda: enqueue(send_acceptance_email_task, invitation.pk)
         )
     return user
+
+
+def _lock_sessions_to_confirm(invitation):
+    """Hold the rows of the sessions this acceptance may confirm someone
+    on, and read the invitation's own session again under the lock.
+
+    The invitation was loaded before the transaction. A cancellation
+    landing in between would otherwise go unseen: the invitee confirmed,
+    with an open checklist, on a session that is off, never told and with
+    items the cancellation did not skip. ``cancel_session`` takes the same
+    lock, so one of the two waits for the other.
+    """
+    if invitation.session_id is not None:
+        session_ids = [invitation.session_id]
+    else:
+        session_ids = invitation.presenter.session_presenters.filter(
+            confirmed_at__isnull=True
+        ).values_list("session_id", flat=True)
+    # In one order, so two acceptances never wait on each other.
+    locked = {
+        session.pk: session
+        for session in Session.objects.select_for_update()
+        .filter(pk__in=list(session_ids))
+        .order_by("pk")
+    }
+    if invitation.session_id is not None:
+        invitation.session = locked[invitation.session_id]
 
 
 def decline_invitation(invitation):
@@ -301,8 +356,11 @@ def presenter_added_to_session(link, actor=None):
     A presenter who already accepted a general invitation is confirmed on
     the new session straight away, gets that session's checklist and an
     email saying so, and the session's confirmation is re-tried. Returns
-    whether that happened.
+    whether that happened. Not on a cancelled session: that waits for the
+    session to be restored, which calls this again.
     """
+    if link.session.status == SessionStatus.CANCELLED:
+        return False
     if link.is_confirmed or not has_accepted_generally(link.presenter):
         return False
     # All or nothing, as accept_invitation is: a receiver that fails must not
@@ -409,6 +467,345 @@ def _swap_role(link, role, old_role_id, old_role_name, is_required, actor):
             created_items=created,
         )
     return removed, created
+
+
+def _skip_open_items(items, actor):
+    """Skip the open ones of ``items``; returns their ids, in order.
+
+    The ids go on the activity entry of whatever closed them, so the same
+    items, and only those, can be opened again later.
+    """
+    skipped = []
+    for item in (
+        items.filter(status__in=list(OPEN_ITEM_STATUSES))
+        .select_related("session", "presenter", "conference")
+        .order_by("id")
+    ):
+        # Not a person's tick: an item still waiting to open, or one that
+        # completes itself, is closed all the same.
+        set_item_status(item, ItemStatus.SKIPPED, actor=actor, manual=False)
+        skipped.append(item.pk)
+    return skipped
+
+
+def remove_presenter(link, actor=None):
+    """Take one presenter off a session. Returns the ids of the items skipped.
+
+    Their link must stop working: an open invitation to a session they are
+    no longer on would still accept. Their open checklist items for this
+    session are skipped, so the reminders stop chasing them for it; what
+    they did stays done, and their items for other sessions are untouched.
+    The ids go on the entry, with the ones that were blocked, so the items
+    open again if the presenter is put back and confirmed
+    (``checklists.reopen_removed_items``).
+    """
+    session, presenter = link.session, link.presenter
+    with transaction.atomic():
+        link.delete()
+        for invitation in Invitation.objects.filter(
+            presenter=presenter, session=session
+        ):
+            if invitation.is_open:
+                cancel_invitation(invitation, actor=actor)
+        if session.status == SessionStatus.INVITED and not any(
+            i.is_open for i in Invitation.objects.filter(session=session)
+        ):
+            session.back_to_draft()
+        items = ChecklistItem.objects.filter(session=session, presenter=presenter)
+        blocked = list(
+            items.filter(status=ItemStatus.BLOCKED)
+            .order_by("id")
+            .values_list("pk", flat=True)
+        )
+        skipped = _skip_open_items(items, actor)
+        closed, was_blocked = _closed_by_cancellation(session, items)
+        ActivityLog.record(
+            session.conference,
+            "session.presenter_removed",
+            target=session,
+            actor=actor,
+            presenter_id=presenter.pk,
+            skipped_item_ids=sorted({*skipped, *closed}),
+            blocked_item_ids=sorted({*blocked, *was_blocked}),
+        )
+    return skipped
+
+
+def _closed_by_cancellation(session, items):
+    """Of ``items``, the ones the session's cancellation closed and that are
+    still skipped, and those of them that were blocked: two lists of ids.
+
+    Someone taken off a cancelled session has no open item left to skip,
+    so their removal would record none, and a restore leaves a removed
+    presenter's items closed. Listing these on the removal is what lets
+    them open again if the presenter is put back after the restore.
+    """
+    if session.status != SessionStatus.CANCELLED:
+        return [], []
+    cancelled = latest_cancellation(session)
+    recorded = cancelled.data if cancelled else {}
+    closed = list(
+        items.filter(
+            pk__in=recorded.get("skipped_item_ids", []), status=ItemStatus.SKIPPED
+        )
+        .order_by("id")
+        .values_list("pk", flat=True)
+    )
+    was_blocked = [pk for pk in recorded.get("blocked_item_ids", []) if pk in closed]
+    return closed, was_blocked
+
+
+# ---- Cancelling a session, and bringing it back ------------------------------
+
+
+class SessionError(ValueError):
+    """A session that may not be cancelled or restored as it stands."""
+
+
+def cancel_refusal(session):
+    """Why this session cannot be cancelled, or an empty string when it can."""
+    if session.status == SessionStatus.CANCELLED:
+        return "This session is already cancelled."
+    if session.is_a_proposal:
+        return "This is still a proposal: answer it instead of cancelling it."
+    return ""
+
+
+def session_speakers(session):
+    """Who is told when the session is cancelled or restored: the presenters
+    who said yes. Someone added or invited who has not answered was never
+    told it was happening."""
+    return [
+        link.presenter
+        for link in session.session_presenters.filter(
+            confirmed_at__isnull=False
+        ).select_related("presenter")
+    ]
+
+
+def _lock_session(session):
+    """Hold the session's row until the transaction ends, and read its
+    status again under the lock.
+
+    The caller loaded the session before the transaction, so two requests
+    for the same one (a double click) would both pass a check made on what
+    they loaded. The second now waits here for the first, then sees what
+    the first one did.
+    """
+    session.refresh_from_db(
+        fields=["status", "is_public"],
+        from_queryset=Session.objects.select_for_update(),
+    )
+
+
+def cancel_session(session, actor=None, reason="", note="", notify=True):
+    """Take a session off the program. Returns the activity entry.
+
+    It leaves the public pages, the embed and the feeds at once, its open
+    checklist items are skipped so nobody is chased for them, and each of
+    its speakers gets an email, with ``note`` when the organizer wrote one.
+    ``reason`` is for the activity log, which only organizers read. The ids
+    of the skipped items go on the entry, so a restore reopens exactly
+    those, and the ids of the ones that were blocked, so they come back
+    blocked. The slot stays as a record and frees its time for others.
+    """
+    with transaction.atomic():
+        _lock_session(session)
+        refusal = cancel_refusal(session)
+        if refusal:
+            raise SessionError(refusal)
+        previous_status, was_public = session.status, session.is_public
+        session.cancel()
+        items = ChecklistItem.objects.filter(session=session)
+        blocked = list(
+            items.filter(status=ItemStatus.BLOCKED)
+            .order_by("id")
+            .values_list("pk", flat=True)
+        )
+        skipped = _skip_open_items(items, actor)
+        told = [presenter.pk for presenter in session_speakers(session)]
+        entry = ActivityLog.record(
+            session.conference,
+            "session.cancelled",
+            target=session,
+            actor=actor,
+            message=reason,
+            skipped_item_ids=skipped,
+            blocked_item_ids=blocked,
+            previous_status=previous_status,
+            was_public=was_public,
+            note=note,
+            emailed=len(told) if notify else 0,
+        )
+        if notify:
+            _queue_session_emails(
+                send_session_cancelled_email_task, session, told, entry
+            )
+    return entry
+
+
+def restore_session(session, actor=None, notify=True):
+    """Bring a cancelled session back. Returns the activity entry.
+
+    It comes back as a draft and is confirmed again when nothing blocks
+    that, the same check an acceptance runs. The items the cancellation
+    skipped are reopened if they are still skipped, blocked again if they
+    were; those of a presenter taken off the session since stay closed.
+    Its slot is kept when the time is still free, and dropped
+    otherwise (``slot_dropped`` on the entry). Without a slot, dropped now
+    or removed while it was off, the time the speakers were shown goes too
+    (``published_time_removed``). It is not public again until someone publishes
+    it, except a program item (a break, the opening), which is public
+    wherever the published schedule carries it. Its speakers get an email,
+    if the cancellation sent them one.
+
+    A presenter whose acceptance of the event in general skipped the
+    session while it was off is confirmed on it now
+    (``confirmed_presenter_ids`` on the entry). They get the
+    added-to-session email instead, also with ``notify`` off: that one
+    belongs to their confirmation, not to the restore.
+    """
+    with transaction.atomic():
+        _lock_session(session)
+        if session.status != SessionStatus.CANCELLED:
+            raise SessionError("Only a cancelled session can be restored.")
+        cancelled = latest_cancellation(session)
+        recorded = cancelled.data if cancelled else {}
+        skipped = recorded.get("skipped_item_ids", [])
+        blocked = set(recorded.get("blocked_item_ids", []))
+        session.restore()
+        reopened = list(
+            ChecklistItem.objects.filter(
+                session=session, pk__in=skipped, status=ItemStatus.SKIPPED
+            )
+            # Someone taken off the session while it was cancelled has
+            # nothing to do for it: their items stay closed.
+            .filter(
+                Q(presenter__isnull=True)
+                | Q(presenter__in=session.session_presenters.values("presenter"))
+            ).order_by("id")
+        )
+        for item in reopened:
+            status = ItemStatus.BLOCKED if item.pk in blocked else ItemStatus.TODO
+            set_item_status(item, status, actor=actor, manual=False)
+        # An item that completes itself is ticked again where its rule
+        # holds: the reopened ones, and any other left open on it (one
+        # added while it was off, when no rule ran). Before the
+        # confirmation, which a required one of them would block.
+        automatic = (
+            ChecklistItem.objects.filter(session=session)
+            .exclude(auto_complete_rule="")
+            .select_related("presenter", "session", "conference")
+        )
+        evaluate_items(automatic.filter(status__in=list(OPEN_ITEM_STATUSES)))
+        # Before the next step confirms anyone: only those who were on it
+        # when it was cancelled are told it is back. And only when the
+        # cancellation was announced: "back on" means nothing to someone
+        # never told it was off (cancelled quietly, or by hand in the admin).
+        announced = bool(recorded.get("emailed"))
+        told = [presenter.pk for presenter in session_speakers(session) if announced]
+        confirmed = _confirm_general_acceptances(session, actor)
+        _confirm_restored(session, actor)
+        slot_dropped, time_removed = _settle_restored_slot(session)
+        # The rules did not run while it was off, so an item one of them
+        # had ticked may no longer be true (a publish took its time off the
+        # schedule). Read now, after the confirmation: it came back as far
+        # as it was, and the item says what is left to do.
+        evaluate_items(automatic.filter(status=ItemStatus.DONE))
+        entry = ActivityLog.record(
+            session.conference,
+            "session.restored",
+            target=session,
+            actor=actor,
+            reopened_item_ids=[item.pk for item in reopened],
+            confirmed_presenter_ids=confirmed,
+            slot_dropped=slot_dropped,
+            published_time_removed=time_removed,
+            emailed=len(told) if notify else 0,
+        )
+        if notify:
+            _queue_session_emails(
+                send_session_restored_email_task, session, told, entry
+            )
+    return entry
+
+
+def _confirm_general_acceptances(session, actor):
+    """Confirm whoever accepted the event in general while the session was
+    cancelled, or was added to it then: the acceptance skipped the session
+    while it was off. They get its checklist and the added-to-session
+    email, as they would have. Returns the ids of the presenters confirmed."""
+    # A rule ticking a reopened item may already have confirmed the session
+    # through its own copy of it: confirming from a stale draft here would
+    # log and signal the confirmation a second time.
+    session.refresh_from_db(fields=["status"])
+    confirmed = []
+    for link in (
+        session.session_presenters.filter(confirmed_at__isnull=True)
+        .select_related("presenter")
+        .order_by("id")
+    ):
+        link.session = session
+        if presenter_added_to_session(link, actor=actor):
+            confirmed.append(link.presenter_id)
+    return confirmed
+
+
+def _confirm_restored(session, actor):
+    """Move a just-restored draft as far as it can go on its own."""
+    # A rule ticking a reopened item, or a general acceptance reaching it,
+    # may already have confirmed it.
+    session.refresh_from_db(fields=["status"])
+    if session.status != SessionStatus.DRAFT:
+        return
+    if not session.is_content:
+        # An opening or a break has nobody to wait for: it is confirmed
+        # from the start, unless a required item of its own is open again.
+        try:
+            session.confirm()
+        except TransitionError:
+            pass
+        return
+    if any(i.is_open for i in Invitation.objects.filter(session=session)):
+        session.mark_invited()
+    confirm_session_if_ready(session, actor=actor)
+
+
+def _settle_restored_slot(session):
+    """Keep the restored session's slot if its time is still free.
+
+    Returns ``(slot_dropped, time_removed)``. While it was cancelled the
+    slot freed its time, so something else may sit there now; then the slot
+    is deleted. The slot may also be gone already, removed in the schedule
+    editor while the session was off. Either way the time the speakers were
+    shown goes too: their pages and calendars read the published copy,
+    which would still give the old time for a session that has none.
+    ``time_removed`` says a published copy was deleted. A kept slot the
+    speakers' schedule still carries makes the session scheduled again, as
+    it was.
+    """
+    slot = ScheduleSlot.objects.filter(session=session).first()
+    if slot is not None:
+        slot.session = session
+        if not slot.conflicts().exists():
+            if session.status == SessionStatus.CONFIRMED and session.has_published_slot:
+                session.schedule()
+            return False, False
+        slot.delete()
+    published = list(PublishedSlot.objects.filter(session=session))
+    # One by one, not a queryset delete: the checklist rules listen for
+    # this row going.
+    for copy in published:
+        copy.delete()
+    return slot is not None, bool(published)
+
+
+def _queue_session_emails(task, session, presenter_ids, entry):
+    """One email per speaker, once the change is durably stored."""
+    for presenter_id in presenter_ids:
+        transaction.on_commit(
+            lambda p=presenter_id: enqueue(task, session.pk, p, entry.pk)
+        )
 
 
 # ---- Proposals: people asking to give a session -----------------------------

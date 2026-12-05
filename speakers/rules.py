@@ -14,7 +14,7 @@ from attendee.models import PretixOrder
 from ticketing.adapters import REGISTERED
 
 from .checklists import block_item, complete_item, reopen_item
-from .constants import AutoRule, ItemStatus, MediaKind, MediaStatus
+from .constants import AutoRule, ItemStatus, MediaKind, MediaStatus, SessionStatus
 from .media import video_limit_minutes
 from .models import (
     ChecklistItem,
@@ -23,6 +23,7 @@ from .models import (
     Invitation,
     MediaAsset,
     PublishedSlot,
+    Session,
     SessionPresenter,
 )
 
@@ -219,9 +220,28 @@ def evaluate_item(item):
 
 
 def evaluate_items(items):
-    """Evaluate each item; returns how many changed status."""
+    """Evaluate each item; returns how many changed status.
+
+    Nothing moves on a cancelled session: its checklist is closed, and an
+    item opened or ticked there would be nobody's to do and missing from
+    what a restore reopens. Restoring the session reads its rules again.
+    """
+    items = list(items)
+    session_ids = {item.session_id for item in items if item.session_id}
+    # One read for the batch, whether or not the items carry their session.
+    off = (
+        set(
+            Session.objects.filter(
+                pk__in=session_ids, status=SessionStatus.CANCELLED
+            ).values_list("pk", flat=True)
+        )
+        if session_ids
+        else set()
+    )
     changed = 0
     for item in items:
+        if item.session_id in off:
+            continue
         if evaluate_item(item) is not None:
             changed += 1
     return changed
