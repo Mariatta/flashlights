@@ -1290,6 +1290,29 @@ class TestTheProposalPage:
         assert client.get(proposal_url(proposal)).status_code == 200
 
     @pytest.mark.parametrize("page", ["my_sessions", "my_dashboard"])
+    def test_a_proposal_of_an_edition_that_is_not_the_active_one_links_to_the_list(
+        self, client, conference, enabled, page
+    ):
+        """The proposal's page looks it up in the active edition, so from
+        the speaker pages of another edition the link would answer 404."""
+        upcoming = Conference.objects.create(year=2099, name="Next", slug="2099")
+        make_settings(upcoming, proposals_open=True)
+        user = User.objects.create_user(username="ada", email="ada@example.com")
+        presenter = make_presenter(upcoming, display_name="Ada", user=user)
+        add_presenter(make_session(upcoming, title="The real one"), presenter, True)
+        asked_for = make_session(upcoming, title="The asked-for one")
+        add_presenter(asked_for, presenter)
+        proposal = submit_proposal(presenter, asked_for)
+        client.force_login(user)
+        response = client.get(reverse(f"speakers:{page}"))
+        assert response.context["conference"] == upcoming
+        content = response.content.decode()
+        assert "The asked-for one" in content
+        assert client.get(proposal_url(proposal)).status_code == 404
+        assert proposal_url(proposal) not in content
+        assert content.count(f'href="{MINE}"') >= 2
+
+    @pytest.mark.parametrize("page", ["my_sessions", "my_dashboard"])
     def test_the_links_cost_no_query_per_proposal(
         self, client, conference, speaker, page
     ):
