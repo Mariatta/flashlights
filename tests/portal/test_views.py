@@ -389,6 +389,19 @@ class TestHomeOfSpeakersAndProposers:
         client.force_login(member)
         assertRedirects(client.get(reverse("index")), reverse("speakers:my_proposals"))
 
+    def test_a_co_presenter_on_a_proposal_lands_on_their_proposals(
+        self, client, member, conference, open_call
+    ):
+        """Added to someone else's proposal by an organizer, having sent
+        nothing: the same landing as the proposer, not the offer to propose."""
+        proposer = User.objects.create_user(username="ada", email="ada@example.com")
+        proposal = make_proposal(
+            make_session(conference), make_presenter(conference, user=proposer)
+        )
+        add_presenter(proposal.session, make_presenter(conference, user=member))
+        client.force_login(member)
+        assertRedirects(client.get(reverse("index")), reverse("speakers:my_proposals"))
+
     def test_a_proposer_who_also_volunteers_lands_on_the_hub(
         self, client, member, conference, open_call
     ):
