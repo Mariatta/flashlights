@@ -1750,17 +1750,20 @@ class ProposalQuestion(TimestampedModel):
 
 #: The sentence under each question, by visibility and by what the question
 #: is about. The speaker's own answer is always theirs to see, and an answer
-#: about the session is read by everyone presenting it, so the session notes
-#: name the co-presenters. Organizers read the same sentence on the question
-#: setup page, so it says whose co-presenters without saying "your".
+#: about the session is read by everyone presenting it on the proposal's
+#: pages, so the session notes say so. They promise it only "while this is a
+#: proposal": a session an organizer made without one has no page where its
+#: presenters read these answers. Organizers read the same sentence on the
+#: question setup page, so it does not say "your".
 VISIBILITY_NOTES = {
     AnswerVisibility.ORGANIZERS: {
-        QuestionAbout.SESSION: "Seen by the organizers and the session's co-presenters only.",
+        QuestionAbout.SESSION: "Seen by the organizers and, while this is a proposal, "
+        "by everyone presenting it.",
         QuestionAbout.SPEAKER: "Seen by the organizers only.",
     },
     AnswerVisibility.TEAM: {
         QuestionAbout.SESSION: "Seen by the organizers, the people reviewing proposals "
-        "and the session's co-presenters.",
+        "and, while this is a proposal, by everyone presenting it.",
         QuestionAbout.SPEAKER: "Seen by the organizers and the people reviewing proposals.",
     },
     AnswerVisibility.PUBLIC: {
