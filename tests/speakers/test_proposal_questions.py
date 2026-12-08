@@ -125,12 +125,12 @@ class TestAskingOnTheForm:
         assert "First time speaking?" in about and "First time speaking?" not in session
         assert "Links to writing" in session and "Links to writing" not in about
         assert (
-            "Seen by the organizers and, while this is a proposal, by everyone "
-            "presenting it." in session
+            "Seen by the organizers and, on the proposal's page, by "
+            "everyone presenting it." in session
         )
         assert (
-            "Seen by the organizers, the people reviewing proposals and, while "
-            "this is a proposal, by everyone presenting it." in session
+            "Seen by the organizers, the people reviewing proposals and, on the "
+            "proposal's page, by everyone presenting it." in session
         )
         assert "Published on your speaker profile if you are accepted." in about
 

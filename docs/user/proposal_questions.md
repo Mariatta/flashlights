@@ -69,14 +69,18 @@ answering the same thing in one line under the question.
 | Everyone, on the public program | Published with the session, or on the speaker's public profile, once the program is public. Shown in the public API alongside the session or the presenter. |
 
 The person who gave an answer always sees their own. An answer about the
-session is also read by every presenter on that session who has an account,
-whichever of the three it is: a co-presenter added to a proposal reads what the
-proposer answered about it, and the form says so under each session question.
-An answer about a speaker stays with that speaker and the people in the table.
+session is also read on the proposal's page by every presenter on it who has
+an account, whichever of the three it is: a co-presenter added to a proposal
+reads what the proposer answered about it, and the form says so under each
+session question. That page stays open to them after the proposal is
+answered. A session an organizer created without a proposal has no such
+page. An answer about a speaker stays with that speaker and the people in
+the table.
 
 Answers appear under **Their answers** on the proposal queue, on the
-session page and on the presenter page, each with a badge when it is public
-or for organizers only.
+session page and on the presenter page, each with a badge saying who reads
+it: "public", "organizers only" or "organizers and reviewers". On the
+proposal's page the last two also name the presenters.
 
 ## Switching off and deleting
 
