@@ -64,7 +64,12 @@ from .constants import (
     SessionStatus,
 )
 from .directory import build_presenters_package, write_presenters_csv
-from .editions import queue_editions, speaker_edition, working_edition
+from .editions import (
+    active_edition,
+    queue_editions,
+    speaker_edition,
+    working_edition,
+)
 from .emails import render_invitation_preview
 from .feeds import presenter_feed_token, subscribe_links
 from .filters import PresenterFilter, SessionFilter
@@ -1373,6 +1378,22 @@ def due_tone(item):
     return "soon" if item.days_left <= 7 else "later"
 
 
+def _open_proposal_ids(request, conference):
+    """The proposals whose own page opens for this reader, for the speaker
+    pages of ``conference`` to link to. That page looks a proposal up in
+    the active edition and refuses someone who has left it, so a proposal
+    of another edition, or one the reader declined or withdrew from, is
+    not among them and its row links to My proposals instead. One query."""
+    active = active_edition(request)
+    if active is None or active.pk != conference.pk:
+        return set()
+    return set(
+        Proposal.objects.filter(conference=active)
+        .presented_by(request.user)
+        .values_list("pk", flat=True)
+    )
+
+
 def _speaker_checklist(presenter, as_of):
     """Every item the presenter can see, with overdue flags, split by side.
 
@@ -1448,6 +1469,7 @@ class SpeakerDashboardView(LoginRequiredMixin, PresenterRequiredMixin, TemplateV
                 "conference": self.conference,
                 "presenter": presenter,
                 "today": today_here,
+                "open_proposal_ids": _open_proposal_ids(self.request, self.conference),
                 "session_summaries": _session_summaries(
                     checklist["links"], checklist["speaker"]
                 ),
@@ -1779,6 +1801,7 @@ class SpeakerSessionListView(LoginRequiredMixin, PresenterRequiredMixin, Templat
         context["conference"] = self.conference
         context["presenter"] = self.presenter
         context["session_links"] = links
+        context["open_proposal_ids"] = _open_proposal_ids(self.request, self.conference)
         return context
 
 

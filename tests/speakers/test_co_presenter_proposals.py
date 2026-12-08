@@ -445,3 +445,36 @@ class TestSomeoneWhoLeft:
         decline_invitation(make_invitation(ada, proposal.session))
         client.force_login(ada.user)
         assert client.get(url("detail", proposal)).status_code == 200
+
+    def test_a_decline_from_before_they_were_added_does_not_count(
+        self, client, conference, ada, bea
+    ):
+        """She said no to the edition in general, and was put on a proposal
+        afterwards: that is the team asking again."""
+        decline_invitation(make_invitation(bea))
+        session = make_session(conference, title="Asked again")
+        add_presenter(session, ada)
+        add_presenter(session, bea)
+        asked_again = submit_proposal(ada, session)
+        client.force_login(bea.user)
+        assert client.get(url("detail", asked_again)).status_code == 200
+
+    def test_taken_off_and_added_back_opens_it_again(self, client, proposal, bea):
+        decline_invitation(make_invitation(bea, proposal.session))
+        SessionPresenter.objects.filter(
+            session=proposal.session, presenter=bea
+        ).delete()
+        add_presenter(proposal.session, bea)
+        client.force_login(bea.user)
+        assert client.get(url("detail", proposal)).status_code == 200
+
+    @pytest.mark.parametrize("page", ["my_sessions", "my_dashboard"])
+    def test_their_speaker_pages_do_not_link_to_the_closed_proposal(
+        self, client, conference, proposal, bea, page
+    ):
+        on_the_program(conference, bea)
+        decline_invitation(make_invitation(bea, proposal.session))
+        client.force_login(bea.user)
+        content = client.get(reverse(f"speakers:{page}")).content.decode()
+        assert "Pairing on tests" in content
+        assert url("detail", proposal) not in content

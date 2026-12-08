@@ -149,7 +149,9 @@ class SessionPresenterQuerySet(models.QuerySet):
         yet is still on it. Declining leaves the link in place and only
         stamps the invitation, so the latest invitation that covers the
         session (its own, or one to the edition in general) is read here.
-        Sending an invitation again clears its decline.
+        Sending an invitation again clears its decline, and a decline from
+        before the link was made does not count: adding someone again is
+        the team asking again.
         """
         from .models import Invitation
 
@@ -168,6 +170,7 @@ class SessionPresenterQuerySet(models.QuerySet):
             .filter(
                 models.Q(confirmed_at__isnull=False)
                 | models.Q(latest_decline__isnull=True)
+                | models.Q(latest_decline__lt=models.F("creation_date"))
             )
         )
 
