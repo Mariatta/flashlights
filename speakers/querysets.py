@@ -141,17 +141,54 @@ class SessionPresenterQuerySet(models.QuerySet):
         withdrew has left it, whatever the team does next."""
         return self.filter(confirmed_at__isnull=False, withdrew_at__isnull=True)
 
+    def still_on(self):
+        """The links of those who have not left their session: they have
+        not withdrawn from it, and they did not turn its invitation down.
+
+        Wider than ``still_speaking``: someone added who has not answered
+        yet is still on it. Declining leaves the link in place and only
+        stamps the invitation, so the latest invitation that covers the
+        session (its own, or one to the edition in general) is read here.
+        Sending an invitation again clears its decline.
+        """
+        from .models import Invitation
+
+        latest_decline = (
+            Invitation.objects.filter(presenter=models.OuterRef("presenter"))
+            .filter(
+                models.Q(session=models.OuterRef("session"))
+                | models.Q(session__isnull=True)
+            )
+            .order_by("-creation_date", "-id")
+            .values("declined_at")[:1]
+        )
+        return (
+            self.filter(withdrew_at__isnull=True)
+            .annotate(latest_decline=models.Subquery(latest_decline))
+            .filter(
+                models.Q(confirmed_at__isnull=False)
+                | models.Q(latest_decline__isnull=True)
+            )
+        )
+
 
 class ProposalQuerySet(models.QuerySet):
     def presented_by(self, user):
         """Proposals this account is a presenter on: the ones they sent, and
-        the ones someone else sent that they were added to as a co-presenter.
+        the ones someone else sent that they are still on as a co-presenter
+        (see ``SessionPresenterQuerySet.still_on``).
 
         Reading and editing a proposal are open to all of them. Withdrawing
         and sending again stay with the proposer, which is why those two
         look the proposal up by ``presenter__user`` instead.
+
+        The co-presenter side is a subquery rather than a join, so a
+        proposal comes back once however many links match, and the lookup
+        stays cheap enough for the navbar to ask on every page.
         """
-        return self.filter(
-            models.Q(presenter__user=user)
-            | models.Q(session__session_presenters__presenter__user=user)
-        ).distinct()
+        from .models import SessionPresenter
+
+        still_on = SessionPresenter.objects.filter(
+            session=models.OuterRef("session"), presenter__user=user
+        ).still_on()
+        return self.filter(models.Q(presenter__user=user) | models.Exists(still_on))

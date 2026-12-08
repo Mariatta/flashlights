@@ -13,17 +13,24 @@ from django.urls import reverse
 
 from portal.models import Conference
 from speakers.constants import AnswerVisibility, ProposalDecision, QuestionAbout
-from speakers.models import ProposalAnswer, ProposalQuestion
+from speakers.models import ProposalAnswer, ProposalQuestion, SessionPresenter
 from speakers.program_types import session_type
 from speakers.seeds import seed_checklists
 from speakers.services import (
     approve_proposal,
+    decline_invitation,
     reject_proposal,
     submit_proposal,
     withdraw_proposal,
 )
 
-from .factories import add_presenter, make_presenter, make_session, make_settings
+from .factories import (
+    add_presenter,
+    make_invitation,
+    make_presenter,
+    make_session,
+    make_settings,
+)
 
 MINE = reverse("speakers:my_proposals")
 
@@ -334,3 +341,77 @@ class TestMyProposals:
         assert response.context["has_speaker_proposals"] is True
         assert response.context["is_speaker_proposer"] is True
         assert ">Proposals</a>" in response.content.decode()
+
+
+@pytest.mark.django_db
+class TestSomeoneWhoLeft:
+    """Declining and withdrawing both leave the link to the session in
+    place, so the proposal has to be closed to them by what the link says."""
+
+    def assert_closed_to(self, client, proposal, presenter):
+        client.force_login(presenter.user)
+        assert client.get(url("detail", proposal)).status_code == 404
+        assert client.get(url("edit", proposal)).status_code == 404
+        data = edit_data(proposal.conference)
+        assert client.post(url("edit", proposal), data).status_code == 404
+        response = client.get(MINE)
+        assert proposal.session.title not in response.content.decode()
+        assert response.context["is_speaker_proposer"] is False
+        proposal.session.refresh_from_db()
+        assert proposal.session.title == "Pairing on tests"
+
+    def test_declining_the_invitation_closes_the_proposal(self, client, proposal, bea):
+        decline_invitation(make_invitation(bea, proposal.session))
+        self.assert_closed_to(client, proposal, bea)
+
+    def test_declining_a_general_invitation_closes_it_too(self, client, proposal, bea):
+        decline_invitation(make_invitation(bea))
+        self.assert_closed_to(client, proposal, bea)
+
+    def test_withdrawing_from_the_session_closes_the_proposal(
+        self, client, proposal, bea
+    ):
+        SessionPresenter.objects.filter(session=proposal.session, presenter=bea).update(
+            withdrew_at=proposal.submitted_at
+        )
+        self.assert_closed_to(client, proposal, bea)
+
+    def test_an_invitation_sent_again_opens_it_again(self, client, proposal, bea):
+        invitation = make_invitation(bea, proposal.session)
+        decline_invitation(invitation)
+        invitation.issue_token()
+        invitation.save()
+        client.force_login(bea.user)
+        assert client.get(url("detail", proposal)).status_code == 200
+
+    def test_a_newer_invitation_is_the_one_that_counts(self, client, proposal, bea):
+        decline_invitation(make_invitation(bea, proposal.session))
+        make_invitation(bea, proposal.session)
+        client.force_login(bea.user)
+        assert client.get(url("detail", proposal)).status_code == 200
+
+    def test_declining_another_session_changes_nothing(
+        self, client, conference, proposal, bea
+    ):
+        other = make_session(conference, title="Something else")
+        add_presenter(other, bea)
+        decline_invitation(make_invitation(bea, other))
+        client.force_login(bea.user)
+        assert client.get(url("detail", proposal)).status_code == 200
+
+    def test_a_confirmed_presenter_is_not_shut_out_by_an_old_decline(
+        self, client, proposal, bea
+    ):
+        decline_invitation(make_invitation(bea, proposal.session))
+        SessionPresenter.objects.filter(session=proposal.session, presenter=bea).update(
+            confirmed_at=proposal.submitted_at
+        )
+        client.force_login(bea.user)
+        assert client.get(url("detail", proposal)).status_code == 200
+
+    def test_the_proposer_keeps_their_own_whatever_their_link_says(
+        self, client, proposal, ada
+    ):
+        decline_invitation(make_invitation(ada, proposal.session))
+        client.force_login(ada.user)
+        assert client.get(url("detail", proposal)).status_code == 200
