@@ -208,6 +208,9 @@ Once you are on the program, the **Speaking** menu opens your speaker area.
   sent it. You can read and edit a proposal you co-present while it is waiting
   for an answer; withdrawing it and sending it again are for the person who
   sent it.
+  If you decline the invitation to that session, or withdraw from it, the
+  proposal leaves this list, and an old link to it brings you back here with
+  a note saying why.
 - **Speaker guide:** the guide for your kind of session. Open it, then tick the
   "I have read" box at the end when you have. If you have more than one kind of
   session there is a guide for each.

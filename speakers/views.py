@@ -3695,6 +3695,15 @@ class MyProposalsView(LoginRequiredMixin, ProposalsOpenMixin, TemplateView):
         return context
 
 
+class LeftProposal(Http404):
+    """Someone opened a proposal they were on and have since left, by
+    declining the invitation or withdrawing from the session."""
+
+    def __init__(self, proposal):
+        super().__init__("No longer one of your proposals.")
+        self.proposal = proposal
+
+
 class ProposalActionMixin(LoginRequiredMixin, SpeakerModuleRequiredMixin):
     """One proposal sent to the active edition's call, which this person
     must be on: as its proposer for withdrawing and sending again
@@ -3715,14 +3724,33 @@ class ProposalActionMixin(LoginRequiredMixin, SpeakerModuleRequiredMixin):
 
     def get_presented_proposal(self):
         """The proposal, for its proposer and for a co-presenter with an
-        account; 404 for anyone else."""
-        return get_object_or_404(
-            Proposal.objects.presented_by(self.request.user).select_related(
-                "session", "session__kind", "presenter"
-            ),
-            pk=self.kwargs["pk"],
-            conference=self.conference,
-        )
+        account; 404 for anyone else. Someone who was on it and has left
+        (``LeftProposal``) is sent to their own proposals by ``dispatch``."""
+        user = self.request.user
+        proposals = Proposal.objects.filter(
+            pk=self.kwargs["pk"], conference=self.conference
+        ).select_related("session", "session__kind", "presenter")
+        proposal = proposals.presented_by(user).first()
+        if proposal is None:
+            left = proposals.filter(
+                session__session_presenters__presenter__user=user
+            ).first()
+            if left is not None:
+                raise LeftProposal(left)
+            raise Http404("No such proposal.")
+        return proposal
+
+    def dispatch(self, request, *args, **kwargs):
+        try:
+            return super().dispatch(request, *args, **kwargs)
+        except LeftProposal as exc:
+            messages.info(
+                request,
+                f"You are no longer presenting “{exc.proposal.session.title}”, "
+                "so its proposal is not open to you. If that is a mistake, "
+                "ask the organizers to invite you again.",
+            )
+            return redirect("speakers:my_proposals")
 
     def is_proposer(self, proposal):
         return proposal.presenter.user_id == self.request.user.pk

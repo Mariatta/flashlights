@@ -379,11 +379,20 @@ class TestSomeoneWhoLeft:
     place, so the proposal has to be closed to them by what the link says."""
 
     def assert_closed_to(self, client, proposal, presenter):
+        """Each page sends them to their own proposals, and says why."""
         client.force_login(presenter.user)
-        assert client.get(url("detail", proposal)).status_code == 404
-        assert client.get(url("edit", proposal)).status_code == 404
         data = edit_data(proposal.conference)
-        assert client.post(url("edit", proposal), data).status_code == 404
+        for response in (
+            client.get(url("detail", proposal), follow=True),
+            client.get(url("edit", proposal), follow=True),
+            client.post(url("edit", proposal), data, follow=True),
+        ):
+            assert response.redirect_chain == [(MINE, 302)]
+            assert [str(m) for m in response.context["messages"]] == [
+                "You are no longer presenting “Pairing on tests”, so its "
+                "proposal is not open to you. If that is a mistake, ask the "
+                "organizers to invite you again."
+            ]
         response = client.get(MINE)
         assert proposal.session.title not in response.content.decode()
         assert response.context["is_speaker_proposer"] is False
