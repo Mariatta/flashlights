@@ -91,6 +91,8 @@ Submitting sends everyone on the proposal their own copy of it, carrying only th
 
 Someone whose proposal is pending or turned down has an account and a presenter row, but no session of the conference's, so the speaker area is not theirs: the pages check that they are actually on the program.
 
+**A co-presenter on a proposal reads and edits it.** When an organizer adds a second presenter to a session that is still a proposal, and that person has an account, the proposal's page and its edit page open for them as for the proposer, and My proposals lists it beside the ones they sent, saying who sent each. They read the whole session, answers to its private questions included, which is why the note under a session question names co-presenters; answers about a speaker stay with that speaker. Withdrawing and sending again remain the proposer's, and so does the cap.
+
 **A speaker already on the program proposes too.** One door, whoever is knocking: the organizers decide what is on the program, and a second way in made the speaker's own pages contradict each other. What they are spared is the "About you" half, which they filled in at onboarding; the proposal then follows the ordinary path.
 
 ---

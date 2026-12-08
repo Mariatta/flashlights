@@ -124,8 +124,11 @@ class TestAskingOnTheForm:
         about, session = content.split('id="propose-your-session"')
         assert "First time speaking?" in about and "First time speaking?" not in session
         assert "Links to writing" in session and "Links to writing" not in about
-        assert "Seen by the organizers only." in session
-        assert "Seen by the organizers and the people reviewing proposals." in session
+        assert "Seen by the organizers and your co-presenters only." in session
+        assert (
+            "Seen by the organizers, the people reviewing proposals and your "
+            "co-presenters." in session
+        )
         assert "Published on your speaker profile if you are accepted." in about
 
     def test_a_required_question_blocks_sending(

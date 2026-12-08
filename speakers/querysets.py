@@ -140,3 +140,18 @@ class SessionPresenterQuerySet(models.QuerySet):
         answered is not a speaker a session can run on, and someone who
         withdrew has left it, whatever the team does next."""
         return self.filter(confirmed_at__isnull=False, withdrew_at__isnull=True)
+
+
+class ProposalQuerySet(models.QuerySet):
+    def presented_by(self, user):
+        """Proposals this account is a presenter on: the ones they sent, and
+        the ones someone else sent that they were added to as a co-presenter.
+
+        Reading and editing a proposal are open to all of them. Withdrawing
+        and sending again stay with the proposer, which is why those two
+        look the proposal up by ``presenter__user`` instead.
+        """
+        return self.filter(
+            models.Q(presenter__user=user)
+            | models.Q(session__session_presenters__presenter__user=user)
+        ).distinct()

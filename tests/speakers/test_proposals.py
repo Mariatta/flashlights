@@ -1272,11 +1272,11 @@ class TestTheProposalPage:
         assert reverse("speakers:my_session_detail", args=[orphan.slug]) not in content
 
     @pytest.mark.parametrize("page", ["my_sessions", "my_dashboard"])
-    def test_a_co_presenter_is_not_linked_to_a_proposal_they_cannot_open(
+    def test_a_co_presenter_is_linked_to_the_proposal_too(
         self, client, conference, speaker, page
     ):
-        """An organizer can add someone to a proposal, but only the proposer
-        can open its page, so the others keep the link to My proposals."""
+        """An organizer can add someone to a proposal, and its page opens
+        for them as it does for the proposer, so their links go there."""
         _, _, proposal = speaker
         bea = User.objects.create_user(username="bea", email="bea@example.com")
         presenter = make_presenter(conference, display_name="Bea", user=bea)
@@ -1284,9 +1284,10 @@ class TestTheProposalPage:
         add_presenter(proposal.session, presenter)
         client.force_login(bea)
         content = client.get(reverse(f"speakers:{page}")).content.decode()
-        assert proposal_url(proposal) not in content
-        assert content.count(f'href="{MINE}"') == 3
-        assert client.get(proposal_url(proposal)).status_code == 404
+        assert content.count(f'href="{proposal_url(proposal)}"') == 2
+        # Only the rail still points at the list.
+        assert content.count(f'href="{MINE}"') == 1
+        assert client.get(proposal_url(proposal)).status_code == 200
 
     @pytest.mark.parametrize("page", ["my_sessions", "my_dashboard"])
     def test_the_links_cost_no_query_per_proposal(

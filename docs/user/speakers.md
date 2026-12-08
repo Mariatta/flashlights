@@ -201,7 +201,11 @@ Once you are on the program, the **Speaking** menu opens your speaker area.
   video; if the team records the event, it is where their recording of your
   session and what they share with you appear; see
   [Your video and files](speaker_files.md).
-- **My proposals:** proposals you sent and where they stand.
+- **My proposals:** proposals you sent, and proposals someone else sent that
+  you were added to as a co-presenter, and where they stand. Each one says who
+  sent it. You can read and edit a proposal you co-present while it is waiting
+  for an answer; withdrawing it and sending it again are for the person who
+  sent it.
 - **Speaker guide:** the guide for your kind of session. Open it, then tick the
   "I have read" box at the end when you have. If you have more than one kind of
   session there is a guide for each.

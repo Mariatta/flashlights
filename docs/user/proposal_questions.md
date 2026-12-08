@@ -68,7 +68,11 @@ answering the same thing in one line under the question.
 | Organizers and proposal reviewers | The above, plus anyone who can approve and decline proposals. Someone who only reads the program (a Recordings member, a speaker liaison) does not see it. The default. |
 | Everyone, on the public program | Published with the session, or on the speaker's public profile, once the program is public. Shown in the public API alongside the session or the presenter. |
 
-The person who gave an answer always sees their own.
+The person who gave an answer always sees their own. An answer about the
+session is also read by every presenter on that session who has an account,
+whichever of the three it is: a co-presenter added to a proposal reads what the
+proposer answered about it, and the form says so under each session question.
+An answer about a speaker stays with that speaker and the people in the table.
 
 Answers appear under **Their answers** on the proposal queue, on the
 session page and on the presenter page, each with a badge when it is public

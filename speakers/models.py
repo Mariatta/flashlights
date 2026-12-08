@@ -78,7 +78,12 @@ from .constants import (
     format_owner,
 )
 from .encryption import EncryptedTextField
-from .querysets import PresenterQuerySet, SessionPresenterQuerySet, SessionQuerySet
+from .querysets import (
+    PresenterQuerySet,
+    ProposalQuerySet,
+    SessionPresenterQuerySet,
+    SessionQuerySet,
+)
 from .signals import session_confirmed
 
 
@@ -1599,6 +1604,8 @@ class Proposal(TimestampedModel):
         related_name="+",
     )
 
+    objects = ProposalQuerySet.as_manager()
+
     class Meta:
         ordering = ["-submitted_at", "-id"]
         # Reviewers approve and decline without running the whole program.
@@ -1742,14 +1749,17 @@ class ProposalQuestion(TimestampedModel):
 
 
 #: The sentence under each question, by visibility and by what the question
-#: is about. The speaker's own answer is always theirs to see.
+#: is about. The speaker's own answer is always theirs to see, and an answer
+#: about the session is read by everyone presenting it, so the session notes
+#: name the co-presenters.
 VISIBILITY_NOTES = {
     AnswerVisibility.ORGANIZERS: {
-        QuestionAbout.SESSION: "Seen by the organizers only.",
+        QuestionAbout.SESSION: "Seen by the organizers and your co-presenters only.",
         QuestionAbout.SPEAKER: "Seen by the organizers only.",
     },
     AnswerVisibility.TEAM: {
-        QuestionAbout.SESSION: "Seen by the organizers and the people reviewing proposals.",
+        QuestionAbout.SESSION: "Seen by the organizers, the people reviewing proposals "
+        "and your co-presenters.",
         QuestionAbout.SPEAKER: "Seen by the organizers and the people reviewing proposals.",
     },
     AnswerVisibility.PUBLIC: {

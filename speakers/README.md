@@ -483,6 +483,16 @@ the organizers' list: withdrawing usually means "not like this" rather than
 "forget it", so the writing stays, the proposer can keep editing it, and
 "Send it again" puts it back in the queue as a fresh pending proposal.
 
+A proposal's pages (`proposal_detail`, `proposal_edit`) open for every
+presenter on its session who has an account, not only the proposer
+(`ProposalQuerySet.presented_by`): a co-presenter an organizer added reads
+the whole proposal, answers to private session questions included, and edits
+it while nobody has answered. My proposals lists both kinds and says who sent
+each. Withdrawing and sending again look the proposal up by its proposer, so
+they stay the proposer's, and the three-pending cap counts the proposer only.
+Answers about a speaker are not on these pages, so they stay each speaker's
+own.
+
 A speaker already on the program sends a proposal too: one door, whoever is
 knocking. They are spared the "About you" half, which they filled in at
 onboarding, and the organizers keep deciding what is on the program. An

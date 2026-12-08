@@ -1,0 +1,333 @@
+"""A co-presenter on a proposal reads and edits it.
+
+An organizer can add a second presenter to a session that is still a
+proposal. Its pages open for them as they do for the proposer; withdrawing
+and sending again stay the proposer's.
+"""
+
+import pytest
+from django.contrib.auth.models import User
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
+
+from portal.models import Conference
+from speakers.constants import AnswerVisibility, ProposalDecision, QuestionAbout
+from speakers.models import ProposalAnswer, ProposalQuestion
+from speakers.program_types import session_type
+from speakers.seeds import seed_checklists
+from speakers.services import (
+    approve_proposal,
+    reject_proposal,
+    submit_proposal,
+    withdraw_proposal,
+)
+
+from .factories import add_presenter, make_presenter, make_session, make_settings
+
+MINE = reverse("speakers:my_proposals")
+
+
+def url(name, proposal):
+    return reverse(f"speakers:proposal_{name}", args=[proposal.pk])
+
+
+def edit_data(conference, **overrides):
+    """The edit form as the page posts it."""
+    data = {
+        "session-kind": session_type(conference, "WORKSHOP").pk,
+        "session-title": "Reworked together",
+        "session-summary_md": "Hands on.",
+        "session-level": "ALL",
+        "session-language": "en",
+    }
+    data.update(overrides)
+    return data
+
+
+@pytest.fixture
+def enabled(conference):
+    settings_row = make_settings(conference, proposals_open=True)
+    seed_checklists(conference)
+    return settings_row
+
+
+@pytest.fixture
+def ada(conference, enabled):
+    """The proposer."""
+    user = User.objects.create_user(username="ada", email="ada@example.com")
+    return make_presenter(conference, display_name="Ada", user=user)
+
+
+@pytest.fixture
+def bea(conference, enabled):
+    """The co-presenter: an account and a presenter row, nothing confirmed."""
+    user = User.objects.create_user(username="bea", email="bea@example.com")
+    return make_presenter(conference, display_name="Bea", user=user)
+
+
+@pytest.fixture
+def proposal(conference, ada, bea):
+    """Ada's proposal, with Bea added to it by an organizer."""
+    session = make_session(
+        conference, title="Pairing on tests", summary_md="Why tests matter."
+    )
+    add_presenter(session, ada)
+    add_presenter(session, bea)
+    return submit_proposal(ada, session)
+
+
+def on_the_program(conference, presenter):
+    """Give them a confirmed session of their own."""
+    session = make_session(conference, title=f"{presenter.display_name}'s own")
+    add_presenter(session, presenter, confirmed=True)
+    return session
+
+
+@pytest.mark.django_db
+class TestReading:
+    def test_a_co_presenter_reads_the_proposal(self, client, proposal, bea):
+        client.force_login(bea.user)
+        response = client.get(url("detail", proposal))
+        assert response.status_code == 200
+        assert response.context["is_proposer"] is False
+        content = response.content.decode()
+        assert "Pairing on tests" in content and "Why tests matter." in content
+        # Whose it is, and what they are on it.
+        assert "sent by Ada on" in content and "Co-presenter" in content
+        assert "Waiting for an answer" in content
+        # Not a speaker yet, so it is on a page of its own.
+        assert "My speaker checklist" not in content
+
+    def test_the_proposer_is_not_called_a_co_presenter(self, client, proposal, ada):
+        client.force_login(ada.user)
+        response = client.get(url("detail", proposal))
+        assert response.context["is_proposer"] is True
+        content = response.content.decode()
+        assert "Co-presenter" not in content and "sent by Ada" not in content
+
+    def test_they_may_edit_and_not_withdraw(self, client, proposal, bea):
+        client.force_login(bea.user)
+        content = client.get(url("detail", proposal)).content.decode()
+        assert url("edit", proposal) in content
+        assert url("withdraw", proposal) not in content
+        assert url("resubmit", proposal) not in content
+
+    def test_a_withdrawn_one_is_the_proposers_to_send_again(
+        self, client, proposal, bea
+    ):
+        withdraw_proposal(proposal)
+        client.force_login(bea.user)
+        for page in (url("detail", proposal), MINE):
+            content = client.get(page).content.decode()
+            assert "Ada can send it again" in content
+            assert url("edit", proposal) in content
+            assert url("resubmit", proposal) not in content
+
+    def test_an_answered_one_is_read_only(self, client, proposal, bea):
+        reject_proposal(proposal)
+        client.force_login(bea.user)
+        content = client.get(url("detail", proposal)).content.decode()
+        assert "Not accepted for this edition" in content
+        assert url("edit", proposal) not in content
+
+    def test_the_frame_is_the_readers_own(self, client, conference, proposal, bea):
+        """Bea is on the program and Ada is not: Bea reads it with the rest
+        of her speaking."""
+        on_the_program(conference, bea)
+        client.force_login(bea.user)
+        content = client.get(url("detail", proposal)).content.decode()
+        assert "My speaker checklist" in content
+
+    def test_an_accepted_one_links_to_the_session_once_they_can_open_it(
+        self, client, conference, proposal, bea
+    ):
+        """Approving confirms the proposer only. Until Bea is on the
+        program the speaker pages refuse her, so neither page sends her
+        there."""
+        approve_proposal(proposal)
+        session_page = reverse(
+            "speakers:my_session_detail", args=[proposal.session.slug]
+        )
+        dashboard = reverse("speakers:my_dashboard")
+        client.force_login(bea.user)
+        content = client.get(url("detail", proposal)).content.decode()
+        assert "Accepted." in content and session_page not in content
+        assert f'href="{dashboard}"' not in client.get(MINE).content.decode()
+        on_the_program(conference, bea)
+        assert session_page in client.get(url("detail", proposal)).content.decode()
+        assert f'href="{dashboard}"' in client.get(MINE).content.decode()
+
+    def test_someone_not_on_it_does_not_find_it(self, client, conference, proposal):
+        """A presenter of the edition, on other sessions only."""
+        cy = User.objects.create_user(username="cy", email="cy@example.com")
+        on_the_program(conference, make_presenter(conference, user=cy))
+        client.force_login(cy)
+        assert client.get(url("detail", proposal)).status_code == 404
+        assert client.get(url("edit", proposal)).status_code == 404
+
+    def test_a_proposal_whose_proposer_is_off_the_session_is_still_theirs(
+        self, client, proposal, ada
+    ):
+        """Only an organizer's edit takes the link away; the proposal row
+        still says who sent it."""
+        proposal.session.session_presenters.filter(presenter=ada).delete()
+        client.force_login(ada.user)
+        assert client.get(url("detail", proposal)).status_code == 200
+        assert "Pairing on tests" in client.get(MINE).content.decode()
+
+
+@pytest.mark.django_db
+class TestAnswers:
+    def test_session_answers_are_read_in_full_and_speaker_answers_stay_private(
+        self, client, conference, proposal, ada, bea
+    ):
+        for label, visibility in (
+            ("Anything for the organizers?", AnswerVisibility.ORGANIZERS),
+            ("Which track?", AnswerVisibility.TEAM),
+            ("Slides link", AnswerVisibility.PUBLIC),
+        ):
+            question = ProposalQuestion.objects.create(
+                conference=conference, label=label, visibility=visibility
+            )
+            ProposalAnswer.objects.create(
+                question=question, session=proposal.session, value=f"about {label}"
+            )
+        about_ada = ProposalQuestion.objects.create(
+            conference=conference,
+            label="Travel support?",
+            about=QuestionAbout.SPEAKER,
+            visibility=AnswerVisibility.ORGANIZERS,
+        )
+        ProposalAnswer.objects.create(
+            question=about_ada, presenter=ada, value="Ada needs a visa letter"
+        )
+        client.force_login(bea.user)
+        content = client.get(url("detail", proposal)).content.decode()
+        assert "about Anything for the organizers?" in content
+        assert "about Which track?" in content and "about Slides link" in content
+        # Hers to read, not hers by authorship.
+        assert "Your answers" not in content
+        assert "Travel support?" not in content
+        assert "Ada needs a visa letter" not in content
+        # The edit page carries the session's questions and no speaker's.
+        edit = client.get(url("edit", proposal)).content.decode()
+        assert "about Anything for the organizers?" in edit
+        assert "Travel support?" not in edit and "visa letter" not in edit
+
+
+@pytest.mark.django_db
+class TestEditing:
+    def test_a_co_presenter_edits_while_nobody_has_answered(
+        self, client, conference, proposal, bea
+    ):
+        client.force_login(bea.user)
+        page = client.get(url("edit", proposal))
+        assert page.status_code == 200 and "Pairing on tests" in page.content.decode()
+        response = client.post(
+            url("edit", proposal), edit_data(conference), follow=True
+        )
+        proposal.session.refresh_from_db()
+        assert proposal.session.title == "Reworked together"
+        assert "“Reworked together” has been updated." in response.content.decode()
+        # Still Ada's proposal, still waiting.
+        proposal.refresh_from_db()
+        assert proposal.presenter.display_name == "Ada" and proposal.is_pending
+
+    def test_an_answered_one_is_refused(self, client, conference, proposal, bea):
+        reject_proposal(proposal)
+        client.force_login(bea.user)
+        response = client.post(url("edit", proposal), edit_data(conference))
+        assert response.status_code == 403
+        proposal.session.refresh_from_db()
+        assert proposal.session.title == "Pairing on tests"
+
+    def test_withdrawing_stays_with_the_proposer(self, client, proposal, bea):
+        client.force_login(bea.user)
+        assert client.post(url("withdraw", proposal)).status_code == 404
+        proposal.refresh_from_db()
+        assert proposal.decision == ProposalDecision.PENDING
+
+    def test_sending_again_stays_with_the_proposer(self, client, proposal, bea):
+        withdraw_proposal(proposal)
+        client.force_login(bea.user)
+        assert client.post(url("resubmit", proposal)).status_code == 404
+        proposal.refresh_from_db()
+        assert proposal.decision == ProposalDecision.WITHDRAWN
+
+
+@pytest.mark.django_db
+class TestMyProposals:
+    def test_both_kinds_are_listed_and_each_says_whose_it_is(
+        self, client, conference, proposal, bea
+    ):
+        own = submit_proposal(bea, make_session(conference, title="An idea of her own"))
+        client.force_login(bea.user)
+        response = client.get(MINE)
+        listed = {row.pk: row.sent_by_me for row in response.context["proposals"]}
+        assert listed == {own.pk: True, proposal.pk: False}
+        content = response.content.decode()
+        assert "An idea of her own" in content and "Pairing on tests" in content
+        assert "sent by you on" in content and "sent by Ada on" in content
+        assert content.count("Co-presenter") == 1
+        # Both can be edited; only her own can be withdrawn.
+        assert url("edit", own) in content and url("edit", proposal) in content
+        assert url("withdraw", own) in content
+        assert url("withdraw", proposal) not in content
+
+    def test_each_is_listed_once_whoever_else_is_on_it(
+        self, client, conference, proposal, ada
+    ):
+        """The proposer matches as the sender and as a presenter, and a
+        third presenter is one more row to join through."""
+        add_presenter(proposal.session, make_presenter(conference))
+        client.force_login(ada.user)
+        assert [row.pk for row in client.get(MINE).context["proposals"]] == [
+            proposal.pk
+        ]
+
+    def test_another_editions_proposal_is_not_listed(self, client, proposal, bea):
+        """Co-presenting last year puts nothing on this year's list, and
+        last year's proposal does not open as though it were this year's."""
+        other = Conference.objects.create(year=2024, name="Old", slug="2024")
+        then = make_presenter(other, display_name="Bea", user=bea.user)
+        sender = make_presenter(other)
+        session = make_session(other, title="Last year's idea")
+        add_presenter(session, sender)
+        add_presenter(session, then)
+        old = submit_proposal(sender, session)
+        client.force_login(bea.user)
+        response = client.get(MINE)
+        assert [row.pk for row in response.context["proposals"]] == [proposal.pk]
+        assert client.get(url("detail", old)).status_code == 404
+
+    def test_the_list_costs_no_query_per_proposal(
+        self, client, conference, proposal, ada, bea
+    ):
+        client.force_login(bea.user)
+
+        def count():
+            with CaptureQueriesContext(connection) as context:
+                client.get(MINE)
+            return len(context)
+
+        before = count()
+        for n in range(2):
+            session = make_session(conference, title=f"Another {n}")
+            add_presenter(session, ada)
+            add_presenter(session, bea)
+            submit_proposal(ada, session)
+        assert count() == before
+
+    def test_a_co_presenter_finds_the_list_after_the_call_closes(
+        self, client, enabled, proposal, bea
+    ):
+        """Nothing of her own and nothing more to send, but the navbar
+        still offers the page her proposal is on."""
+        enabled.proposals_open = False
+        enabled.save()
+        client.force_login(bea.user)
+        response = client.get(MINE)
+        assert response.context["has_speaker_proposals"] is True
+        assert response.context["is_speaker_proposer"] is True
+        assert ">Proposals</a>" in response.content.decode()
