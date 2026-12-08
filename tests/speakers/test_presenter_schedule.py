@@ -154,7 +154,14 @@ class TestPresenterTimezone:
         session.confirm()
         make_slot(session, start_utc=dj_timezone.now() - timedelta(minutes=10))
         make_published_slot(session)
-        entry = presenter_schedule(conference, speaker)[0]["entries"][0]
+        # Found by its session, not by position: the fixture's session is on
+        # a fixed date, which is before or after "now" depending on the day.
+        entry = next(
+            entry
+            for day in presenter_schedule(conference, speaker)
+            for entry in day["entries"]
+            if entry["session"] == session
+        )
         assert entry["is_live"] is True
         client.force_login(speaker.user)
         content = client.get(SCHEDULE).content.decode()
