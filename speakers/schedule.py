@@ -530,10 +530,13 @@ def publish_schedule(conference, actor, notify=True):
         told = 0
         if notify and affected:
             by_presenter = {}
-            links = SessionPresenter.objects.filter(
-                session__in=[session.pk for session, _ in affected],
-                confirmed_at__isnull=False,
-            ).values_list("presenter_id", "session_id")
+            # Not someone who withdrew from it: "your session moved" is
+            # not for them, whatever the team decides about the session.
+            links = (
+                SessionPresenter.objects.still_speaking()
+                .filter(session__in=[session.pk for session, _ in affected])
+                .values_list("presenter_id", "session_id")
+            )
             change_of = {session.pk: change for session, change in affected}
             for presenter_id, session_id in links:
                 by_presenter.setdefault(presenter_id, []).append(

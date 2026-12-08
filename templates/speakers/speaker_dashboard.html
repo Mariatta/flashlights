@@ -68,7 +68,7 @@
                            href="{% url 'speakers:my_session_detail' summary.session.slug %}">{{ summary.session.title }}</a>
                     {% endif %}
                     <span class="text-secondary small">{{ summary.role }}</span>
-                    {% include "speakers/_speaker_session_status.html" with session=summary.session %}
+                    {% include "speakers/_speaker_session_status.html" with session=summary.session link=summary.link %}
                     <span class="ms-auto d-flex align-items-center gap-2">
                         {% if summary.total %}
                             <span class="badge {% if summary.done == summary.total %}text-bg-success{% else %}text-bg-light border{% endif %}">

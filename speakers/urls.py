@@ -139,6 +139,11 @@ urlpatterns = [
         name="session_edit_presenter",
     ),
     path(
+        "sessions/<slug:slug>/presenters/<int:link_pk>/undo-withdrawal/",
+        views.SessionUndoWithdrawalView.as_view(),
+        name="session_undo_withdrawal",
+    ),
+    path(
         "sessions/<slug:slug>/presenters/<int:link_pk>/remove/",
         views.SessionRemovePresenterView.as_view(),
         name="session_remove_presenter",
@@ -376,6 +381,11 @@ urlpatterns = [
         "me/sessions/<slug:slug>/edit/",
         views.SpeakerSessionUpdateView.as_view(),
         name="my_session_edit",
+    ),
+    path(
+        "me/sessions/<slug:slug>/withdraw/",
+        views.SpeakerSessionWithdrawView.as_view(),
+        name="my_session_withdraw",
     ),
     path(
         "me/sessions/<slug:slug>/suggest/",

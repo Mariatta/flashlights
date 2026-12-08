@@ -79,6 +79,25 @@ for community apps is marked **Breaking**.
   Items they finished, and their items for other sessions, are
   untouched. If they are added back and confirmed on it again, those
   items open again.
+- **Speakers can withdraw from a session they were accepted on.** Until
+  now a speaker who could no longer give a session had to write an email.
+  Their session page now has "Withdraw from this session", any time until
+  the session ends. A page says what will happen first, with room for a
+  message to the team. When nobody else has confirmed on the session it is
+  cancelled at once: off the public schedule, its open checklist items
+  skipped, and an organizer can restore it. When others have confirmed on
+  it too, nothing changes on the program. Either way the speaker is
+  marked as withdrawn: while the session is not cancelled it has a
+  "Speaker withdrew" badge in the Sessions list and a notice on its page
+  with the speaker's message, and whoever runs the program chooses
+  between "Remove from session", "Cancel this session" and, when the
+  speaker can give it after all, "Put back on session". Until they are
+  put back, that speaker gets no more emails about the session: no
+  checklist reminders, schedule changes or shared files, and nothing
+  about a later cancellation or restore. The team (the Speaker team
+  address, or everyone who runs the program) and the speaker's liaison
+  are emailed at once, and the speaker gets a confirmation. Adds a
+  migration.
 
 ## 0.5.1 (2026-11-11)
 
