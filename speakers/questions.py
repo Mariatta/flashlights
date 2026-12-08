@@ -177,7 +177,8 @@ class QuestionAnswersForm(forms.Form):
 
 def can_read_answer(question, user, *, own=False):
     """Whether ``user`` reads an answer to ``question``: the person who gave
-    it always does, everyone does for a public question, whoever runs the
+    it always does, and so does a co-presenter on the session it is about
+    (``own``), everyone does for a public question, whoever runs the
     program (``speakers.manage_program``) does for the rest, and proposal
     reviewers for the team-visible ones. Exactly what the note under the
     question promised: reading the program is not enough."""

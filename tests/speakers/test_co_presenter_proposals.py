@@ -206,6 +206,9 @@ class TestAnswers:
         content = client.get(url("detail", proposal)).content.decode()
         assert "about Anything for the organizers?" in content
         assert "about Which track?" in content and "about Slides link" in content
+        # The private one does not claim to be for the organizers alone.
+        assert "organizers and presenters" in content
+        assert "organizers only" not in content
         # Hers to read, not hers by authorship.
         assert "Your answers" not in content
         assert "Travel support?" not in content

@@ -94,7 +94,8 @@ volunteered with us in a previous year.
       you are unsure.
     - Any questions the edition asks about the session, each saying who will
       read the answer: the organizers only, the organizers and the people
-      reviewing proposals, or everyone once the program is public.
+      reviewing proposals, or everyone once the program is public. Whichever
+      it is, anyone presenting the session with you reads it too.
 5. Choose **Send the proposal**.
 6. You land on **My proposals**, where your proposal shows as **Pending
    review**. From there you can **Edit** it or **Withdraw** it while nobody has

@@ -148,5 +148,5 @@ and sending again are the proposer's.
     {% else %}
         {% trans "Answers" as answers_heading %}
     {% endif %}
-    {% include "speakers/_answers.html" with answers=session_answers heading=answers_heading %}
+    {% include "speakers/_answers.html" with answers=session_answers heading=answers_heading presenters_read=True %}
 {% endblock content %}
