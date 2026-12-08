@@ -5,9 +5,12 @@ proposal. Its pages open for them as they do for the proposer; withdrawing
 and sending again stay the proposer's.
 """
 
+from types import SimpleNamespace
+
 import pytest
 from django.contrib.auth.models import User
 from django.db import connection
+from django.template.loader import render_to_string
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
@@ -216,6 +219,8 @@ class TestAnswers:
         # The private one does not claim to be for the organizers alone.
         assert "organizers and presenters" in content
         assert "organizers only" not in content
+        # Nor does the one the reviewers read pass for an unrestricted one.
+        assert "organizers, reviewers and presenters" in content
         # Hers to read, not hers by authorship.
         assert "Your answers" not in content
         assert "Travel support?" not in content
@@ -224,6 +229,31 @@ class TestAnswers:
         edit = client.get(url("edit", proposal)).content.decode()
         assert "about Anything for the organizers?" in edit
         assert "Travel support?" not in edit and "visa letter" not in edit
+
+    @pytest.mark.parametrize(
+        "visibility, presenters_read, badge",
+        [
+            ("ORGANIZERS", False, "organizers only"),
+            ("ORGANIZERS", True, "organizers and presenters"),
+            ("TEAM", False, "organizers and reviewers"),
+            ("TEAM", True, "organizers, reviewers and presenters"),
+            ("PUBLIC", False, "public"),
+        ],
+    )
+    def test_every_answer_says_who_reads_it(self, visibility, presenters_read, badge):
+        answer = SimpleNamespace(
+            question=SimpleNamespace(
+                label="Which track?", visibility=visibility, kind="TEXT"
+            ),
+            links=[],
+            display="Web",
+        )
+        content = render_to_string(
+            "speakers/_answers.html",
+            {"answers": [answer], "presenters_read": presenters_read},
+        )
+        assert content.count("badge") == 1
+        assert f">{badge}</span>" in content
 
 
 @pytest.mark.django_db

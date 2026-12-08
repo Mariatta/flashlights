@@ -3,8 +3,9 @@
 A subject's answers to the edition's own questions, as a definition list.
 Include with `answers` (ProposalAnswer rows the reader may see, blanks left
 out, from speakers.questions.readable_answers) and optionally `heading`.
-Pass `presenters_read=True` on a page the session's presenters read, where
-an answer kept from the public is not for the organizers alone.
+Every answer carries a badge saying who reads it. Pass
+`presenters_read=True` on a page the session's presenters read, where an
+answer kept from the public is not for the team alone.
 Nothing renders when there is nothing to show.
 {% endcomment %}
 {% if answers %}
@@ -29,6 +30,13 @@ Nothing renders when there is nothing to show.
                     {% trans "Organizers only" as private_hint %}
                     <span class="badge text-bg-light border fw-normal"
                           title="{{ private_hint }}">{% trans "organizers only" %}</span>
+                {% elif answer.question.visibility == "TEAM" and presenters_read %}
+                    {% trans "Seen by the organizers, the people reviewing proposals and the session's presenters" as team_shared_hint %}
+                    <span class="badge text-bg-light border fw-normal"
+                          title="{{ team_shared_hint }}">{% trans "organizers, reviewers and presenters" %}</span>
+                {% elif answer.question.visibility == "TEAM" %}
+                    {% trans "Seen by the organizers and the people reviewing proposals" as team_hint %}
+                    <span class="badge text-bg-light border fw-normal" title="{{ team_hint }}">{% trans "organizers and reviewers" %}</span>
                 {% endif %}
             </dt>
             <dd class="col-sm-8 mb-1">
