@@ -462,7 +462,9 @@ def send_proposal_handed_over_email_task(proposal_id, presenter_id, entry_id):
     if found is None:
         return f"Nothing to send for proposal {proposal_id}"
     proposal, presenter, entry = found
-    leaving = Presenter.objects.get(pk=entry.data["presenter_id"])
+    leaving = Presenter.objects.filter(pk=entry.data["presenter_id"]).first()
+    if leaving is None:
+        return f"Nothing to send for proposal {proposal_id}"
     send_proposal_handed_over_email(proposal, presenter, leaving)
     return f"Sent hand-over email for proposal {proposal_id}"
 

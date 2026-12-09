@@ -1157,8 +1157,9 @@ def resubmit_proposal(proposal, actor=None, presenter=None):
 
     Any speaker who was on it can send it (``presenter``, the proposer when
     not given). It comes back with only the sender on it, as its proposer:
-    everyone else is flagged as having come off it, for an organizer to
-    put back.
+    everyone else who was on it is flagged as having come off it, for an
+    organizer to put back. Someone who accepted the invitation to it while
+    it was withdrawn was never one of them: they stay, as a co-presenter.
     """
     with transaction.atomic():
         # Under the lock: two of its speakers sending at once, or a double
@@ -1180,11 +1181,20 @@ def resubmit_proposal(proposal, actor=None, presenter=None):
         _refuse_when_full(presenter, "Withdraw one to send this again.")
         now = timezone.now()
         for link in proposal.session.session_presenters.all():
+            said_yes_at = link.agreed_at or link.confirmed_at
             if link.presenter_id == presenter.pk:
                 link.withdrew_at = None
                 link.withdrawal_message = ""
-            elif link.presenter_id == proposal.presenter_id or link.agreed_at:
-                link.agreed_at = link.agreed_at or proposal.submitted_at
+            elif link.presenter_id == proposal.presenter_id or (
+                # Flagging a late joiner would let them send it next time.
+                said_yes_at
+                and (
+                    link.withdrew_at
+                    or not proposal.decided_at
+                    or said_yes_at <= proposal.decided_at
+                )
+            ):
+                link.agreed_at = said_yes_at or proposal.submitted_at
                 link.withdrew_at = link.withdrew_at or now
             else:
                 continue

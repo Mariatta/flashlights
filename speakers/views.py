@@ -4091,8 +4091,12 @@ class ProposalWithdrawForEveryoneView(
         if not proposal.is_pending:
             messages.error(request, "That proposal has already been answered.")
             return redirect(proposal.session.get_absolute_url())
-        speakers = [proposal.presenter] + [
-            link.presenter for link in proposal_co_presenters(proposal)
+        # Whoever the email reaches: someone without an address gets none.
+        speakers = [
+            presenter
+            for presenter in [proposal.presenter]
+            + [link.presenter for link in proposal_co_presenters(proposal)]
+            if presenter.email
         ]
         return render(
             request,

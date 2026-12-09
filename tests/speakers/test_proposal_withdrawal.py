@@ -337,6 +337,16 @@ class TestWhatTheSpeakersAreTold:
             "bea@example.com",
         ]
 
+    def test_the_hand_over_is_not_sent_when_the_one_who_left_is_gone(
+        self, proposal, ada, bea
+    ):
+        entry = withdraw_from_proposal(proposal, ada)
+        ada.delete()
+        mail.outbox.clear()
+        result = send_proposal_handed_over_email_task(proposal.pk, bea.pk, entry.pk)
+        assert result == f"Nothing to send for proposal {proposal.pk}"
+        assert mail.outbox == []
+
     def test_nothing_is_sent_when_the_entry_is_gone(self, proposal, ada, bea):
         entry = withdraw_from_proposal(proposal, ada)
         entry_pk = entry.pk
@@ -520,6 +530,15 @@ class TestOrganizers:
         proposal.refresh_from_db()
         assert proposal.is_pending
 
+    def test_the_page_leaves_out_someone_with_no_address(
+        self, client, conference, proposal, organizer
+    ):
+        nameless = make_presenter(conference, display_name="Eve", email="")
+        add_presenter(proposal.session, nameless, agreed_at=timezone.now())
+        client.force_login(organizer)
+        page = reverse("speakers:proposal_withdraw_for_everyone", args=[proposal.pk])
+        assert "emailed now: Ada and Bea." in client.get(page).content.decode()
+
     def test_the_page_of_an_answered_one_goes_back(self, client, proposal, organizer):
         reject_proposal(proposal)
         client.force_login(organizer)
@@ -635,6 +654,31 @@ class TestSendingAgain:
         assert "not yours to send again" in response.content.decode()
         proposal.refresh_from_db()
         assert proposal.is_withdrawn and proposal.presenter == ada
+
+    def test_a_late_joiner_stays_on_it_and_is_not_flagged(
+        self, conference, proposal, ada
+    ):
+        """Sent again by Ada, Cy is on it as a co-presenter, not flagged
+        as someone who came off it, which would let them send it later."""
+        withdraw_proposal_for_everyone(proposal)
+        cy = person(conference, "Cy")
+        add_presenter(proposal.session, cy, agreed_at=timezone.now())
+        resubmit_proposal(proposal, presenter=ada)
+        assert link_of(proposal, cy).withdrew_at is None
+        assert Proposal.objects.presented_by(cy.user).filter(pk=proposal.pk).exists()
+
+    def test_someone_confirmed_before_agreeing_existed_can_send_it(
+        self, conference, proposal, ada
+    ):
+        """An acceptance from before a yes to a proposal was an agreement
+        left ``confirmed_at`` and no ``agreed_at``."""
+        cy = person(conference, "Cy")
+        add_presenter(proposal.session, cy, confirmed=True)
+        withdraw_proposal_for_everyone(proposal)
+        resubmit_proposal(proposal, presenter=cy)
+        proposal.refresh_from_db()
+        assert proposal.presenter == cy
+        assert link_of(proposal, ada).withdrew_at is not None
 
     def test_two_sending_at_once_send_it_once(self, proposal, ada, bea):
         """The second request loaded the proposal while it was withdrawn."""

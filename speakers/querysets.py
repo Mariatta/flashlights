@@ -164,7 +164,14 @@ class ProposalQuerySet(models.QuerySet):
         return self.filter(
             models.Q(presenter=presenter)
             | models.Exists(mine.filter(withdrew_at__isnull=False))
-            | models.Exists(mine.filter(agreed_at__lte=models.OuterRef("decided_at"))),
+            | models.Exists(
+                mine.filter(
+                    # ``confirmed_at`` is the yes of someone who accepted
+                    # before a yes to a proposal was an agreement.
+                    models.Q(agreed_at__lte=models.OuterRef("decided_at"))
+                    | models.Q(confirmed_at__lte=models.OuterRef("decided_at"))
+                )
+            ),
             decision=ProposalDecision.WITHDRAWN,
         )
 
