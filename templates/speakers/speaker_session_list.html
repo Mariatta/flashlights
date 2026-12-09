@@ -38,6 +38,8 @@
                         <h2 class="h5 mb-1">
                             {% if link.session.is_a_proposal and link.session.proposal.pk in open_proposal_ids %}
                                 <a href="{% url 'speakers:proposal_detail' link.session.proposal.pk %}">{{ link.session.title }}</a>
+                            {% elif link.session.is_a_proposal and link.session.proposal.pk in left_proposal_ids %}
+                                {{ link.session.title }}
                             {% elif link.session.is_a_proposal %}
                                 <a href="{% url 'speakers:my_proposals' %}">{{ link.session.title }}</a>
                             {% else %}
@@ -67,6 +69,8 @@
                         {% if link.session.is_a_proposal and link.session.proposal.pk in open_proposal_ids %}
                             <a class="btn btn-sm btn-outline-primary"
                                href="{% url 'speakers:proposal_detail' link.session.proposal.pk %}">{% trans "See the proposal" %}</a>
+                        {% elif link.session.is_a_proposal and link.session.proposal.pk in left_proposal_ids %}
+                            <span class="text-secondary small">{% trans "You are no longer presenting this proposal." %}</span>
                         {% elif link.session.is_a_proposal %}
                             <a class="btn btn-sm btn-outline-primary"
                                href="{% url 'speakers:my_proposals' %}">{% trans "See the proposal" %}</a>

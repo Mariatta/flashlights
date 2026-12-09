@@ -501,7 +501,7 @@ class TestSomeoneWhoLeft:
         assert client.get(url("detail", proposal)).status_code == 200
 
     @pytest.mark.parametrize("page", ["my_sessions", "my_dashboard"])
-    def test_their_speaker_pages_do_not_link_to_the_closed_proposal(
+    def test_their_speaker_pages_say_they_left_the_proposal(
         self, client, conference, proposal, bea, page
     ):
         on_the_program(conference, bea)
@@ -510,3 +510,5 @@ class TestSomeoneWhoLeft:
         content = client.get(reverse(f"speakers:{page}")).content.decode()
         assert "Pairing on tests" in content
         assert url("detail", proposal) not in content
+        assert "You are no longer presenting this proposal." in content
+        assert "See the proposal" not in content

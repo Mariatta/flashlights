@@ -61,6 +61,9 @@
                     {% if summary.session.is_a_proposal and summary.session.proposal.pk in open_proposal_ids %}
                         <a class="fw-semibold"
                            href="{% url 'speakers:proposal_detail' summary.session.proposal.pk %}">{{ summary.session.title }}</a>
+                    {% elif summary.session.is_a_proposal and summary.session.proposal.pk in left_proposal_ids %}
+                        <span class="fw-semibold">{{ summary.session.title }}</span>
+                        <span class="text-secondary small">{% trans "You are no longer presenting this proposal." %}</span>
                     {% elif summary.session.is_a_proposal %}
                         <a class="fw-semibold" href="{% url 'speakers:my_proposals' %}">{{ summary.session.title }}</a>
                     {% else %}
@@ -89,6 +92,8 @@
                             {# A proposal has no checklist yet; its own page is where it is worked on. #}
                             <a class="btn btn-sm btn-outline-primary"
                                href="{% url 'speakers:proposal_detail' summary.session.proposal.pk %}">{% trans "See the proposal" %}</a>
+                        {% elif summary.session.is_a_proposal and summary.session.proposal.pk in left_proposal_ids %}
+                            {# Nothing opens for a proposal they have left: the title says so. #}
                         {% elif summary.session.is_a_proposal %}
                             <a class="btn btn-sm btn-outline-primary"
                                href="{% url 'speakers:my_proposals' %}">{% trans "See the proposal" %}</a>

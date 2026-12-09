@@ -1378,20 +1378,28 @@ def due_tone(item):
     return "soon" if item.days_left <= 7 else "later"
 
 
-def _open_proposal_ids(request, conference):
-    """The proposals whose own page opens for this reader, for the speaker
-    pages of ``conference`` to link to. That page looks a proposal up in
-    the active edition and refuses someone who has left it, so a proposal
-    of another edition, or one the reader declined or withdrew from, is
-    not among them and its row links to My proposals instead. One query."""
+def _proposal_links(request, conference):
+    """Which proposals the speaker pages of ``conference`` link to, as
+    template context.
+
+    ``open_proposal_ids``: the proposals whose own page opens for this
+    reader. That page looks a proposal up in the active edition, so a
+    proposal of another edition is not among them and its row links to My
+    proposals instead. ``left_proposal_ids``: the ones in the active
+    edition the reader was on and has left, by declining or withdrawing.
+    Nothing opens for those, so their row says so and links nowhere. Two
+    queries."""
     active = active_edition(request)
     if active is None or active.pk != conference.pk:
-        return set()
-    return set(
-        Proposal.objects.filter(conference=active)
-        .presented_by(request.user)
-        .values_list("pk", flat=True)
+        return {"open_proposal_ids": set(), "left_proposal_ids": set()}
+    proposals = Proposal.objects.filter(conference=active)
+    still_open = set(proposals.presented_by(request.user).values_list("pk", flat=True))
+    linked = set(
+        proposals.filter(
+            session__session_presenters__presenter__user=request.user
+        ).values_list("pk", flat=True)
     )
+    return {"open_proposal_ids": still_open, "left_proposal_ids": linked - still_open}
 
 
 def _speaker_checklist(presenter, as_of):
@@ -1469,7 +1477,7 @@ class SpeakerDashboardView(LoginRequiredMixin, PresenterRequiredMixin, TemplateV
                 "conference": self.conference,
                 "presenter": presenter,
                 "today": today_here,
-                "open_proposal_ids": _open_proposal_ids(self.request, self.conference),
+                **_proposal_links(self.request, self.conference),
                 "session_summaries": _session_summaries(
                     checklist["links"], checklist["speaker"]
                 ),
@@ -1801,7 +1809,7 @@ class SpeakerSessionListView(LoginRequiredMixin, PresenterRequiredMixin, Templat
         context["conference"] = self.conference
         context["presenter"] = self.presenter
         context["session_links"] = links
-        context["open_proposal_ids"] = _open_proposal_ids(self.request, self.conference)
+        context.update(_proposal_links(self.request, self.conference))
         return context
 
 
