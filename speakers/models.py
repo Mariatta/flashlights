@@ -847,8 +847,7 @@ class Presenter(TimestampedModel):
 
     @property
     def is_onboarded(self):
-        """Whether they are on the program: a confirmed link to a session,
-        or an accepted general invitation.
+        """Whether they are on the program: a confirmed link to a session.
 
         Someone whose proposal is pending or turned down has a presenter
         row and an account, but no session of the conference's, so the
@@ -1848,6 +1847,10 @@ class SessionPresenter(TimestampedModel):
         "has accepted.",
     )
     confirmed_at = models.DateTimeField(null=True, blank=True)
+    # They said yes to a session that is still a proposal. That agrees to
+    # the proposal and confirms nothing: nobody is on the program until the
+    # team approves it, and the approval is what sets ``confirmed_at``.
+    agreed_at = models.DateTimeField(null=True, blank=True, editable=False)
     # The presenter said they can no longer do it while others are still on
     # the session: a flag for the organizers, who then take them off it or
     # cancel it. The last one withdrawing cancels the session instead.
@@ -1915,6 +1918,11 @@ class SessionPresenter(TimestampedModel):
         """Record the presenter's acceptance."""
         self.confirmed_at = when or timezone.now()
         self.save(update_fields=["confirmed_at"])
+
+    def agree(self, when=None):
+        """Record their yes to a session that is still a proposal."""
+        self.agreed_at = when or timezone.now()
+        self.save(update_fields=["agreed_at"])
 
 
 def slot_too_short(step):
@@ -2192,7 +2200,8 @@ class InvitationStatus(models.TextChoices):
 class Invitation(TimestampedModel):
     """An organizer inviting a presenter, usually to one session (design §8.4).
 
-    ``session`` is null when a panelist is invited to the conference generally.
+    ``session`` is null for an invitation to the conference in general,
+    which invites the person to propose a session of their own.
     The email carries a signed, single-use token that ``send()`` regenerates
     every time, so a resend invalidates the previous link. Timestamps record
     the journey so the sessions list can say "invited 9 days ago, not yet
@@ -2246,6 +2255,11 @@ class Invitation(TimestampedModel):
     accepted_at = models.DateTimeField(null=True, blank=True)
     declined_at = models.DateTimeField(null=True, blank=True)
     cancelled_at = models.DateTimeField(null=True, blank=True)
+    # An invitation to the conference in general accepted when accepting
+    # one made the person a speaker, with a checklist. It no longer does
+    # (it invites them to propose a session), and nothing sets this now:
+    # it keeps those earlier speakers where they were.
+    made_speaker = models.BooleanField(default=False, db_default=False, editable=False)
 
     class Meta:
         ordering = ["-creation_date", "-id"]

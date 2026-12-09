@@ -119,9 +119,19 @@ def reanchor_session(session):
 
 
 def _accepted_at(presenter):
-    """When the presenter first accepted, for anchoring general items."""
+    """When the presenter first accepted, for anchoring general items.
+
+    Saying yes to a session that was still a proposal is not that moment:
+    it confirmed nothing, and their checklist started at the approval, which
+    is the link's ``confirmed_at`` below. Nor is accepting an invitation to
+    the conference in general, which is an invitation to propose a session:
+    it confirmed nothing either, unless it is one from when it did
+    (``Invitation.made_speaker``)."""
+    agreed = presenter.session_presenters.filter(agreed_at__isnull=False)
     first = (
         presenter.invitations.filter(accepted_at__isnull=False)
+        .filter(Q(session__isnull=False) | Q(made_speaker=True))
+        .exclude(session_id__in=agreed.values("session_id"))
         .order_by("accepted_at")
         .values_list("accepted_at", flat=True)
         .first()
@@ -347,15 +357,11 @@ def _matching_targets(template_item):
     once-per-presenter lines."""
     template = template_item.template
     if template.scope == ChecklistScope.GENERAL:
-        # Everyone who has accepted, the same set instantiate_general_
-        # checklist runs for: an invitation to the conference in general
-        # carries no session, so filtering on a confirmed session link would
-        # skip those presenters and quietly never give them the new line.
+        # Everyone on the program, the same set instantiate_general_
+        # checklist runs for.
         presenters = Presenter.objects.filter(
-            Q(session_presenters__confirmed_at__isnull=False)
-            | Q(invitations__accepted_at__isnull=False),
-            conference=template.conference,
-        ).distinct()
+            conference=template.conference
+        ).onboarded()
         return [
             (None, presenter, _anchors(None, presenter, _accepted_at(presenter)))
             for presenter in presenters

@@ -65,8 +65,11 @@ def handbook_read(item):
 def _invitations(item):
     queryset = Invitation.objects.filter(presenter_id=item.presenter_id)
     if item.session_id is not None:
+        # The invitation to this session. One to the conference in general
+        # invites to propose and says nothing about a session, unless it is
+        # from when it did (``made_speaker``).
         queryset = queryset.filter(
-            Q(session_id=item.session_id) | Q(session__isnull=True)
+            Q(session_id=item.session_id) | Q(session__isnull=True, made_speaker=True)
         )
     return queryset
 

@@ -13,8 +13,9 @@ lead. **Proposals** only appears while the edition is taking proposals, see
 
 ## The idea
 
-An invitation ties a **person** (a presenter) to a **session**, or to the
-event in general. You can do the whole thing from the presenter's page:
+An invitation ties a **person** (a presenter) to a **session**. An invitation
+to the event in general asks them to propose a session of their own
+instead (see below). You can do the whole thing from the presenter's page:
 
 1. Create the session, if it does not exist yet.
 2. Add the presenter, with their email address.
@@ -26,6 +27,24 @@ checklist is created, they get a welcome email, and the session becomes
 panelist and a moderator, for example), it becomes Confirmed once every
 required presenter has accepted. There is no separate confirmation step for you
 to chase.
+
+Inviting someone to a session that is still a proposal works differently,
+because nobody is on the program until you approve it. Accepting puts them on
+the proposal and nothing more: no checklist, no welcome email, and they are
+not a speaker yet. They get a short email saying they are on the proposal.
+
+**An invitation to the event in general is an invitation to propose a
+session.** Accepting it gives the person an account and takes them to the
+proposal form. The form is open to them even while **Taking proposals** is
+switched off: your invitation is what opens it, for them alone. It does not confirm
+them on any session, including ones you had already added them to, and they
+are not a speaker yet. Their proposal arrives in **Proposals** like anyone
+else's, and approving it is what puts them on the program. If you add them to
+a session later, invite them to that session: nothing is confirmed
+automatically.
+
+In short, accepting an invitation confirms someone only when the session
+itself is on the program.
 
 ## Steps
 
@@ -40,9 +59,8 @@ to chase.
    can fill in the outline, level and language themselves.
 5. Choose **Save**. The session starts as a **Draft**.
 
-If you only want to invite someone to the event in general and decide on
-the session later, skip this step and choose **The event in general** in
-step 3.
+If you want the person to propose their own session, skip this step and
+choose **The event in general** in step 3.
 
 ### 2. Add the presenter
 
@@ -92,7 +110,9 @@ invitation:
 | **Not sent** | The invitation exists but has not gone out yet. |
 | **Sent** | The email went out and has not been opened. |
 | **Opened** | The speaker opened the invitation page. |
-| **Accepted** | They accepted. The session is Confirmed and their checklist exists. |
+| **Accepted** | They accepted an invitation to a session on the program: they are confirmed on it and their checklist exists. |
+| **On a proposal** | They accepted an invitation to a session that is still a proposal. |
+| **Invited to propose** | They accepted an invitation to the event in general: they have an account and can propose a session. |
 | **Declined** | They declined. Nothing else happens; the session stays as it was. |
 | **Expired** | The link is valid for 14 days and nobody used it. |
 | **Cancelled** | You cancelled it. |
@@ -116,10 +136,13 @@ the sidebar shows the same thing across every speaker.
 
 ## What the speaker sees
 
-After accepting, the speaker lands on a welcome page (username, name, Code of
-Conduct and Terms of Service agreement, optional password) and then their
-dashboard. See the [speaker guide](speakers.md#flow-2-we-invite-you) for
-the walkthrough, and share it with speakers who ask "what happens next?".
+After accepting an invitation to a session on the program, the speaker lands
+on a welcome page (username, name, Code of Conduct and Terms of Service
+agreement, optional password) and then their dashboard. After accepting an
+invitation to the event in general, they agree to the Code of Conduct and
+Terms of Service and land on the proposal form. See the
+[speaker guide](speakers.md#flow-2-we-invite-you) for the walkthrough, and
+share it with speakers who ask "what happens next?".
 
 ## Speakers who propose
 
@@ -138,7 +161,9 @@ organizers' email address from the same settings. There you can:
   created, as when an invitation is accepted. They get an email titled "Your
   session is in", with links to their session and checklist. They do not get
   the "Welcome aboard" email, which is sent only when an invitation is
-  accepted.
+  accepted. A co-presenter who had accepted the invitation to the proposal is
+  confirmed at the same moment and gets the same email and checklist. One who
+  has not answered yet is confirmed when they accept.
 - **Not this time**: the proposer gets a short note without a reason, and sees
   the proposal as "Not accepted". You can still approve it later if a slot
   opens up.

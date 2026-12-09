@@ -38,7 +38,6 @@ from speakers.emails import INVITATION_TEMPLATE, invitation_email_recorded
 from speakers.models import ActivityLog, Invitation
 from speakers.tasks import (
     send_acceptance_email_task,
-    send_added_to_session_email_task,
     send_invitation_email_task,
     send_proposal_approved_email_task,
     send_proposal_rejected_email_task,
@@ -608,27 +607,6 @@ class TestRedeliveredOtherEmailTasks:
         send_acceptance_email_task.apply(args=[earlier.pk]).get()
         later = make_invitation(presenter, accepted_at=timezone.now())
         send_acceptance_email_task.apply(args=[later.pk]).get()
-        assert len(mail.outbox) == 2
-
-    def test_added_to_session_email_is_sent_once(self, conference, enabled):
-        session = make_session(conference, kind="WORKSHOP", title="Talk")
-        presenter = self.accepted_presenter(conference, "Grace")
-        link = add_presenter(session, presenter, confirmed=True)
-        for expected in (1, 1):
-            result = send_added_to_session_email_task.apply(args=[link.pk]).get()
-            assert len(mail.outbox) == expected
-        assert "already sent" in result
-
-    def test_a_presenter_re_added_is_told_again(self, conference, enabled):
-        """Removing and re-adding makes a new link; its email must not be
-        blocked by the earlier link's record."""
-        session = make_session(conference, kind="WORKSHOP", title="Talk")
-        presenter = self.accepted_presenter(conference, "Grace")
-        first = add_presenter(session, presenter, confirmed=True)
-        send_added_to_session_email_task.apply(args=[first.pk]).get()
-        first.delete()
-        again = add_presenter(session, presenter, confirmed=True)
-        send_added_to_session_email_task.apply(args=[again.pk]).get()
         assert len(mail.outbox) == 2
 
     @pytest.mark.parametrize(

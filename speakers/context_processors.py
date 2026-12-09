@@ -13,7 +13,7 @@ from .permissions import (
     is_speaker_liaison,
     is_speaker_organizer,
 )
-from .services import proposals_open
+from .services import may_propose, proposals_open
 
 
 def speaker_module(request):
@@ -31,8 +31,9 @@ def speaker_module(request):
       item), so the personal rail offers the page the digest links to.
     * ``is_speaker_presenter``: this user is on the program of the active
       edition or a newer one, so the navbar offers "Speaking".
-    * ``speaker_proposals_open``: the edition is taking proposals, so the
-      Organize rail offers the queue and the hubs offer the form.
+    * ``speaker_proposals_open``: the edition is taking proposals, or an
+      organizer invited this person to send one, so the Organize rail
+      offers the queue and the hubs offer the form.
     * ``pending_proposal_count``: how many are waiting, for the rail badge.
     * ``has_speaker_proposals``: this user has proposals of their own, or
       could send one, so the personal rail offers "My proposals".
@@ -67,7 +68,8 @@ def speaker_module(request):
     conference = working_edition(request)
     enabled = module_enabled(conference, request)
     # The public call is the active edition's, whatever is being planned.
-    taking_proposals = proposals_open(active)
+    # Or an organizer invited them to propose, call open or not.
+    taking_proposals = may_propose(active, user)
     own_proposals = (
         enabled
         and Proposal.objects.filter(conference=active, presenter__user=user).exists()

@@ -150,7 +150,7 @@ search for the words rather than the start of the line.
 2. The invitation page shows what you are being invited to: the type of
    session, its title, and the organizer's note. Choose **Accept the
    invitation**, or **Decline** if you cannot make it.
-   Accepting signs you in and creates your speaker account if you do not have
+   Accepting signs you in and creates your account if you do not have
    one yet, so you do not need a password to start.
 3. On the **Welcome** page:
     - check your **username**, **first name** and **last name**, and add your
@@ -166,6 +166,17 @@ search for the words rather than the start of the line.
 
 After you accept, you also get a "Welcome aboard" email that repeats your
 username and how to sign in again.
+
+**If the invitation names no session**, it is an invitation to propose one.
+Accepting creates your account, asks you to agree to the Code of Conduct and
+the Terms of Service, and takes you to the **Propose a session** form
+([Flow 1](#flow-1-you-send-a-proposal) from there). The email you get is
+titled "Your account for" and the event's name. You are on the program, with
+a dashboard and a checklist, once the team accepts your proposal.
+
+**If the session you are invited to is still a proposal**, accepting puts
+you on the proposal with whoever proposed it. You become a speaker if the
+team accepts it.
 
 ### Signing in later
 

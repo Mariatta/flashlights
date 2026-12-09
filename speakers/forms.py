@@ -1104,7 +1104,7 @@ class PresenterInviteForm(InviteForm):
             .order_by("title")
             .distinct()
         ]
-        choices = [("", "The event in general")]
+        choices = [("", "The event in general (to propose a session)")]
         if theirs:
             choices.append(("Their sessions", theirs))
         if others:

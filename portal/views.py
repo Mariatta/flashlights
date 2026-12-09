@@ -38,7 +38,7 @@ from portal.services import (
 from speakers.editions import set_working_edition, speaker_edition
 from speakers.models import Proposal, SpeakerSettings, speaker_module_enabled
 from speakers.seeds import clone_speaker_setup, seed_new_edition
-from speakers.services import proposals_open
+from speakers.services import may_propose
 from speakers.stats import edition_task_stats
 from sponsorship.models import SponsorshipProfile
 from ticketing.models import TicketingSettings, carry_forward
@@ -97,7 +97,7 @@ def index(request):
                 ).exists():
                     return redirect("speakers:my_proposals")
                 if settings.VOLUNTEERING_ENABLED and not applications.exists():
-                    if proposals_open(active):
+                    if may_propose(active, user):
                         return render(request, "portal/get_started.html")
                     if not active.volunteer_application_open:
                         return render(request, "portal/nothing_open.html")

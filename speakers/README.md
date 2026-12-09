@@ -474,7 +474,11 @@ invitation takes (`services.approve_proposal`), so the checklists and the
 confirmation are the ones a speaker always gets, dated from the approval. The
 email is not the same: an approval sends `proposal_approved.md` ("Your session
 is in"), while accepting an invitation sends `accepted.md` ("Welcome aboard"),
-so an approved proposer never gets the welcome email. Rejecting keeps the rows and locks the session's identity, and an
+so an approved proposer never gets the welcome email. A co-presenter who
+accepted an invitation to the proposal only agreed to it
+(`SessionPresenter.agreed_at`, with the note `proposal_agreed.md`); the
+approval confirms them with the proposer, with the same checklist and email.
+Rejecting keeps the rows and locks the session's identity, and an
 organizer can still approve it afterwards: slots open up when something is
 cancelled, and the whole acceptance path runs then, dated from the second
 answer.
@@ -494,10 +498,10 @@ and `Session.created_by_presenter` marks what came in this way.
 
 `Presenter.is_onboarded` is what the speaker area gates on, rather than the
 presenter row existing: a proposer has a row before anyone has said yes.
-On the program means a confirmed link to a session of the edition, or an
-accepted invitation to the conference in general: a general invitation
-carries no session, so accepting it confirms nothing, and the acceptance
-itself is the yes (sessions added later are confirmed from it). The rule
+On the program means a confirmed link to a session of the edition. An
+invitation to the conference in general invites the person to propose a
+session, so accepting it puts nobody on the program (one accepted while it
+still did is marked `Invitation.made_speaker` and keeps counting). The rule
 is written once, `PresenterQuerySet.onboarded()`, and read by everything
 that decides where a presenter may go: the `PresenterRequiredMixin` gate,
 the portal index and the speaker index redirects, the `is_speaker_presenter`
@@ -802,7 +806,8 @@ sent as both text and bleach-sanitized HTML. Backend is SMTP when
 Reply-To: `deliver_markdown_email` sets it to `DEFAULT_FROM_EMAIL` unless the
 caller passes `reply_to=`, and never adds a recipient (the invitation link is a
 sign-in credential, so nobody is copied). The speaker-facing emails (the
-invitation, the acceptance, added to a session, the three proposal replies, and
+invitation, the acceptance, the note after agreeing to a proposal, the three proposal
+replies, and
 the speaker side of the checklist digest and change notice) pass
 `emails.team_reply_to(conference)`: `SpeakerSettings.organizers_email`, or
 nothing when blank, so a reply goes to `DEFAULT_FROM_EMAIL` and not to a staff
@@ -883,7 +888,7 @@ a log line. The design for tracking delivery properly is
 `docs/architecture/email-delivery.md`.
 
 **When an email task is interrupted.** The one-recipient email tasks
-(`send_invitation_email_task`, the acceptance, added-to-session and proposal
+(`send_invitation_email_task`, the acceptance and proposal
 approved and rejected tasks) use `common.tasks.email_task`: acknowledged late
 and given back if the worker dies, retried when the mail server is down or
 slow (not when it refuses the address or the login), with a time limit. A task
@@ -1041,10 +1046,10 @@ installed; this app keeps small factory functions in `tests/speakers/factories.p
   there instead of the volunteer profile form, whose username and agreement
   boxes are disabled because signup collects them. Accepting an invitation
   also sends `emails/speakers/accepted.md` (account, sign-in options,
-  sessions, next steps). A presenter who accepted generally and is later
-  added to a session gets `emails/speakers/added_to_session.md` (session,
-  role, slot if any, link to the session page); one who has not accepted
-  is told through the invitation itself. The dashboard nags about setting a password until
+  sessions, next steps), or, for an invitation to the conference in
+  general, `emails/speakers/invited_to_propose.md` (account, and where to
+  propose a session). Someone added to a session later is told through
+  the invitation to it. The dashboard nags about setting a password until
   one exists or `Presenter.password_reminder_dismissed` is set.
 - Headshots go through the default storage (`ImageField`, same as
   `PortalProfile.profile_picture`), so they land on Spaces when

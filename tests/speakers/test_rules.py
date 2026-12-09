@@ -177,7 +177,11 @@ class TestInvitationRules:
         assert status_of(item) == ItemStatus.TODO  # a different session's invitation
         general = make_invitation(presenter)
         send_invitation(general)
-        assert status_of(item) == ItemStatus.DONE  # a general invitation counts
+        # Nor one to the conference in general: it invites to propose.
+        assert status_of(item) == ItemStatus.TODO
+        # Unless it is from when one said yes to their sessions.
+        send_invitation(make_invitation(presenter, made_speaker=True))
+        assert status_of(item) == ItemStatus.DONE
         assert status_of(accepted_item) == ItemStatus.TODO
         link.confirm()
         assert status_of(accepted_item) == ItemStatus.DONE

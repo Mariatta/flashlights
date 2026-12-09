@@ -6,6 +6,7 @@ from django.utils.safestring import mark_safe
 from portal.people import person_cell
 
 from .constants import SessionStatus
+from .directory import invitation_label
 from .models import InvitationStatus, Presenter, Session
 
 # What an empty cell shows, in the muted text the tables use for absence.
@@ -176,15 +177,18 @@ def session_list(record):
     )
 
 
-def invitation_badge(invitation):
+def invitation_badge(invitation, links=()):
+    """Where the presenter's newest invitation stands."""
     if invitation is None:
         return EMPTY_CELL
-    status = invitation.status
-    return format_html(
-        '<span class="badge {}">{}</span>',
-        INVITATION_BADGE_CLASSES[status],
-        status.label,
+    label = invitation_label(invitation, links)
+    css = (
+        INVITATION_BADGE_CLASSES[invitation.status]
+        if label == invitation.status.label
+        # Accepted, but not onto the program: no green.
+        else "text-bg-light border"
     )
+    return format_html('<span class="badge {}">{}</span>', css, label)
 
 
 class PresenterTable(tables.Table):
@@ -221,7 +225,7 @@ class PresenterTable(tables.Table):
         return session_list(record)
 
     def render_invitation(self, record):
-        return invitation_badge(record.latest_invitation)
+        return invitation_badge(record.latest_invitation, record.session_links)
 
     def render_liaison(self, value):
         return value.get_full_name() or value.username
@@ -308,7 +312,7 @@ class PresenterDataTable(tables.Table):
         return session_list(record)
 
     def render_invitation(self, record):
-        return invitation_badge(record.latest_invitation)
+        return invitation_badge(record.latest_invitation, record.session_links)
 
     def render_liaison(self, value):
         return value.get_full_name() or value.username

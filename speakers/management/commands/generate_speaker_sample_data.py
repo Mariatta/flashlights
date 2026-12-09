@@ -585,17 +585,28 @@ class Command(BaseCommand):
     def _bring_to_state(self, presenter, state):
         if state == "not_invited":
             return
-        invitation = presenter.invitations.first()
-        if invitation is None:
-            invitation = presenter.invitations.create(
-                message_md="We'd love to have you!"
-            )
-            send_invitation(invitation)
+        # One invitation per session they are on: accepting it is what
+        # confirms them there. Someone on no session yet gets the general
+        # one, which invites them to propose.
+        sessions = [
+            link.session
+            for link in presenter.session_presenters.select_related("session")
+        ] or [None]
+        invitations = []
+        for session in sessions:
+            invitation = presenter.invitations.filter(session=session).first()
+            if invitation is None:
+                invitation = presenter.invitations.create(
+                    session=session, message_md="We'd love to have you!"
+                )
+                send_invitation(invitation)
+            invitations.append(invitation)
         if state == "invited":
             return
-        if invitation.accepted_at is None:
-            accept_invitation(invitation)
-            presenter.refresh_from_db()
+        for invitation in invitations:
+            if invitation.accepted_at is None:
+                accept_invitation(invitation)
+        presenter.refresh_from_db()
         self._clear_required_items(presenter)
         if state == "onboarded":
             # The welcome page (agreements, optional password) is behind them.

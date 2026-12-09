@@ -15,6 +15,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from common.tasks import enqueue
+from portal.models import Conference
 from portal_account.handles import adopt_role_handles
 
 from .checklists import instantiate_presenter_checklist, set_item_status
@@ -48,9 +49,9 @@ from .rules import evaluate_items
 from .signals import invitation_accepted
 from .tasks import (
     send_acceptance_email_task,
-    send_added_to_session_email_task,
     send_invitation_email_task,
     send_presenter_withdrew_notice_task,
+    send_proposal_agreed_email_task,
     send_proposal_approved_email_task,
     send_proposal_received_email_task,
     send_proposal_rejected_email_task,
@@ -232,33 +233,43 @@ def link_presenter_user(presenter, email=None):
 
 
 def accept_invitation(invitation):
-    """Link the account, confirm the presenter, advance the session, signal.
+    """Link the account and, for an invitation to a session, say yes to it.
 
-    Returns the user to log in. An invitation with no session (a general
-    conference invitation) confirms every session the presenter is on,
-    except a cancelled one. An invitation to a cancelled session raises
-    InvitationError.
+    Returns the user to log in. What the yes means is the session's to say:
+
+    - On the program: the presenter is confirmed on it, their checklists
+      are created and the session advances.
+    - Still a proposal: they agree to the proposal
+      (``SessionPresenter.agreed_at``) and nothing more. No checklist and
+      no welcome, because nobody is on the program until the team approves
+      it; ``approve_proposal`` confirms those who agreed, as it does the
+      proposer.
+    - Cancelled: InvitationError.
+
+    An invitation with no session is to the conference in general: an
+    invitation to propose a session. Accepting it gives them an account and
+    confirms nothing, whatever sessions they have been added to.
     """
     presenter = invitation.presenter
     # All or nothing: a receiver of ``invitation_accepted`` that fails must
     # not leave the account linked and the session half confirmed.
     with transaction.atomic():
-        _lock_sessions_to_confirm(invitation)
+        _lock_session_to_confirm(invitation)
         _refuse_cancelled_session(invitation)
         user = link_presenter_user(presenter, email=invitation.sent_to)
         now = timezone.now()
-        # A general acceptance does not reach a cancelled session: nobody
-        # is confirmed, or handed a checklist, on a session that is off.
-        # ``restore_session`` picks them up if it comes back.
-        links = (
-            presenter.session_presenters.select_related("session")
-            .filter(confirmed_at__isnull=True)
-            .exclude(session__status=SessionStatus.CANCELLED)
-        )
+        link = None
         if invitation.session_id is not None:
-            links = links.filter(session=invitation.session)
+            link = (
+                presenter.session_presenters.select_related("session")
+                .filter(session=invitation.session, confirmed_at__isnull=True)
+                .first()
+            )
         confirmed_links = []
-        for link in links:
+        if link is not None and link.session.is_a_proposal:
+            if link.agreed_at is None:
+                link.agree(when=now)
+        elif link is not None:
             link.confirm(when=now)
             confirmed_links.append(link)
         invitation.accepted_at = now
@@ -271,6 +282,21 @@ def accept_invitation(invitation):
             presenter_id=presenter.pk,
             session_id=invitation.session_id,
         )
+        if invitation.session_id is None:
+            # On commit, as below. The account, and where to propose: the
+            # form is the active edition's, so an invitation to an edition
+            # still being planned has no form to point to yet.
+            active = Conference.get_active()
+            taking = active is not None and invitation.conference_id == active.pk
+            transaction.on_commit(
+                lambda: enqueue(send_acceptance_email_task, invitation.pk, taking)
+            )
+            return user
+        if invitation.session.is_a_proposal:
+            transaction.on_commit(
+                lambda: enqueue(send_proposal_agreed_email_task, invitation.pk)
+            )
+            return user
         # Checklists first (the receiver creates them), then the confirm
         # attempt, so required items created here already gate the session.
         invitation_accepted.send(
@@ -291,9 +317,9 @@ def accept_invitation(invitation):
     return user
 
 
-def _lock_sessions_to_confirm(invitation):
-    """Hold the rows of the sessions this acceptance may confirm someone
-    on, and read the invitation's own session again under the lock.
+def _lock_session_to_confirm(invitation):
+    """Hold the row of the session this acceptance may confirm someone on,
+    and read it again under the lock.
 
     The invitation was loaded before the transaction. A cancellation
     landing in between would otherwise go unseen: the invitee confirmed,
@@ -302,20 +328,9 @@ def _lock_sessions_to_confirm(invitation):
     lock, so one of the two waits for the other.
     """
     if invitation.session_id is not None:
-        session_ids = [invitation.session_id]
-    else:
-        session_ids = invitation.presenter.session_presenters.filter(
-            confirmed_at__isnull=True
-        ).values_list("session_id", flat=True)
-    # In one order, so two acceptances never wait on each other.
-    locked = {
-        session.pk: session
-        for session in Session.objects.select_for_update()
-        .filter(pk__in=list(session_ids))
-        .order_by("pk")
-    }
-    if invitation.session_id is not None:
-        invitation.session = locked[invitation.session_id]
+        invitation.session = Session.objects.select_for_update().get(
+            pk=invitation.session_id
+        )
 
 
 def decline_invitation(invitation):
@@ -342,65 +357,6 @@ def cancel_invitation(invitation, actor=None):
         presenter_id=invitation.presenter_id,
         session_id=invitation.session_id,
     )
-
-
-def has_accepted_generally(presenter):
-    """Whether the presenter accepted an invitation to the conference in
-    general (no session), which covers sessions they are added to later."""
-    return presenter.invitations.filter(
-        session__isnull=True, accepted_at__isnull=False
-    ).exists()
-
-
-def presenter_added_to_session(link, actor=None):
-    """After a SessionPresenter row is created by an organizer.
-
-    A presenter who already accepted a general invitation is confirmed on
-    the new session straight away, gets that session's checklist and an
-    email saying so, and the session's confirmation is re-tried. Returns
-    whether that happened. Not on a cancelled session: that waits for the
-    session to be restored, which calls this again.
-    """
-    if link.session.status == SessionStatus.CANCELLED:
-        return False
-    if link.is_confirmed or not has_accepted_generally(link.presenter):
-        return False
-    # All or nothing, as accept_invitation is: a receiver that fails must not
-    # leave the link confirmed with half a checklist behind it.
-    with transaction.atomic():
-        _confirm_from_general_acceptance(link, actor)
-    confirm_session_if_ready(link.session)
-    return True
-
-
-def _confirm_from_general_acceptance(link, actor):
-    link.confirm()
-    ActivityLog.record(
-        link.conference,
-        "session.presenter_confirmed",
-        target=link.session,
-        actor=actor,
-        message="Confirmed from their accepted general invitation",
-        presenter_id=link.presenter_id,
-    )
-    invitation_accepted.send(
-        sender=Invitation,
-        invitation=link.presenter.invitations.filter(
-            session__isnull=True, accepted_at__isnull=False
-        ).latest("accepted_at"),
-        presenter=link.presenter,
-        user=link.presenter.user,
-        session_presenters=[link],
-        # The clock for this session starts now, not when they accepted the
-        # general invitation: anchoring to an acceptance months ago would
-        # hand them a checklist born overdue and fire every reminder
-        # threshold on the first digest.
-        accepted_at=link.confirmed_at,
-    )
-    # Only once the confirmation is durably stored: a worker on another
-    # connection would otherwise look for a row this transaction has not
-    # committed and log the email as a legitimate skip.
-    transaction.on_commit(lambda: enqueue(send_added_to_session_email_task, link.pk))
 
 
 def change_presenter_role(link, role, *, is_required=None, actor=None):
@@ -661,12 +617,6 @@ def restore_session(session, actor=None, notify=True):
     it, except a program item (a break, the opening), which is public
     wherever the published schedule carries it. Its speakers get an email,
     if the cancellation sent them one.
-
-    A presenter whose acceptance of the event in general skipped the
-    session while it was off is confirmed on it now
-    (``confirmed_presenter_ids`` on the entry). They get the
-    added-to-session email instead, also with ``notify`` off: that one
-    belongs to their confirmation, not to the restore.
     """
     with transaction.atomic():
         _lock_session(session)
@@ -707,7 +657,6 @@ def restore_session(session, actor=None, notify=True):
         # never told it was off (cancelled quietly, or by hand in the admin).
         announced = bool(recorded.get("emailed"))
         told = [presenter.pk for presenter in session_speakers(session) if announced]
-        confirmed = _confirm_general_acceptances(session, actor)
         _confirm_restored(session, actor)
         slot_dropped, time_removed = _settle_restored_slot(session)
         # The rules did not run while it was off, so an item one of them
@@ -721,7 +670,6 @@ def restore_session(session, actor=None, notify=True):
             target=session,
             actor=actor,
             reopened_item_ids=[item.pk for item in reopened],
-            confirmed_presenter_ids=confirmed,
             slot_dropped=slot_dropped,
             published_time_removed=time_removed,
             emailed=len(told) if notify else 0,
@@ -733,31 +681,9 @@ def restore_session(session, actor=None, notify=True):
     return entry
 
 
-def _confirm_general_acceptances(session, actor):
-    """Confirm whoever accepted the event in general while the session was
-    cancelled, or was added to it then: the acceptance skipped the session
-    while it was off. They get its checklist and the added-to-session
-    email, as they would have. Returns the ids of the presenters confirmed."""
-    # A rule ticking a reopened item may already have confirmed the session
-    # through its own copy of it: confirming from a stale draft here would
-    # log and signal the confirmation a second time.
-    session.refresh_from_db(fields=["status"])
-    confirmed = []
-    for link in (
-        session.session_presenters.filter(confirmed_at__isnull=True)
-        .select_related("presenter")
-        .order_by("id")
-    ):
-        link.session = session
-        if presenter_added_to_session(link, actor=actor):
-            confirmed.append(link.presenter_id)
-    return confirmed
-
-
 def _confirm_restored(session, actor):
     """Move a just-restored draft as far as it can go on its own."""
-    # A rule ticking a reopened item, or a general acceptance reaching it,
-    # may already have confirmed it.
+    # A rule ticking a reopened item may already have confirmed it.
     session.refresh_from_db(fields=["status"])
     if session.status != SessionStatus.DRAFT:
         return
@@ -964,16 +890,47 @@ def proposals_open(conference):
     """Whether this edition is taking proposals at all: the speaker module
     is on and the switch is on.
 
-    The one definition. The landing page shows a visitor the "Propose a
-    session" button on this, the hubs and the Organize rail read it for
-    members, and the propose view refuses on it, so a condition added here
-    (a closing date, say) reaches all of them.
+    The one definition, in ``_call_is_open``. The landing page shows a
+    visitor the "Propose a session" button on this; the hubs, the Organize
+    rail and the propose view ask ``may_propose`` for a member, which reads
+    the same test, so a condition added there (a closing date, say) reaches
+    all of them.
     """
-    settings_row = SpeakerSettings.objects.filter(conference=conference).first()
+    return _call_is_open(SpeakerSettings.objects.filter(conference=conference).first())
+
+
+def _call_is_open(settings_row):
+    """The test itself, for the two readers that each hold the row."""
     return bool(
         settings_row
         and settings_row.speaker_module_enabled
         and settings_row.proposals_open
+    )
+
+
+def may_propose(conference, user):
+    """Whether this person can use the proposal form: the edition is taking
+    proposals, or an organizer invited them to send one.
+
+    Invited means they accepted an invitation to the conference in general.
+    It stands while the public call is closed, so the form is theirs either
+    way. Read on every signed-in page: one settings row, and the invitation
+    only while the call is closed.
+    """
+    settings_row = SpeakerSettings.objects.filter(conference=conference).first()
+    if _call_is_open(settings_row):
+        return True
+    return bool(
+        settings_row
+        and settings_row.speaker_module_enabled
+        and user.is_authenticated
+        and Invitation.objects.filter(
+            conference=conference,
+            session__isnull=True,
+            accepted_at__isnull=False,
+            made_speaker=False,
+            presenter__user=user,
+        ).exists()
     )
 
 
@@ -1102,12 +1059,14 @@ def resubmit_proposal(proposal, actor=None):
 
 
 def approve_proposal(proposal, actor=None):
-    """Yes: the session becomes an ordinary draft and the proposer a speaker.
+    """Yes: the session becomes an ordinary draft and the proposer a speaker,
+    and so does every co-presenter who agreed to the proposal.
 
     Everything after the status change is the acceptance path an invitation
     takes, with the approval standing in for the acceptance: the link is
     confirmed, the checklists are created and anchored at this moment, and
-    the session confirms itself when nothing blocks it.
+    the session confirms itself when nothing blocks it. A co-presenter who
+    has not answered their invitation is left to it.
 
     One already turned down can be approved later. Slots open up when
     something is cancelled, and "not this time" should not mean the
@@ -1123,6 +1082,17 @@ def approve_proposal(proposal, actor=None):
         proposal.decide(ProposalDecision.APPROVED, actor=actor)
         link = session.session_presenters.get(presenter=presenter)
         link.confirm(when=proposal.decided_at)
+        agreed = list(
+            session.session_presenters.filter(
+                agreed_at__isnull=False,
+                confirmed_at__isnull=True,
+                withdrew_at__isnull=True,
+            )
+            .exclude(pk=link.pk)
+            .select_related("presenter", "presenter__user")
+        )
+        for other in agreed:
+            other.confirm(when=proposal.decided_at)
         ActivityLog.record(
             proposal.conference,
             "proposal.reconsidered" if was_rejected else "proposal.approved",
@@ -1143,10 +1113,25 @@ def approve_proposal(proposal, actor=None):
             session_presenters=[link],
             accepted_at=proposal.decided_at,
         )
+        for other in agreed:
+            invitation_accepted.send(
+                sender=Proposal,
+                invitation=None,
+                presenter=other.presenter,
+                user=other.presenter.user,
+                session_presenters=[other],
+                accepted_at=proposal.decided_at,
+            )
         confirm_session_if_ready(session)
         transaction.on_commit(
             lambda: enqueue(send_proposal_approved_email_task, proposal.pk)
         )
+        for other in agreed:
+            transaction.on_commit(
+                lambda presenter_id=other.presenter_id: enqueue(
+                    send_proposal_approved_email_task, proposal.pk, presenter_id
+                )
+            )
     return proposal
 
 
