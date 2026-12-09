@@ -21,6 +21,7 @@ from speakers.services import (
     reject_proposal,
     resubmit_proposal,
     submit_proposal,
+    undo_withdrawal,
     withdraw_from_proposal,
     withdraw_proposal,
     withdraw_proposal_for_everyone,
@@ -250,6 +251,20 @@ class TestTheProposerWithdraws:
         withdraw_from_proposal(proposal, ada)
         with pytest.raises(ProposalError, match="cannot be approved"):
             approve_proposal(stale)
+
+    def test_a_proposer_taken_off_the_session_still_leaves_a_trace(
+        self, proposal, ada, bea
+    ):
+        """An organizer removed Ada from the session and left her the
+        proposal: coming off it makes the link an organizer restores."""
+        link_of(proposal, ada).delete()
+        withdraw_from_proposal(proposal, ada, message="Over to Bea.")
+        link = link_of(proposal, ada)
+        assert link.withdrew_at is not None
+        assert link.agreed_at == proposal.submitted_at
+        assert link.withdrawal_message == "Over to Bea."
+        undo_withdrawal(link)
+        assert Proposal.objects.presented_by(ada.user).filter(pk=proposal.pk).exists()
 
     def test_alone_on_it_withdraws_the_proposal(self, conference, ada, run):
         session = make_session(conference, title="Solo")
@@ -702,6 +717,14 @@ class TestSendingAgain:
         resubmit_proposal(proposal, presenter=cy)
         proposal.refresh_from_db()
         assert proposal.presenter == cy
+        assert link_of(proposal, ada).withdrew_at is not None
+
+    def test_a_proposer_with_no_link_is_flagged_when_another_sends_it(
+        self, proposal, ada, bea
+    ):
+        link_of(proposal, ada).delete()
+        withdraw_proposal_for_everyone(proposal)
+        resubmit_proposal(proposal, presenter=bea)
         assert link_of(proposal, ada).withdrew_at is not None
 
     def test_two_sending_at_once_send_it_once(self, proposal, ada, bea):
