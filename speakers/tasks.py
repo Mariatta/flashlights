@@ -24,15 +24,15 @@ from .emails import (
     SESSION_RESTORED_TEMPLATE,
     WITHDRAWAL_CONFIRMED_TEMPLATE,
     acceptance_email_recorded,
-    added_to_session_email_recorded,
     invitation_email_recorded,
+    proposal_agreed_email_recorded,
     proposal_reply_recorded,
     schedule_update_recorded,
     send_acceptance_email,
-    send_added_to_session_email,
     send_copresenter_suggestion_email,
     send_invitation_email,
     send_presenter_withdrew_notice,
+    send_proposal_agreed_email,
     send_proposal_approved_email,
     send_proposal_received_email,
     send_proposal_rejected_email,
@@ -56,7 +56,6 @@ from .models import (
     Presenter,
     Proposal,
     Session,
-    SessionPresenter,
     SpeakerSettings,
 )
 from .notices import send_checklist_change_notices
@@ -205,26 +204,10 @@ def send_schedule_update_task(presenter_id, rows, published_at):
 
 
 @email_task()
-def send_added_to_session_email_task(link_id):
-    """Tell an already-accepted presenter they were added to a session."""
-    link = (
-        SessionPresenter.objects.filter(pk=link_id, confirmed_at__isnull=False)
-        .select_related(
-            "presenter", "role", "session", "session__published_slot", "conference"
-        )
-        .first()
-    )
-    if link is None:
-        return f"Session presenter {link_id} is not confirmed"
-    if added_to_session_email_recorded(link):
-        return f"Added-to-session email for {link_id} was already sent"
-    send_added_to_session_email(link)
-    return f"Sent added-to-session email for {link_id}"
-
-
-@email_task()
-def send_acceptance_email_task(invitation_id):
-    """Send the welcome email once an invitation has been accepted."""
+def send_acceptance_email_task(invitation_id, taking_proposals=False):
+    """Send the email that follows accepting an invitation. For one to the
+    conference in general, ``taking_proposals`` says whether to point them
+    to the proposal form."""
     invitation = (
         Invitation.objects.filter(pk=invitation_id, accepted_at__isnull=False)
         .select_related("presenter", "presenter__user", "conference")
@@ -234,7 +217,7 @@ def send_acceptance_email_task(invitation_id):
         return f"Invitation {invitation_id} is not accepted"
     if acceptance_email_recorded(invitation):
         return f"Acceptance email for {invitation_id} was already sent"
-    send_acceptance_email(invitation)
+    send_acceptance_email(invitation, taking_proposals)
     return f"Sent acceptance email for {invitation_id}"
 
 
@@ -348,14 +331,47 @@ def send_proposal_received_email_task(proposal_id):
 
 
 @email_task()
-def send_proposal_approved_email_task(proposal_id):
+def send_proposal_approved_email_task(proposal_id, presenter_id=None):
+    """To the proposer, or with ``presenter_id`` to a co-presenter the
+    approval confirmed."""
     proposal = _proposal(proposal_id, decision=ProposalDecision.APPROVED)
     if proposal is None:
         return f"Proposal {proposal_id} is not approved"
-    if proposal_reply_recorded(proposal, PROPOSAL_APPROVED_TEMPLATE):
+    presenter = proposal.presenter
+    if presenter_id is not None:
+        link = (
+            proposal.session.session_presenters.still_speaking()
+            .filter(presenter_id=presenter_id)
+            .select_related("presenter")
+            .first()
+        )
+        if link is None:
+            return f"Presenter {presenter_id} is not on proposal {proposal_id}"
+        presenter = link.presenter
+    if proposal_reply_recorded(proposal, PROPOSAL_APPROVED_TEMPLATE, presenter):
         return f"Approval email for proposal {proposal_id} was already sent"
-    send_proposal_approved_email(proposal)
+    send_proposal_approved_email(proposal, presenter)
     return f"Sent proposal approval for {proposal_id}"
+
+
+@email_task()
+def send_proposal_agreed_email_task(invitation_id):
+    """Send the note that follows saying yes to a proposal."""
+    invitation = (
+        Invitation.objects.filter(
+            pk=invitation_id, accepted_at__isnull=False, session__isnull=False
+        )
+        .select_related(
+            "presenter", "presenter__user", "conference", "session__proposal__presenter"
+        )
+        .first()
+    )
+    if invitation is None or invitation.presenter.user is None:
+        return f"Invitation {invitation_id} is not accepted"
+    if proposal_agreed_email_recorded(invitation):
+        return f"Proposal note for {invitation_id} was already sent"
+    send_proposal_agreed_email(invitation)
+    return f"Sent proposal note for {invitation_id}"
 
 
 @email_task()

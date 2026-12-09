@@ -197,9 +197,8 @@ from .services import (
     decline_invitation,
     invitation_edition,
     latest_cancellation,
+    may_propose,
     pending_proposals,
-    presenter_added_to_session,
-    proposals_open,
     reject_proposal,
     remaining_speakers,
     remove_presenter,
@@ -292,6 +291,32 @@ class InvitationView(SpeakerModuleRequiredMixin, View):
         # Through allauth, so its signals and adapter hooks fire as on any
         # other sign-in.
         get_account_adapter(request).login(request, user)
+        if invitation.session is not None and invitation.session.is_a_proposal:
+            messages.success(
+                request,
+                f"Thanks for accepting, {invitation.presenter.display_name}. "
+                f"You are on the proposal “{invitation.session.title}”, and "
+                "you are signed in.",
+            )
+            return redirect("index")
+        if invitation.session is None:
+            # An invitation to propose a session: to the form, which is
+            # theirs whether or not the public call is open. The form is the
+            # active edition's, so an invitation to an edition still being
+            # planned goes home.
+            note = (
+                f"Thanks for accepting, {invitation.presenter.display_name}. "
+                "Your account is ready and you are signed in."
+            )
+            if invitation.conference != Conference.get_active():
+                messages.success(request, note)
+                return redirect("index")
+            messages.success(
+                request, f"{note} Tell us about the session you would like to give."
+            )
+            # A new account is stopped at the agreements first.
+            agreements.continue_after_agreeing(request, reverse("speakers:propose"))
+            return redirect("speakers:propose")
         messages.success(
             request,
             f"Thanks for accepting, {invitation.presenter.display_name}. "
@@ -818,7 +843,43 @@ class PresenterDetailView(PresenterScopedMixin, DetailView):
         context["activity"] = ActivityLog.for_target(self.object)[:20]
         sent = [i for i in self.object.invitation_history if i.sent_at]
         context["latest_sent"] = max(sent, key=lambda i: i.sent_at) if sent else None
-        context["accepted"] = next((i for i in sent if i.accepted_at), None)
+        # An accepted invitation to the conference in general is an account
+        # and an invitation to propose, not a yes to a session (unless it is
+        # one from when it was: ``made_speaker``).
+        # Nor is a yes to a session that is still a proposal: they agreed to
+        # the proposal, and the approval is what confirms them.
+        agreed_only = {
+            link.session_id
+            for link in self.object.session_links
+            if link.agreed_at and not link.confirmed_at
+        }
+        took = [i for i in sent if i.accepted_at]
+        context["accepted"] = next(
+            (
+                i
+                for i in took
+                if i.made_speaker or (i.session_id and i.session_id not in agreed_only)
+            ),
+            None,
+        )
+        context["on_proposal"] = next(
+            (i for i in took if i.session_id in agreed_only), None
+        )
+        context["invited_to_propose"] = next(
+            (i for i in sent if i.accepted_at and not i.session_id), None
+        )
+        # Whatever they accepted, a session they are on and have not said
+        # yes to still needs its invitation. Not a proposal they sent
+        # themselves, which is theirs already, nor a cancelled session,
+        # whose invitation cannot be answered.
+        own = set(self.object.proposals.values_list("session_id", flat=True))
+        context["awaiting"] = [
+            link
+            for link in self.object.session_links
+            if not (link.confirmed_at or link.agreed_at or link.withdrew_at)
+            and link.session_id not in own
+            and link.session.status != SessionStatus.CANCELLED
+        ]
         context["invite_form"] = PresenterInviteForm(presenter=self.object)
         items = list(
             self.object.checklist_items.select_related(
@@ -985,12 +1046,9 @@ class SessionAddPresenterView(OrganizerSessionActionMixin, View):
                 presenter_id=link.presenter_id,
                 role=link.role.code,
             )
-            note = ""
-            if presenter_added_to_session(link, actor=request.user):
-                note = " They had already accepted, so they are confirmed on it."
             messages.success(
                 request,
-                f"Added {link.presenter.display_name} as {link.role.name}." + note,
+                f"Added {link.presenter.display_name} as {link.role.name}.",
             )
         else:
             messages.error(
@@ -1142,13 +1200,6 @@ class SessionRestoreView(OrganizerSessionActionMixin, View):
             f"{len(entry.data['reopened_item_ids'])} checklist item(s) reopened "
             f"and {entry.data['emailed']} speaker(s) are being emailed."
         )
-        confirmed = len(entry.data["confirmed_presenter_ids"])
-        if confirmed:
-            note += (
-                f" {confirmed} presenter(s) who had accepted the event in "
-                "general while it was cancelled are now confirmed on it, "
-                "with their checklist, and are being emailed too."
-            )
         if entry.data["slot_dropped"]:
             note += (
                 " Its earlier time is taken by another session now, so its "
@@ -1277,19 +1328,7 @@ class PresenterInviteView(LoginRequiredMixin, SpeakerOrganizerRequiredMixin, Vie
                 presenter_id=presenter.pk,
                 role=link.role.code,
             )
-            added = f"Added to {session.title} as {link.role.name}."
-            if presenter_added_to_session(link, actor=request.user):
-                # They are confirmed on it already; an invitation to accept
-                # what they are confirmed on is a second email asking for
-                # something that has happened. The added-to-session email
-                # queued by the confirmation is the one they get.
-                messages.success(
-                    request,
-                    f"{added} They had already accepted, so they are "
-                    "confirmed on it.",
-                )
-                return redirect(presenter.get_absolute_url())
-            added = f" {added}"
+            added = f" Added to {session.title} as {link.role.name}."
         else:
             added = ""
         invitation = (
@@ -3493,7 +3532,8 @@ class ProposalsOpenMixin(SpeakerModuleRequiredMixin):
 
     @cached_property
     def open_for_proposals(self):
-        return proposals_open(self.conference)
+        # Or an organizer invited them to propose, call open or not.
+        return may_propose(self.conference, self.request.user)
 
 
 class ProposeSessionView(ProposalsOpenMixin, AffiliationFormsetMixin, TemplateView):

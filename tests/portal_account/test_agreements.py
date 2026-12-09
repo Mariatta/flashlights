@@ -15,6 +15,7 @@ from django.core import mail
 from django.urls import reverse
 from pytest_django.asserts import assertRedirects
 
+from portal_account import agreements
 from portal_account.agreements import (
     AGREED_KEY,
     MAX_TRIES,
@@ -358,3 +359,53 @@ class TestTheFlowsItSitsInFrontOf:
         # The profile row could vanish now and the session would carry on.
         PortalProfile.objects.filter(user=presenter_user).delete()
         assert client.get(reverse("volunteer:index")).status_code == 200
+
+
+class TestWhereAVisitWasHeading:
+    PROPOSE = "/speakers/propose/"
+
+    def keep(self, client):
+        session = client.session
+        session[agreements.AFTER_KEY] = self.PROPOSE
+        session.save()
+
+    def test_an_account_with_no_name_gets_there_through_the_name_page(
+        self, client, user
+    ):
+        """Agreements, then the name, then where the visit was heading."""
+        client.force_login(user)
+        self.keep(client)
+        response = client.post(
+            AGREEMENTS, {"coc_agreement": "on", "tos_agreement": "on"}
+        )
+        profile = PortalProfile.objects.get(user=user)
+        edit = reverse("portal_account:portal_profile_edit", args=[profile.pk])
+        assert response["Location"] == f"{edit}?next=%2Fspeakers%2Fpropose%2F"
+        assert agreements.AFTER_KEY not in client.session
+        page = client.get(response["Location"]).content.decode()
+        assert f'name="next" value="{self.PROPOSE}"' in page
+        saved = client.post(
+            edit, {"first_name": "Ada", "last_name": "L", "next": self.PROPOSE}
+        )
+        assert saved["Location"] == self.PROPOSE
+
+    def test_an_ordinary_profile_edit_goes_to_the_account_page(self, client, user):
+        user.first_name = "Ada"
+        user.save()
+        profile = PortalProfile.objects.create(
+            user=user, coc_agreement=True, tos_agreement=True
+        )
+        client.force_login(user)
+        edit = reverse("portal_account:portal_profile_edit", args=[profile.pk])
+        for data in ({}, {"next": "https://elsewhere.example/"}):
+            saved = client.post(edit, {"first_name": "Ada", "last_name": "L", **data})
+            assert saved["Location"] == reverse("portal_account:index")
+
+    def test_agreeing_on_another_page_ends_the_visit(self, client, user):
+        """The destination is not left behind for a later, unrelated page."""
+        self.keep(client)
+        PortalProfile.objects.create(user=user, coc_agreement=True, tos_agreement=True)
+        client.force_login(user)
+        self.keep(client)
+        client.get(reverse("portal_account:index"))
+        assert agreements.AFTER_KEY not in client.session

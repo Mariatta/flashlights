@@ -4,7 +4,8 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.shortcuts import redirect, render
-from django.urls import reverse_lazy
+from django.urls import reverse, reverse_lazy
+from django.utils.http import url_has_allowed_host_and_scheme, urlencode
 from django.views.generic import DetailView, ListView, TemplateView
 from django.views.generic.edit import CreateView, FormView, UpdateView
 from django_filters.views import FilterView
@@ -13,6 +14,7 @@ from affiliations.views import AffiliationFormsetMixin
 from common.mixins import MaintainerRequiredMixin
 from common.models import SentEmail, kind_of
 
+from . import agreements
 from .filters import SentEmailFilter
 from .forms import PortalProfileForm
 from .forms_agreements import AgreementsForm
@@ -82,6 +84,16 @@ class PortalProfileUpdate(AffiliationFormsetMixin, UpdateView):
         if not self.object or self.object.user != request.user:
             return redirect("portal_account:index")
         return super(PortalProfileUpdate, self).get(request, *args, **kwargs)
+
+    def get_success_url(self):
+        # A visit the agreements page stopped, and then sent here for a
+        # name, goes on to where it was heading: the page carries it.
+        after = self.request.POST.get("next", "")
+        if url_has_allowed_host_and_scheme(
+            after, allowed_hosts={self.request.get_host()}
+        ):
+            return after
+        return str(self.success_url)
 
     def get_form_kwargs(self):
         kwargs = super(PortalProfileUpdate, self).get_form_kwargs()
@@ -220,6 +232,9 @@ class AgreementsView(LoginRequiredMixin, FormView):
     def form_valid(self, form):
         profile = form.save()
         user = self.request.user
+        after = self.request.POST.get("next") or self.request.session.pop(
+            agreements.AFTER_KEY, None
+        )
         if not user.get_full_name().strip():
             # Creating the profile here means the portal index no longer
             # sends them to fill it in, so ask for the name now. An account
@@ -227,6 +242,7 @@ class AgreementsView(LoginRequiredMixin, FormView):
             messages.info(
                 self.request, "Thank you. One more thing: your name, for your badge."
             )
-            return redirect("portal_account:portal_profile_edit", pk=profile.pk)
+            edit = reverse("portal_account:portal_profile_edit", args=[profile.pk])
+            return redirect(f"{edit}?{urlencode({'next': after})}" if after else edit)
         messages.success(self.request, "Thank you. You are all set.")
-        return redirect(self.request.POST.get("next") or "index")
+        return redirect(after or "index")

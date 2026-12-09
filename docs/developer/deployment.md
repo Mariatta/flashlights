@@ -314,7 +314,7 @@ process sits idle. The broker connection is bounded and kept alive
 (`CELERY_BROKER_TRANSPORT_OPTIONS`).
 
 **What the email tasks do when something goes wrong.** The tasks that send one
-email to one person (the invitation, the acceptance and added-to-session
+email to one person (the invitation and the acceptance
 emails, and the approved and rejected proposal replies) are acknowledged when
 they finish, not when they start, so a worker that is killed or restarted
 while holding one gives it back to the queue. They retry a mail server that is

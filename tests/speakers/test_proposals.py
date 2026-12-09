@@ -48,7 +48,13 @@ from speakers.tasks import (
 from volunteer.constants import ApplicationStatus
 from volunteer.models import VolunteerProfile
 
-from .factories import add_presenter, make_presenter, make_session, make_settings
+from .factories import (
+    add_presenter,
+    make_invitation,
+    make_presenter,
+    make_session,
+    make_settings,
+)
 
 PROPOSE = reverse("speakers:propose")
 MINE = reverse("speakers:my_proposals")
@@ -357,6 +363,20 @@ class TestProposing:
         content = client.get(PROPOSE).content.decode()
         assert "not taking proposals" in content
         assert client.post(PROPOSE, {}).status_code == 403
+
+    def test_someone_invited_to_propose_can_send_one_while_closed(
+        self, client, conference, stranger
+    ):
+        """The organizer's invitation opens the form to them alone."""
+        make_settings(conference)
+        presenter = make_presenter(conference, user=stranger, email=stranger.email)
+        make_invitation(presenter, accepted_at=datetime.now(timezone.utc))
+        client.force_login(stranger)
+        assert "not taking proposals" not in client.get(PROPOSE).content.decode()
+        propose(client, conference)
+        proposal = Proposal.objects.get()
+        assert proposal.presenter == presenter
+        assert proposal.decision == ProposalDecision.PENDING
 
     def test_signed_out_is_asked_to_create_an_account_first(
         self, client, conference, enabled

@@ -40,6 +40,9 @@
                   method="post"
                   class="form">
                 {% csrf_token %}
+                {% if request.GET.next %}
+                    <input type="hidden" name="next" value="{{ request.GET.next }}">
+                {% endif %}
                 {% bootstrap_field form.username %}
                 {% bootstrap_field form.first_name %}
                 {% bootstrap_field form.last_name %}

@@ -113,7 +113,6 @@ class TestRetries:
 class TestWhichTasksAreCovered:
     COVERED = (
         speaker_tasks.send_invitation_email_task,
-        speaker_tasks.send_added_to_session_email_task,
         speaker_tasks.send_acceptance_email_task,
         speaker_tasks.send_proposal_approved_email_task,
         speaker_tasks.send_proposal_rejected_email_task,

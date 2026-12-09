@@ -121,14 +121,24 @@ class TestAccess:
         assert "Sign out" in content and reverse("index") in content
         assert reverse("account_logout") in content
 
-    def test_general_acceptance_opens_the_area(
+    def test_a_general_acceptance_does_not_open_the_area(
         self, client, conference, enabled, speaker
     ):
-        """Someone who accepted an invitation to the conference itself has no
-        session to be confirmed on yet; the acceptance is what puts them on
-        the program (``PresenterQuerySet.onboarded``)."""
+        """An invitation to the conference itself invites them to propose a
+        session; they are on the program once one is accepted."""
         presenter = make_presenter(conference, user=speaker)
         make_invitation(presenter, accepted_at=timezone.now())
+        client.force_login(speaker)
+        assert client.get(reverse("speakers:index")).status_code == 200
+        request = rf_request(speaker)
+        assert speaker_module(request)["is_speaker_presenter"] is False
+
+    def test_a_general_acceptance_from_before_still_opens_the_area(
+        self, client, conference, enabled, speaker
+    ):
+        """It made them a speaker when they accepted, and still does."""
+        presenter = make_presenter(conference, user=speaker)
+        make_invitation(presenter, accepted_at=timezone.now(), made_speaker=True)
         client.force_login(speaker)
         assert client.get(DASHBOARD).status_code == 200
         assertRedirects(client.get(reverse("speakers:index")), DASHBOARD)

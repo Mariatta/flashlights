@@ -21,7 +21,6 @@ from speakers.constants import (
     SessionStatus,
 )
 from speakers.emails import (
-    ADDED_TO_SESSION_TEMPLATE,
     SESSION_CANCELLED_TEMPLATE,
     SESSION_RESTORED_TEMPLATE,
     presenter_email_context,
@@ -43,7 +42,6 @@ from speakers.services import (
     SessionError,
     accept_invitation,
     cancel_session,
-    presenter_added_to_session,
     remove_presenter,
     restore_session,
     send_invitation,
@@ -378,107 +376,23 @@ class TestOpenInvitation:
 
 @pytest.mark.django_db
 class TestGeneralInvitation:
-    """An invitation to the event as a whole, accepted while one of the
-    presenter's sessions is cancelled."""
+    """An invitation to the event as a whole is an invitation to propose a
+    session: accepting it confirms nobody, on a cancelled session or on any
+    other, and restoring a session confirms nobody from it."""
 
-    @pytest.fixture
-    def off(self, conference, enabled, organizer):
-        """Ada is on two sessions, one of them cancelled, and is invited
-        to the event in general."""
+    def test_restoring_confirms_nobody_from_a_general_acceptance(
+        self, conference, enabled, organizer
+    ):
         ada = make_presenter(conference, display_name="Ada", email="ada@example.com")
         off = make_session(conference, title="Off", kind="PANEL")
-        on = make_session(conference, title="On", kind="PANEL")
         add_presenter(off, ada)
-        add_presenter(on, ada)
         cancel_session(off, actor=organizer)
         invitation = make_invitation(ada)
         send_invitation(invitation)
-        return off, on, invitation
-
-    def test_accepting_does_not_reach_the_cancelled_session(self, off):
-        off, on, invitation = off
-        with CaptureQueriesContext(connection) as queries:
-            accept_invitation(invitation)
-        # Every session it might confirm them on is locked first.
-        assert any(
-            "FOR UPDATE" in q["sql"] and 'FROM "speakers_session"' in q["sql"]
-            for q in queries
-        )
-        assert on.session_presenters.get().confirmed_at is not None
+        accept_invitation(invitation)
+        entry = restore_session(off, actor=organizer)
         assert off.session_presenters.get().confirmed_at is None
-        on.refresh_from_db()
-        off.refresh_from_db()
-        assert on.status == SessionStatus.CONFIRMED
-        assert off.status == SessionStatus.CANCELLED
-
-    def test_restoring_confirms_them_then(self, off, organizer, run):
-        off, _, invitation = off
-        accept_invitation(invitation)
-        mail.outbox.clear()
-        entry = run(restore_session, off, actor=organizer)
-        off.refresh_from_db()
-        assert off.session_presenters.get().confirmed_at is not None
-        assert off.status == SessionStatus.CONFIRMED
-        # They were never told it was off, so not that it is back: the
-        # email is the one for being confirmed on a session.
-        assert entry.data["emailed"] == 0
-        assert entry.data["confirmed_presenter_ids"] == [invitation.presenter_id]
-        (message,) = mail.outbox
-        assert "back on" not in message.subject
-        assert SentEmail.objects.filter(template=ADDED_TO_SESSION_TEMPLATE).exists()
-
-    def test_the_page_says_who_was_confirmed_by_the_restore(
-        self, client, off, organizer
-    ):
-        off, _, invitation = off
-        accept_invitation(invitation)
-        client.force_login(organizer)
-        page = client.post(restore_url(off), follow=True).content.decode()
-        assert "0 speaker(s) are being emailed" in page
-        assert "1 presenter(s) who had accepted the event in general" in page
-        assert "are now confirmed on it" in page
-
-    def test_a_session_a_rule_already_confirmed_is_not_confirmed_twice(
-        self, conference, off, organizer
-    ):
-        """The restore ticks a required automatic item, which confirms the
-        session, and then reaches a presenter whose general acceptance had
-        skipped it. That second step must not confirm it again."""
-        _, _, invitation = off
-        late = confirmed_session(conference, title="Late", speakers=("Grace",))
-        make_slot(late, start_utc=T0)
-        item = item_for(late, "Session scheduled")
-        type(item).objects.filter(pk=item.pk).update(
-            is_required=True, auto_complete_rule=AutoRule.SESSION_SCHEDULED
-        )
-        cancel_session(late, actor=organizer, notify=False)
-        add_presenter(late, invitation.presenter, is_required=False)
-        accept_invitation(invitation)
-        make_published_slot(late)
-
-        entry = restore_session(late, actor=organizer, notify=False)
-
-        assert entry.data["confirmed_presenter_ids"] == [invitation.presenter_id]
-        actions = list(ActivityLog.for_target(late).values_list("action", flat=True))
-        assert actions.count("session.confirmed") == 1
-        assert "session.confirm_blocked" not in actions
-
-    def test_added_to_a_cancelled_session_after_accepting(
-        self, conference, off, organizer
-    ):
-        """The other way round: accepted first, then put on a session that
-        is off. Confirmed when it is restored, not before."""
-        _, _, invitation = off
-        accept_invitation(invitation)
-        late = make_session(conference, title="Late", kind="PANEL")
-        cancel_session(late, actor=organizer)
-        link = add_presenter(late, invitation.presenter)
-        assert presenter_added_to_session(link, actor=organizer) is False
-        link.refresh_from_db()
-        assert link.confirmed_at is None
-        restore_session(late, actor=organizer)
-        link.refresh_from_db()
-        assert link.confirmed_at is not None
+        assert "confirmed_presenter_ids" not in entry.data
 
 
 @pytest.mark.django_db
@@ -694,7 +608,6 @@ class TestRestoreSession:
         assert entry.action == "session.restored" and entry.actor == organizer
         assert entry.data == {
             "reopened_item_ids": [todo.pk],
-            "confirmed_presenter_ids": [],
             "slot_dropped": False,
             "published_time_removed": False,
             "emailed": 1,

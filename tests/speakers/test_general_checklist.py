@@ -47,9 +47,10 @@ class TestGeneralItems:
         presenter = make_presenter(seeded)
         add_presenter(workshop, presenter)
         add_presenter(talk, presenter)
-        invitation = make_invitation(presenter)  # general invitation covers both
-        send_invitation(invitation)
-        accept_invitation(invitation)
+        for session in (workshop, talk):
+            invitation = make_invitation(presenter, session)
+            send_invitation(invitation)
+            accept_invitation(invitation)
         general = presenter.checklist_items.filter(session__isnull=True)
         titles = list(general.values_list("title", flat=True))
         assert titles.count("Join the event Discord") == 1

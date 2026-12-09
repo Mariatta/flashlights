@@ -17,6 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from django.conf import settings
 
+from .models import InvitationStatus
 from .spreadsheet import safe_cell
 
 
@@ -33,9 +34,29 @@ def _sessions(presenter):
     )
 
 
+def invitation_label(invitation, links=()):
+    """Where an invitation stands, in words. An accepted one says what the
+    yes was to: only a session on the program reads "Accepted". The list's
+    badge and this export read the same words."""
+    status = invitation.status
+    if status == InvitationStatus.ACCEPTED:
+        if invitation.session_id is None and not invitation.made_speaker:
+            return "Invited to propose"
+        if any(
+            link.session_id == invitation.session_id
+            and link.agreed_at
+            and not link.confirmed_at
+            for link in links
+        ):
+            return "On a proposal"
+    return status.label
+
+
 def _invitation(presenter):
     invitation = presenter.latest_invitation
-    return invitation.status.label if invitation else ""
+    if invitation is None:
+        return ""
+    return invitation_label(invitation, presenter.session_links)
 
 
 # (header, value of a presenter row loaded with with_listing_data)
