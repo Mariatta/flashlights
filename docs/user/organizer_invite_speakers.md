@@ -27,6 +27,14 @@ panelist and a moderator, for example), it becomes Confirmed once every
 required presenter has accepted. There is no separate confirmation step for you
 to chase.
 
+Inviting someone to a session that is still a proposal works differently,
+because nobody is on the program until you approve it. Accepting puts them on
+the proposal and nothing more: no checklist, no welcome email, and they are
+not a speaker yet. They get a short email saying they are on the proposal and
+that the team has not answered it. Someone who had already accepted an
+invitation to the conference in general is not put on a proposal
+automatically either; invite them to it.
+
 ## Steps
 
 ### 1. Create the session
@@ -138,7 +146,9 @@ organizers' email address from the same settings. There you can:
   created, as when an invitation is accepted. They get an email titled "Your
   session is in", with links to their session and checklist. They do not get
   the "Welcome aboard" email, which is sent only when an invitation is
-  accepted.
+  accepted. A co-presenter who had accepted the invitation to the proposal is
+  confirmed at the same moment and gets the same email and checklist. One who
+  has not answered yet is confirmed when they accept.
 - **Not this time**: the proposer gets a short note without a reason, and sees
   the proposal as "Not accepted". You can still approve it later if a slot
   opens up.

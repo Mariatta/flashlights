@@ -1848,6 +1848,10 @@ class SessionPresenter(TimestampedModel):
         "has accepted.",
     )
     confirmed_at = models.DateTimeField(null=True, blank=True)
+    # They said yes to a session that is still a proposal. That agrees to
+    # the proposal and confirms nothing: nobody is on the program until the
+    # team approves it, and the approval is what sets ``confirmed_at``.
+    agreed_at = models.DateTimeField(null=True, blank=True, editable=False)
     # The presenter said they can no longer do it while others are still on
     # the session: a flag for the organizers, who then take them off it or
     # cancel it. The last one withdrawing cancels the session instead.
@@ -1915,6 +1919,11 @@ class SessionPresenter(TimestampedModel):
         """Record the presenter's acceptance."""
         self.confirmed_at = when or timezone.now()
         self.save(update_fields=["confirmed_at"])
+
+    def agree(self, when=None):
+        """Record their yes to a session that is still a proposal."""
+        self.agreed_at = when or timezone.now()
+        self.save(update_fields=["agreed_at"])
 
 
 def slot_too_short(step):

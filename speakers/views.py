@@ -287,6 +287,14 @@ class InvitationView(SpeakerModuleRequiredMixin, View):
         # Through allauth, so its signals and adapter hooks fire as on any
         # other sign-in.
         get_account_adapter(request).login(request, user)
+        if invitation.session is not None and invitation.session.is_a_proposal:
+            messages.success(
+                request,
+                f"Thanks, {invitation.presenter.display_name}. You are on the "
+                f"proposal “{invitation.session.title}” and signed in. We "
+                "will email you when the team has answered it.",
+            )
+            return redirect("index")
         messages.success(
             request,
             f"Thanks for accepting, {invitation.presenter.display_name}. "

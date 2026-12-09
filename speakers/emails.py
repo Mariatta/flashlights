@@ -37,6 +37,7 @@ ACCEPTED_TEMPLATE = "emails/speakers/accepted.md"
 ADDED_TO_SESSION_TEMPLATE = "emails/speakers/added_to_session.md"
 PROPOSAL_RECEIVED_TEMPLATE = "emails/speakers/proposal_received.md"
 PROPOSAL_APPROVED_TEMPLATE = "emails/speakers/proposal_approved.md"
+PROPOSAL_AGREED_TEMPLATE = "emails/speakers/proposal_agreed.md"
 PROPOSAL_REJECTED_TEMPLATE = "emails/speakers/proposal_rejected.md"
 SESSION_CANCELLED_TEMPLATE = "emails/speakers/session_cancelled.md"
 WITHDRAWAL_CONFIRMED_TEMPLATE = "emails/speakers/withdrawal_confirmed.md"
@@ -159,13 +160,24 @@ def added_to_session_email_recorded(link):
     )
 
 
-def proposal_reply_recorded(proposal, template):
-    """Whether the reply to this proposal's decision already went out."""
+def proposal_reply_recorded(proposal, template, presenter=None):
+    """Whether the reply to this proposal's decision already went out, to
+    its proposer or to the co-presenter given."""
     return email_recorded(
         template,
         proposal.decided_at,
-        presenter=proposal.presenter,
+        presenter=presenter or proposal.presenter,
         session=proposal.session,
+    )
+
+
+def proposal_agreed_email_recorded(invitation):
+    """Whether the note that follows saying yes to a proposal went out."""
+    return email_recorded(
+        PROPOSAL_AGREED_TEMPLATE,
+        invitation.accepted_at,
+        presenter=invitation.presenter,
+        session=invitation.session,
     )
 
 
@@ -693,9 +705,32 @@ def send_proposal_received_email(proposal):
     return len(recipients) + len(presenters)
 
 
-def send_proposal_approved_email(proposal):
-    """Yes. The onboarding email, for someone who already has an account."""
-    presenter, session = proposal.presenter, proposal.session
+def send_proposal_agreed_email(invitation):
+    """After saying yes to a session that is still a proposal: they are on
+    it, how to sign in again, and that the team has not answered yet."""
+    presenter, session = invitation.presenter, invitation.session
+    proposal = getattr(session, "proposal", None)
+    send_email(
+        f"{settings.ACCOUNT_EMAIL_SUBJECT_PREFIX}You are on the proposal: "
+        f"{session.title}",
+        [presenter.email],
+        markdown_template=PROPOSAL_AGREED_TEMPLATE,
+        context={
+            "presenter": presenter,
+            "user": presenter.user,
+            "conference": invitation.conference,
+            "session": session,
+            "proposer": proposal.presenter if proposal is not None else None,
+            "login_url": absolute_url(reverse("account_login")),
+        },
+        reply_to=team_reply_to(invitation.conference),
+    )
+
+
+def send_proposal_approved_email(proposal, presenter=None):
+    """Yes. The onboarding email, for someone who already has an account:
+    the proposer, or a co-presenter who agreed to the proposal."""
+    presenter, session = presenter or proposal.presenter, proposal.session
     send_email(
         f"{settings.ACCOUNT_EMAIL_SUBJECT_PREFIX}Your session is in: "
         f"{session.title}",

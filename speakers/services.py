@@ -51,6 +51,7 @@ from .tasks import (
     send_added_to_session_email_task,
     send_invitation_email_task,
     send_presenter_withdrew_notice_task,
+    send_proposal_agreed_email_task,
     send_proposal_approved_email_task,
     send_proposal_received_email_task,
     send_proposal_rejected_email_task,
@@ -238,6 +239,12 @@ def accept_invitation(invitation):
     conference invitation) confirms every session the presenter is on,
     except a cancelled one. An invitation to a cancelled session raises
     InvitationError.
+
+    A session that is still a proposal is not confirmed on: saying yes to
+    it agrees to the proposal (``SessionPresenter.agreed_at``) and nothing
+    more. No checklist and no welcome, because nobody is on the program
+    until the team approves it; ``approve_proposal`` confirms those who
+    agreed, as it does the proposer.
     """
     presenter = invitation.presenter
     # All or nothing: a receiver of ``invitation_accepted`` that fails must
@@ -259,8 +266,16 @@ def accept_invitation(invitation):
             links = links.filter(session=invitation.session)
         confirmed_links = []
         for link in links:
+            if link.session.is_a_proposal:
+                if link.agreed_at is None:
+                    link.agree(when=now)
+                continue
             link.confirm(when=now)
             confirmed_links.append(link)
+        # Yes to a proposal and to nothing else: they are not a speaker yet.
+        only_agreed = (
+            invitation.session_id is not None and invitation.session.is_a_proposal
+        )
         invitation.accepted_at = now
         invitation.save(update_fields=["accepted_at", "modified_date"])
         ActivityLog.record(
@@ -271,6 +286,12 @@ def accept_invitation(invitation):
             presenter_id=presenter.pk,
             session_id=invitation.session_id,
         )
+        if only_agreed:
+            # On commit, as below.
+            transaction.on_commit(
+                lambda: enqueue(send_proposal_agreed_email_task, invitation.pk)
+            )
+            return user
         # Checklists first (the receiver creates them), then the confirm
         # attempt, so required items created here already gate the session.
         invitation_accepted.send(
@@ -359,9 +380,11 @@ def presenter_added_to_session(link, actor=None):
     the new session straight away, gets that session's checklist and an
     email saying so, and the session's confirmation is re-tried. Returns
     whether that happened. Not on a cancelled session: that waits for the
-    session to be restored, which calls this again.
+    session to be restored, which calls this again. Nor on a session that
+    is still a proposal: saying yes to the conference is not saying yes to
+    someone's proposal, so that one is theirs to accept by invitation.
     """
-    if link.session.status == SessionStatus.CANCELLED:
+    if link.session.status == SessionStatus.CANCELLED or link.session.is_a_proposal:
         return False
     if link.is_confirmed or not has_accepted_generally(link.presenter):
         return False
@@ -1102,12 +1125,14 @@ def resubmit_proposal(proposal, actor=None):
 
 
 def approve_proposal(proposal, actor=None):
-    """Yes: the session becomes an ordinary draft and the proposer a speaker.
+    """Yes: the session becomes an ordinary draft and the proposer a speaker,
+    and so does every co-presenter who agreed to the proposal.
 
     Everything after the status change is the acceptance path an invitation
     takes, with the approval standing in for the acceptance: the link is
     confirmed, the checklists are created and anchored at this moment, and
-    the session confirms itself when nothing blocks it.
+    the session confirms itself when nothing blocks it. A co-presenter who
+    has not answered their invitation is left to it.
 
     One already turned down can be approved later. Slots open up when
     something is cancelled, and "not this time" should not mean the
@@ -1123,6 +1148,17 @@ def approve_proposal(proposal, actor=None):
         proposal.decide(ProposalDecision.APPROVED, actor=actor)
         link = session.session_presenters.get(presenter=presenter)
         link.confirm(when=proposal.decided_at)
+        agreed = list(
+            session.session_presenters.filter(
+                agreed_at__isnull=False,
+                confirmed_at__isnull=True,
+                withdrew_at__isnull=True,
+            )
+            .exclude(pk=link.pk)
+            .select_related("presenter", "presenter__user")
+        )
+        for other in agreed:
+            other.confirm(when=proposal.decided_at)
         ActivityLog.record(
             proposal.conference,
             "proposal.reconsidered" if was_rejected else "proposal.approved",
@@ -1143,10 +1179,25 @@ def approve_proposal(proposal, actor=None):
             session_presenters=[link],
             accepted_at=proposal.decided_at,
         )
+        for other in agreed:
+            invitation_accepted.send(
+                sender=Proposal,
+                invitation=None,
+                presenter=other.presenter,
+                user=other.presenter.user,
+                session_presenters=[other],
+                accepted_at=proposal.decided_at,
+            )
         confirm_session_if_ready(session)
         transaction.on_commit(
             lambda: enqueue(send_proposal_approved_email_task, proposal.pk)
         )
+        for other in agreed:
+            transaction.on_commit(
+                lambda presenter_id=other.presenter_id: enqueue(
+                    send_proposal_approved_email_task, proposal.pk, presenter_id
+                )
+            )
     return proposal
 
 

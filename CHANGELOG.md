@@ -98,6 +98,18 @@ for community apps is marked **Breaking**.
   address, or everyone who runs the program) and the speaker's liaison
   are emailed at once, and the speaker gets a confirmation. Adds a
   migration.
+- **Saying yes to a proposal no longer makes someone a speaker.** A
+  co-presenter invited to a session that is still a proposal used to get
+  the welcome email, the Speaking menu and a full checklist with due
+  dates the moment they accepted, before the team had answered, and
+  kept them if the answer was no. Accepting now puts them on the
+  proposal and nothing more, with a short email saying the team has not
+  answered yet. When the proposal is approved they are confirmed with
+  the proposer, and get the same "Your session is in" email and a
+  checklist dated from the approval. Someone who accepted an invitation
+  to the conference in general is no longer put on a proposal
+  automatically. A co-presenter who accepted under the old behaviour
+  keeps what they have. Adds a migration.
 
 ## 0.5.1 (2026-11-11)
 
