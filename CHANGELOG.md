@@ -108,9 +108,10 @@ for community apps is marked **Breaking**.
     session. Someone you invited this way can use the proposal form even
     while the edition is not taking proposals from the public. The
     "You've been added to" email is gone with it, and so is
-    the restore of a cancelled session confirming anyone. The invitation
-    email, the accept page and the organizer's form say what the
-    invitation is for.
+    the restore of a cancelled session confirming anyone. The organizer's
+    form says what the invitation is for, and the presenter list and
+    page say what was accepted: "Invited to propose", "On a proposal",
+    or "Accepted" for a session on the program.
   - *Saying yes to a proposal no longer makes someone a speaker.* A
     co-presenter invited to a session that is still a proposal used to
     get the welcome email, the Speaking menu and a full checklist with

@@ -58,6 +58,14 @@
                         <div class="small text-secondary">
                             {% blocktranslate with date=latest_sent.sent_at|date:"j F Y, H:i" %}Last invitation sent {{ date }} UTC.{% endblocktranslate %}
                         </div>
+                    {% elif on_proposal %}
+                        <div class="fw-semibold">
+                            <i class="icon-circle-check text-secondary"></i>
+                            {% blocktranslate with date=on_proposal.accepted_at|date:"j F Y" %}On a proposal since {{ date }}.{% endblocktranslate %}
+                        </div>
+                        <div class="small text-secondary">
+                            {% trans "Confirmed when the proposal is approved." %}
+                        </div>
                     {% elif invited_to_propose %}
                         <div class="fw-semibold">
                             <i class="icon-circle-check text-secondary"></i>
@@ -88,17 +96,19 @@
                             <i class="icon-mail text-secondary"></i> {% trans "Not invited yet." %}
                         </div>
                     {% endif %}
-                    {% if accepted and awaiting %}
-                        <div class="small text-warning-emphasis mt-2">
-                            {% blocktranslate count n=awaiting|length %}{{ n }} session still needs their acceptance.{% plural %}{{ n }} sessions still need their acceptance.{% endblocktranslate %}
-                        </div>
+                    {% if awaiting %}
+                        {% if accepted or on_proposal %}
+                            <div class="small text-warning-emphasis mt-2">
+                                {% blocktranslate count n=awaiting|length %}{{ n }} session still needs their acceptance.{% plural %}{{ n }} sessions still need their acceptance.{% endblocktranslate %}
+                            </div>
+                        {% endif %}
                     {% endif %}
                     {% if perms.speakers.manage_program %}
-                        {% if not accepted or awaiting %}
+                        {% if awaiting or not accepted and not on_proposal %}
                             <details class="mt-3" {% if not latest_sent %}open{% endif %}>
                                 <summary class="btn btn-sm {% if latest_sent %}btn-outline-primary{% else %}btn-primary{% endif %}">
                                     <i class="icon-send"></i>
-                                    {% if latest_sent and not accepted and not invited_to_propose %}
+                                    {% if latest_sent and not accepted and not invited_to_propose and not on_proposal %}
                                         {% trans "Resend invitation" %}
                                     {% else %}
                                         {% trans "Send invitation" %}

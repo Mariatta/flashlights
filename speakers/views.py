@@ -841,9 +841,24 @@ class PresenterDetailView(PresenterScopedMixin, DetailView):
         # An accepted invitation to the conference in general is an account
         # and an invitation to propose, not a yes to a session (unless it is
         # one from when it was: ``made_speaker``).
+        # Nor is a yes to a session that is still a proposal: they agreed to
+        # the proposal, and the approval is what confirms them.
+        agreed_only = {
+            link.session_id
+            for link in self.object.session_links
+            if link.agreed_at and not link.confirmed_at
+        }
+        took = [i for i in sent if i.accepted_at]
         context["accepted"] = next(
-            (i for i in sent if i.accepted_at and (i.session_id or i.made_speaker)),
+            (
+                i
+                for i in took
+                if i.made_speaker or (i.session_id and i.session_id not in agreed_only)
+            ),
             None,
+        )
+        context["on_proposal"] = next(
+            (i for i in took if i.session_id in agreed_only), None
         )
         context["invited_to_propose"] = next(
             (i for i in sent if i.accepted_at and not i.session_id), None

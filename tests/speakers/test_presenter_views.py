@@ -1099,6 +1099,9 @@ class TestInviteFromPresenterPage:
         send_invitation(invitation)
         accept_invitation(invitation)
         client.force_login(organizer)
+        # Ada's own page does not call it accepted either.
+        detail = client.get(ada.get_absolute_url()).content.decode()
+        assert "On a proposal since" in detail and "Accepted on" not in detail
         page = client.get(LIST).content.decode()
         assert "Invited to propose" in page and "On a proposal" in page
         assert ">Accepted<" not in page
