@@ -146,7 +146,7 @@ class TestPresenterTimezone:
         assert entry["is_draft"] is True
         assert entry["room"].name == "main-stage"
         assert entry["duration"] == "60 min"
-        assert entry["is_live"] is False  # December 2026 is not now
+        assert entry["is_live"] is False  # the fixture's session is over
 
     def test_the_session_on_stage_now_is_live(self, client, speaker, conference):
         session = make_session(conference, title="On now", kind="PANEL")
