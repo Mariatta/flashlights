@@ -157,6 +157,11 @@ class TestACoPresenterWithdraws:
         with pytest.raises(ProposalError, match="already been answered"):
             withdraw_from_proposal(proposal, bea)
 
+    def test_a_withdrawn_proposal_is_refused_in_those_words(self, proposal, bea):
+        withdraw_proposal(proposal)
+        with pytest.raises(ProposalError, match="already withdrawn"):
+            withdraw_from_proposal(proposal, bea)
+
 
 @pytest.mark.django_db
 class TestTheProposerWithdraws:
@@ -433,6 +438,18 @@ class TestThePage:
         assert response.status_code == 200
         assert link_of(proposal, bea).withdrew_at is None
 
+    def test_a_long_message_on_a_withdrawn_one_does_not_show_the_page(
+        self, client, proposal, bea
+    ):
+        """The page describes a withdrawal that can no longer happen."""
+        withdraw_proposal(proposal)
+        client.force_login(bea.user)
+        response = client.post(
+            url("withdraw", proposal), {"message": "x" * 2001}, follow=True
+        )
+        assert response.redirect_chain == [(url("detail", proposal), 302)]
+        assert "That proposal is already withdrawn." in response.content.decode()
+
     def test_an_answered_one_posted_is_refused(self, client, proposal, bea):
         reject_proposal(proposal)
         client.force_login(bea.user)
@@ -546,6 +563,13 @@ class TestOrganizers:
         response = client.get(page, follow=True)
         assert response.redirect_chain == [(proposal.session.get_absolute_url(), 302)]
         assert "already been answered" in response.content.decode()
+
+    def test_a_withdrawn_one_says_so_on_both(self, client, proposal, organizer):
+        withdraw_proposal(proposal)
+        client.force_login(organizer)
+        page = reverse("speakers:proposal_withdraw_for_everyone", args=[proposal.pk])
+        for response in (client.get(page, follow=True), client.post(page, follow=True)):
+            assert "That proposal is already withdrawn." in response.content.decode()
 
     def test_an_answered_one_is_refused(self, client, proposal, organizer):
         reject_proposal(proposal)

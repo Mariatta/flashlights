@@ -201,6 +201,7 @@ from .services import (
     latest_cancellation,
     may_propose,
     next_proposer,
+    no_longer_waiting_note,
     pending_proposals,
     proposal_co_presenters,
     reject_proposal,
@@ -3976,22 +3977,26 @@ class ProposalWithdrawView(ProposalActionMixin, View):
 
     template_name = "speakers/proposal_withdraw.html"
 
+    def no_longer_waiting(self, proposal):
+        """Back to the proposal's page with why, once it is not waiting
+        for an answer; None while it is. The page describes a withdrawal
+        that can still happen, so neither GET nor POST shows it then."""
+        if proposal.is_pending:
+            return None
+        messages.error(self.request, no_longer_waiting_note(proposal))
+        return redirect("speakers:proposal_detail", pk=proposal.pk)
+
     def get(self, request, pk):
         proposal = self.get_presented_proposal()
-        if not proposal.is_pending:
-            messages.error(
-                request,
-                (
-                    "That proposal is already withdrawn."
-                    if proposal.is_withdrawn
-                    else "That proposal has already been answered."
-                ),
-            )
-            return redirect("speakers:proposal_detail", pk=proposal.pk)
-        return self.render(proposal, ProposalWithdrawForm())
+        return self.no_longer_waiting(proposal) or self.render(
+            proposal, ProposalWithdrawForm()
+        )
 
     def post(self, request, pk):
         proposal = self.get_presented_proposal()
+        refused = self.no_longer_waiting(proposal)
+        if refused:
+            return refused
         form = ProposalWithdrawForm(request.POST)
         if not form.is_valid():
             return self.render(proposal, form)
@@ -4089,7 +4094,7 @@ class ProposalWithdrawForEveryoneView(
     def get(self, request, pk):
         proposal = self.get_proposal()
         if not proposal.is_pending:
-            messages.error(request, "That proposal has already been answered.")
+            messages.error(request, no_longer_waiting_note(proposal))
             return redirect(proposal.session.get_absolute_url())
         # Whoever the email reaches: someone without an address gets none.
         speakers = [

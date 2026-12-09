@@ -1017,6 +1017,14 @@ def next_proposer(proposal, leaving):
     return None
 
 
+def no_longer_waiting_note(proposal):
+    """Why a proposal that is not waiting for an answer cannot be
+    withdrawn, in the words for what happened to it."""
+    if proposal.is_withdrawn:
+        return "That proposal is already withdrawn."
+    return "That proposal has already been answered."
+
+
 def withdraw_from_proposal(proposal, presenter, actor=None, message=""):
     """One speaker comes off a proposal nobody has answered. Returns the
     activity entry.
@@ -1035,7 +1043,7 @@ def withdraw_from_proposal(proposal, presenter, actor=None, message=""):
         _lock_session(session)
         proposal.refresh_from_db()
         if not proposal.is_pending:
-            raise ProposalError("That proposal has already been answered.")
+            raise ProposalError(no_longer_waiting_note(proposal))
         is_proposer = proposal.presenter_id == presenter.pk
         link = session.session_presenters.filter(presenter=presenter).first()
         on_it = is_proposer or (
@@ -1132,7 +1140,7 @@ def withdraw_proposal(proposal, actor=None, by_the_team=False):
     and name only.
     """
     if not proposal.is_pending:
-        raise ProposalError("That proposal has already been answered.")
+        raise ProposalError(no_longer_waiting_note(proposal))
     with transaction.atomic():
         proposal.decide(ProposalDecision.WITHDRAWN, actor=actor)
         ActivityLog.record(
