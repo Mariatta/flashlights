@@ -332,8 +332,6 @@ class TestTwoPeopleEditing:
     def test_a_stale_save_is_refused_and_names_who_changed_it(
         self, client, conference, proposal, ada, bea
     ):
-        ada.user.first_name, ada.user.last_name = "Ada", "Lovelace"
-        ada.user.save()
         beas = self.opened(client, proposal, bea)
         adas = self.opened(client, proposal, ada)
         client.post(
@@ -347,7 +345,8 @@ class TestTwoPeopleEditing:
         )
         assert response.status_code == 200
         content = response.content.decode()
-        assert "Ada Lovelace changed this proposal after you opened it" in content
+        # By the name the proposal's pages use, never the account's.
+        assert "Ada changed this proposal after you opened it" in content
         # Her text is still in the form, and nothing was saved.
         assert 'value="Bea&#x27;s title"' in content
         proposal.session.refresh_from_db()
@@ -376,6 +375,47 @@ class TestTwoPeopleEditing:
         assert "Someone changed this proposal after you opened it" in (
             response.content.decode()
         )
+
+    def test_fixing_a_field_does_not_make_a_stale_form_current(
+        self, client, conference, proposal, ada, bea
+    ):
+        """An invalid save is shown again with the version it came with."""
+        beas = self.opened(client, proposal, bea)
+        adas = self.opened(client, proposal, ada)
+        client.post(
+            url("edit", proposal),
+            edit_data(conference, version=adas, **{"session-title": "Ada's title"}),
+        )
+        client.force_login(bea.user)
+        invalid = client.post(
+            url("edit", proposal),
+            edit_data(conference, version=beas, **{"session-title": ""}),
+        )
+        assert invalid.context["version"] == beas
+        response = client.post(
+            url("edit", proposal),
+            edit_data(conference, version=beas, **{"session-title": "Bea's title"}),
+        )
+        assert "Ada changed this proposal" in response.content.decode()
+        proposal.session.refresh_from_db()
+        assert proposal.session.title == "Ada's title"
+
+    def test_an_edit_from_before_the_form_was_opened_is_not_blamed(
+        self, client, conference, proposal, ada, bea
+    ):
+        """Ada saved, Bea opened the form, then the team retitled it."""
+        client.post(
+            url("edit", proposal),
+            edit_data(conference, version=self.opened(client, proposal, ada)),
+        )
+        version = self.opened(client, proposal, bea)
+        proposal.session.refresh_from_db()
+        proposal.session.title = "Retitled by the team"
+        proposal.session.save()
+        response = client.post(
+            url("edit", proposal), edit_data(conference, version=version)
+        )
+        assert "Someone changed this proposal" in response.content.decode()
 
     def test_their_own_earlier_save_in_another_tab_names_nobody(
         self, client, conference, proposal, bea

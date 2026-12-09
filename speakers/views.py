@@ -156,7 +156,6 @@ from .models import (
     team_records,
     unasked_session_fields,
 )
-from .people import user_label
 from .permissions import (
     approved_teams,
     can_add_media,
@@ -3928,7 +3927,7 @@ class ProposalEditView(ProposalActionMixin, TemplateView):
                 or self.answers_form(proposal),
                 # What the form was opened on: a save against an older one
                 # would undo someone else's changes.
-                "version": self.version(proposal),
+                "version": kwargs.get("version") or self.version(proposal),
                 "rail_active": "proposals",
             }
         )
@@ -3955,20 +3954,29 @@ class ProposalEditView(ProposalActionMixin, TemplateView):
         opened_on = self.request.POST.get("version", "")
         if not opened_on or opened_on == self.version(proposal):
             return ""
+        session = proposal.session
         last = (
-            ActivityLog.objects.filter(
-                action="proposal.edited", data__proposal_id=proposal.pk
+            ActivityLog.for_target(session)
+            .filter(
+                action="proposal.edited",
+                # Written right after the save it records: an older entry
+                # is not the change that moved the version.
+                creation_date__gte=session.modified_date,
             )
-            .select_related("actor")
+            .exclude(actor=self.request.user)
             .order_by("-creation_date", "-id")
             .first()
         )
-        other = last is not None and last.actor and last.actor != self.request.user
-        who = user_label(last.actor) if other else "Someone"
+        who = (
+            last
+            and Presenter.objects.filter(pk=last.data.get("presenter_id"))
+            .values_list("display_name", flat=True)
+            .first()
+        ) or "Someone"
         return (
             f"{who} changed this proposal after you opened it, so it was not "
-            "saved. Your text is still below: compare it with theirs on the "
-            "proposal's page, then save again to replace it."
+            "saved. Your text is still below: open the proposal's page in "
+            "another tab to compare, then save again to replace theirs."
         )
 
     def answered(self, proposal):
@@ -4000,13 +4008,23 @@ class ProposalEditView(ProposalActionMixin, TemplateView):
         )
         answers_form = self.answers_form(proposal, request.POST)
         if not (form.is_valid() and answers_form.is_valid()):
+            # With the version the form was opened on, not today's: fixing
+            # a field must not make a stale form a current one.
             return self.render_to_response(
-                self.get_context_data(session_form=form, answers_form=answers_form)
+                self.get_context_data(
+                    session_form=form,
+                    answers_form=answers_form,
+                    version=request.POST.get("version"),
+                )
             )
         with transaction.atomic():
             # One save at a time per proposal: the second of two reads the
-            # version the first one left.
+            # version the first one left. The session's row too, which an
+            # organizer's save writes.
             current = Proposal.objects.select_for_update().get(pk=proposal.pk)
+            current.session = Session.objects.select_for_update().get(
+                pk=current.session_id
+            )
             stale = self.changed_since(current)
             if stale:
                 messages.warning(request, stale)
