@@ -56,6 +56,14 @@ def edit_data(conference, **overrides):
     return data
 
 
+def sent_invitation(presenter, session=None):
+    """An invitation that went out, as the organizer pages make one."""
+    invitation = make_invitation(presenter, session)
+    invitation.issue_token()
+    invitation.save()
+    return invitation
+
+
 @pytest.fixture
 def enabled(conference):
     settings_row = make_settings(conference, proposals_open=True)
@@ -431,21 +439,46 @@ class TestSomeoneWhoLeft:
         client.force_login(bea.user)
         assert client.get(url("detail", proposal)).status_code == 200
 
-    def test_a_newer_invitation_is_the_one_that_counts(self, client, proposal, bea):
-        decline_invitation(make_invitation(bea, proposal.session))
+    def test_a_newer_invitation_opens_it_again(self, client, proposal, bea):
+        decline_invitation(sent_invitation(bea, proposal.session))
+        sent_invitation(bea, proposal.session)
+        client.force_login(bea.user)
+        assert client.get(url("detail", proposal)).status_code == 200
+
+    def test_a_newer_invitation_not_sent_yet_opens_it_too(self, client, proposal, bea):
+        decline_invitation(sent_invitation(bea, proposal.session))
         make_invitation(bea, proposal.session)
         client.force_login(bea.user)
         assert client.get(url("detail", proposal)).status_code == 200
 
     def test_an_older_invitation_sent_again_opens_it_again(self, client, proposal, bea):
-        """Two invitations to the session: the one sent last decides, not
-        the one made last."""
-        older = make_invitation(bea, proposal.session)
-        decline_invitation(make_invitation(bea, proposal.session))
+        """Two invitations to the session: what happened last decides, not
+        which one was made last."""
+        older = sent_invitation(bea, proposal.session)
+        decline_invitation(sent_invitation(bea, proposal.session))
         self.assert_closed_to(client, proposal, bea)
         older.issue_token()
         older.save()
         assert client.get(url("detail", proposal)).status_code == 200
+
+    def test_declining_after_another_was_sent_again_closes_it(
+        self, client, proposal, bea
+    ):
+        """Each invitation has its own link, so she can say no through
+        one after the team sent the other again."""
+        first = sent_invitation(bea, proposal.session)
+        second = sent_invitation(bea, proposal.session)
+        first.issue_token()
+        first.save()
+        decline_invitation(second)
+        self.assert_closed_to(client, proposal, bea)
+
+    def test_an_unanswered_one_from_before_the_decline_changes_nothing(
+        self, client, proposal, bea
+    ):
+        sent_invitation(bea, proposal.session)
+        decline_invitation(sent_invitation(bea, proposal.session))
+        self.assert_closed_to(client, proposal, bea)
 
     def test_a_later_general_invitation_does_not_reopen_it(self, client, proposal, bea):
         """She said no to this session; being asked to the edition for

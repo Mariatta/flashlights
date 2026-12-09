@@ -5,6 +5,7 @@ and export gets the same rows and the same query count.
 """
 
 from django.db import models
+from django.db.models.functions import Coalesce
 
 from .constants import MANAGE_PROGRAM, VIEW_PROGRAM
 
@@ -147,39 +148,60 @@ class SessionPresenterQuerySet(models.QuerySet):
 
         Wider than ``still_speaking``: someone added who has not answered
         yet is still on it. Declining leaves the link in place and only
-        stamps the invitation, so the invitation that covers the session
-        is read here: the one to the session itself that was sent last,
-        and only when there is none, the one to the edition in general
-        that was sent last. Sent, not created: sending an older invitation
-        again is the latest word from the team. An
-        invitation to the edition for something else says nothing about a
-        session they were asked about by name, and a cancelled invitation
-        says nothing at all. Sending an invitation again clears its
-        decline, and a decline from before the link was made does not
-        count: adding someone again is the team asking again.
+        stamps the invitation, so the invitations are read here. Someone
+        has left when their latest decline is newer than their link, and
+        nobody has asked them again since: no invitation without a decline
+        was sent (or, never sent, made) after it. A decline from before
+        the link was made does not count, because adding someone again is
+        the team asking again, and sending an invitation again clears its
+        own decline.
+
+        The invitations to the session itself decide when there are any,
+        and the ones to the edition in general only when there are none:
+        being asked to the edition for something else says nothing about
+        a session they were asked about by name. A cancelled invitation
+        says nothing at all.
         """
         from .models import Invitation
 
         invitations = Invitation.objects.filter(
             presenter=models.OuterRef("presenter"), cancelled_at__isnull=True
-        ).order_by(models.F("sent_at").desc(nulls_last=True), "-creation_date", "-id")
+        )
         to_the_session = invitations.filter(session=models.OuterRef("session"))
         to_the_edition = invitations.filter(session__isnull=True)
+
+        def latest_decline(covering):
+            return models.Subquery(
+                covering.filter(declined_at__isnull=False)
+                .order_by("-declined_at")
+                .values("declined_at")[:1]
+            )
+
+        def latest_ask(covering):
+            return models.Subquery(
+                covering.filter(declined_at__isnull=True)
+                .annotate(asked_at=Coalesce("sent_at", "creation_date"))
+                .order_by("-asked_at")
+                .values("asked_at")[:1]
+            )
+
+        def of_the_covering(read):
+            return models.Case(
+                models.When(models.Exists(to_the_session), then=read(to_the_session)),
+                default=read(to_the_edition),
+            )
+
         return (
             self.filter(withdrew_at__isnull=True)
             .annotate(
-                latest_decline=models.Case(
-                    models.When(
-                        models.Exists(to_the_session),
-                        then=models.Subquery(to_the_session.values("declined_at")[:1]),
-                    ),
-                    default=models.Subquery(to_the_edition.values("declined_at")[:1]),
-                )
+                latest_decline=of_the_covering(latest_decline),
+                asked_since=of_the_covering(latest_ask),
             )
             .filter(
                 models.Q(confirmed_at__isnull=False)
                 | models.Q(latest_decline__isnull=True)
                 | models.Q(latest_decline__lt=models.F("creation_date"))
+                | models.Q(asked_since__gt=models.F("latest_decline"))
             )
         )
 
