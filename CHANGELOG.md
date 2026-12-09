@@ -100,19 +100,20 @@ for community apps is marked **Breaking**.
   migration.
 - **A co-presenter can read and edit a proposal.** A co-presenter with
   an account, added to a proposal by an organizer, finds it on My
-  proposals with who sent it. Home takes them there when they are not on
-  the program yet, and their speaker dashboard and My sessions link to
-  it. They read the session's answers in full, private ones included,
-  and the note under each session question that is not public says that
-  everyone presenting it reads the answer on the proposal's page. On
-  upgrade, session answers already given under "Seen by the organizers
-  only." become readable by that session's co-presenters. Every answer
-  carries a badge saying who reads it, the ones the reviewers read
-  included. Someone who declined the invitation or withdrew from the
-  session cannot open the proposal: an old link takes them to My
-  proposals with a note saying why. Withdrawing and sending again stay
-  with the proposer, and a co-presenter does not read what another
-  speaker answered about themselves.
+  proposals with who sent it, and can edit it while it is waiting for an
+  answer. Home takes them there when they are not on the program yet,
+  and their speaker dashboard and My sessions link to it. They read the
+  session's answers in full, private ones included, and the note under
+  each session question that is not public says that everyone presenting
+  it reads the answer on the proposal's page. On upgrade, session
+  answers already given under a note that named only the organizers, or
+  the organizers and the reviewers, become readable by that session's
+  co-presenters. Every answer carries a badge saying who reads it, the
+  ones the reviewers read included. Someone who declined the invitation
+  or withdrew from the session cannot open the proposal: an old link
+  takes them to My proposals with a note saying why. Withdrawing and
+  sending again stay with the proposer, and a co-presenter does not read
+  what another speaker answered about themselves.
 
 ## 0.5.1 (2026-11-11)
 
