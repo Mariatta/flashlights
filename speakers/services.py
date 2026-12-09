@@ -1220,12 +1220,16 @@ def approve_proposal(proposal, actor=None):
     something is cancelled, and "not this time" should not mean the
     organizers have to ask the person to send it all again.
     """
-    if not proposal.can_be_approved:
-        raise ProposalError("That proposal cannot be approved as it stands.")
-    presenter = proposal.presenter
     session = proposal.session
-    was_rejected = proposal.is_rejected
     with transaction.atomic():
+        # Under the lock: a speaker coming off it at the same moment may
+        # have handed it to someone else, or withdrawn it.
+        _lock_session(session)
+        proposal.refresh_from_db()
+        if not proposal.can_be_approved:
+            raise ProposalError("That proposal cannot be approved as it stands.")
+        presenter = proposal.presenter
+        was_rejected = proposal.is_rejected
         session.approve()
         proposal.decide(ProposalDecision.APPROVED, actor=actor)
         link = session.session_presenters.get(presenter=presenter)

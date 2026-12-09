@@ -226,6 +226,26 @@ class TestTheProposerWithdraws:
         assert link_of(proposal, bea).confirmed_at is not None
         assert link_of(proposal, ada).confirmed_at is None
 
+    def test_an_approval_that_loaded_it_before_sees_the_new_proposer(
+        self, proposal, ada, bea
+    ):
+        stale = Proposal.objects.get(pk=proposal.pk)
+        withdraw_from_proposal(proposal, ada)
+        approve_proposal(stale)
+        assert link_of(proposal, bea).confirmed_at is not None
+        assert link_of(proposal, ada).confirmed_at is None
+
+    def test_an_approval_that_loaded_it_before_it_was_withdrawn_is_refused(
+        self, conference, ada
+    ):
+        session = make_session(conference, title="Solo")
+        add_presenter(session, ada)
+        proposal = submit_proposal(ada, session)
+        stale = Proposal.objects.get(pk=proposal.pk)
+        withdraw_from_proposal(proposal, ada)
+        with pytest.raises(ProposalError, match="cannot be approved"):
+            approve_proposal(stale)
+
     def test_alone_on_it_withdraws_the_proposal(self, conference, ada, run):
         session = make_session(conference, title="Solo")
         add_presenter(session, ada)
