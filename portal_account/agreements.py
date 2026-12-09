@@ -23,6 +23,10 @@ from .models import PortalProfile
 #: many times the gate has turned this account away without one.
 AGREED_KEY = "portal_account.agreed"
 TRIES_KEY = "portal_account.agreement_tries"
+#: Where to go once they have agreed, for a visit that was on its way
+#: somewhere when the gate stopped it. Whoever starts such a visit sets it
+#: (``continue_after_agreeing``); the page that asks reads it once.
+AFTER_KEY = "portal_account.after_agreeing"
 
 #: How often an app's own page may be offered before the gate stops trusting
 #: it and uses its own, which always collects the agreement. Low enough to
@@ -66,6 +70,13 @@ def has_agreed(user):
     return PortalProfile.objects.filter(
         user=user, coc_agreement=True, tos_agreement=True
     ).exists()
+
+
+def continue_after_agreeing(request, url):
+    """Remember where this visit was going, for an account the gate is
+    about to stop. Does nothing for one that has already agreed."""
+    if not has_agreed(request.user):
+        request.session[AFTER_KEY] = url
 
 
 def agreement_url_for(user):

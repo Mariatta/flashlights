@@ -4,12 +4,13 @@ from datetime import timedelta
 import pytest
 from allauth.account.models import EmailAddress
 from django.conf import settings
-from django.contrib.auth.models import User
+from django.contrib.auth.models import AnonymousUser, User
 from django.contrib.sites.models import Site
 from django.core import mail
 from django.core.exceptions import ValidationError
 from django.template.loader import render_to_string
 from django.urls import reverse
+from django.utils import timezone
 from pytest_django.asserts import assertRedirects
 
 from portal.models import Conference
@@ -20,6 +21,8 @@ from speakers.services import (
     InvitationError,
     accept_invitation,
     cancel_invitation,
+    may_propose,
+    proposals_open,
     resolve_invitation,
     send_invitation,
 )
@@ -400,8 +403,6 @@ class TestAcceptInvitation:
     ):
         """It invites them to propose a session: an account, and nothing
         confirmed, whatever sessions they have been added to."""
-        enabled.proposals_open = True
-        enabled.save()
         presenter = make_presenter(conference, email="invitee@example.com")
         talk = make_session(conference, kind="TALK")
         add_presenter(talk, presenter)
@@ -426,34 +427,98 @@ class TestAcceptInvitation:
         # Sent once.
         assert "already sent" in send_acceptance_email_task(invitation.pk, True)
 
-    def test_the_account_email_when_proposals_are_closed(
-        self, conference, enabled, django_capture_on_commit_callbacks
+    def test_the_invitation_stands_while_the_call_is_closed(
+        self, client, conference, enabled, django_capture_on_commit_callbacks
     ):
-        invitation = make_invitation(make_presenter(conference))
+        """An organizer who invites someone to propose has opened the form
+        to them, whatever the public call says."""
+        assert enabled.proposals_open is False
+        presenter = make_presenter(conference)
+        invitation = make_invitation(presenter)
         send_invitation(invitation)
         mail.outbox.clear()
         with django_capture_on_commit_callbacks(execute=True):
-            accept_invitation(invitation)
+            user = accept_invitation(invitation)
         (message,) = mail.outbox
-        assert "We are not taking session proposals right now" in message.body
-        assert reverse("speakers:propose") not in message.body
+        assert reverse("speakers:propose") in message.body
+        assert may_propose(conference, user) and not proposals_open(conference)
+        client.force_login(user)
+        page = client.get(reverse("speakers:propose"))
+        assert page.context["open_for_proposals"] is True
+        assert "We are not taking proposals" not in page.content.decode()
+        # Home offers it too, and the menu.
+        home = client.get(reverse("index"))
+        assert home.context["speaker_proposals_open"] is True
+        # Nobody else gets in on it.
+        other = User.objects.create_user(username="other")
+        assert may_propose(conference, other) is False
+        assert may_propose(conference, AnonymousUser()) is False
+        assert may_propose(None, user) is False
 
-    @pytest.mark.parametrize(
-        "taking, target", [(True, "speakers:propose"), (False, "index")]
-    )
-    def test_accepting_a_general_invitation_leads_to_the_proposal_form(
-        self, client, conference, enabled, taking, target
+    def test_a_general_acceptance_from_before_is_not_an_invitation_to_propose(
+        self, conference, enabled
     ):
-        enabled.proposals_open = taking
-        enabled.save()
+        user = User.objects.create_user(username="earlier")
+        presenter = make_presenter(conference, user=user)
+        make_invitation(presenter, accepted_at=timezone.now(), made_speaker=True)
+        assert may_propose(conference, user) is False
+
+    def test_accepting_a_general_invitation_leads_to_the_proposal_form(
+        self, client, conference, enabled
+    ):
         invitation = make_invitation(make_presenter(conference))
         send_invitation(invitation)
         url = reverse("speakers:invitation", args=[signed_invitation_token(invitation)])
         assert "This is an invitation to propose a session" in (
             client.get(url).content.decode()
         )
-        response = client.post(url, {"action": "accept"})
-        assertRedirects(response, reverse(target), fetch_redirect_response=False)
+        response = client.post(url, {"action": "accept"}, follow=True)
+        assert response.redirect_chain == [(reverse("speakers:propose"), 302)]
+        assert [t.name for t in response.templates][0] == "speakers/propose.html"
+        assert "Tell us about the session you would like to give." in (
+            response.content.decode()
+        )
+
+    @pytest.mark.no_agreements
+    def test_a_new_account_reaches_the_form_after_agreeing(
+        self, client, conference, enabled
+    ):
+        """The agreements page stops a new account first; it goes on to the
+        form afterwards, not to Home."""
+        presenter = make_presenter(conference, display_name="Ada Lovelace")
+        invitation = make_invitation(presenter)
+        send_invitation(invitation)
+        url = reverse("speakers:invitation", args=[signed_invitation_token(invitation)])
+        response = client.post(url, {"action": "accept"}, follow=True)
+        agree = reverse("portal_account:agreements")
+        assert response.redirect_chain[-1][0] == agree
+        response = client.post(
+            agree, {"coc_agreement": "on", "tos_agreement": "on"}, follow=True
+        )
+        assert response.redirect_chain[-1][0] == reverse("speakers:propose")
+        assert [t.name for t in response.templates][0] == "speakers/propose.html"
+
+    def test_an_invitation_to_an_edition_being_planned_goes_home(
+        self, client, conference, enabled, django_capture_on_commit_callbacks
+    ):
+        """The proposal form is the active edition's, so there is none to
+        send them to yet."""
+        upcoming = Conference.objects.create(
+            year=conference.year + 1, name="Next", slug="next"
+        )
+        make_settings(upcoming, proposals_open=True)
+        enabled.proposals_open = True
+        enabled.save()
+        invitation = make_invitation(make_presenter(upcoming))
+        send_invitation(invitation)
+        url = reverse("speakers:invitation", args=[signed_invitation_token(invitation)])
+        mail.outbox.clear()
+        with django_capture_on_commit_callbacks(execute=True):
+            response = client.post(url, {"action": "accept"})
+        assertRedirects(response, reverse("index"), fetch_redirect_response=False)
+        (message,) = mail.outbox
+        assert reverse("speakers:propose") not in message.body
+        assert "The team will be in touch about your session." in message.body
 
     def test_the_general_invitation_email_asks_for_a_proposal(
         self, conference, enabled, send

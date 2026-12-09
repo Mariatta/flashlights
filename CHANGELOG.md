@@ -70,9 +70,7 @@ for community apps is marked **Breaking**.
   published again. It is not public again until an organizer publishes
   it, except a break or another program item, which returns with the
   schedule itself. An invitation to a cancelled session cannot be
-  answered until the session is restored, and accepting an invitation to
-  the event in general does not confirm anyone on a cancelled session
-  until then.
+  answered until the session is restored.
 - **Removing a presenter from a session closes their to-dos for it.**
   Their open checklist items for that session are now skipped, so the
   reminder emails stop chasing them for a session they are no longer on.
@@ -107,7 +105,9 @@ for community apps is marked **Breaking**.
     speaker. It used to confirm them on every session they had been
     added to, and on every session added later, with no review. Adding
     them to a session later now confirms nothing: invite them to that
-    session. The "You've been added to" email is gone with it, and so is
+    session. Someone you invited this way can use the proposal form even
+    while the edition is not taking proposals from the public. The
+    "You've been added to" email is gone with it, and so is
     the restore of a cancelled session confirming anyone. The invitation
     email, the accept page and the organizer's form say what the
     invitation is for.
@@ -125,7 +125,9 @@ for community apps is marked **Breaking**.
   invitation before the upgrade keeps their speaker pages and checklist.
   **After upgrading**, a general invitation that was sent but not yet
   accepted will follow the new rule when it is accepted, so invite
-  anyone you meant to confirm to their session.
+  anyone you meant to confirm to their session. Restart the workers
+  together with the web processes: the email that follows an acceptance
+  is queued differently, and an old worker cannot send a new one.
 
 ## 0.5.1 (2026-11-11)
 

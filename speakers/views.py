@@ -192,8 +192,8 @@ from .services import (
     decline_invitation,
     invitation_edition,
     latest_cancellation,
+    may_propose,
     pending_proposals,
-    proposals_open,
     reject_proposal,
     remaining_speakers,
     remove_presenter,
@@ -295,16 +295,23 @@ class InvitationView(SpeakerModuleRequiredMixin, View):
             )
             return redirect("index")
         if invitation.session is None:
-            # An invitation to propose a session: to the form while the
-            # edition takes proposals, and home otherwise.
-            taking = proposals_open(self.conference)
-            messages.success(
-                request,
+            # An invitation to propose a session: to the form, which is
+            # theirs whether or not the public call is open. The form is the
+            # active edition's, so an invitation to an edition still being
+            # planned goes home.
+            note = (
                 f"Thanks, {invitation.presenter.display_name}. Your account "
                 "is ready and you are signed in."
-                + (" Tell us about the session you would like to give." * taking),
             )
-            return redirect("speakers:propose" if taking else "index")
+            if invitation.conference_id != Conference.get_active().pk:
+                messages.success(request, note)
+                return redirect("index")
+            messages.success(
+                request, f"{note} Tell us about the session you would like to give."
+            )
+            # A new account is stopped at the agreements first.
+            agreements.continue_after_agreeing(request, reverse("speakers:propose"))
+            return redirect("speakers:propose")
         messages.success(
             request,
             f"Thanks for accepting, {invitation.presenter.display_name}. "
@@ -831,7 +838,23 @@ class PresenterDetailView(PresenterScopedMixin, DetailView):
         context["activity"] = ActivityLog.for_target(self.object)[:20]
         sent = [i for i in self.object.invitation_history if i.sent_at]
         context["latest_sent"] = max(sent, key=lambda i: i.sent_at) if sent else None
-        context["accepted"] = next((i for i in sent if i.accepted_at), None)
+        # An accepted invitation to the conference in general is an account
+        # and an invitation to propose, not a yes to a session (unless it is
+        # one from when it was: ``made_speaker``).
+        context["accepted"] = next(
+            (i for i in sent if i.accepted_at and (i.session_id or i.made_speaker)),
+            None,
+        )
+        context["invited_to_propose"] = next(
+            (i for i in sent if i.accepted_at and not i.session_id), None
+        )
+        # Whatever they accepted, a session they are on and have not said
+        # yes to still needs its invitation.
+        context["awaiting"] = [
+            link
+            for link in self.object.session_links
+            if not link.confirmed_at and not link.agreed_at and not link.withdrew_at
+        ]
         context["invite_form"] = PresenterInviteForm(presenter=self.object)
         items = list(
             self.object.checklist_items.select_related(
@@ -3455,7 +3478,8 @@ class ProposalsOpenMixin(SpeakerModuleRequiredMixin):
 
     @cached_property
     def open_for_proposals(self):
-        return proposals_open(self.conference)
+        # Or an organizer invited them to propose, call open or not.
+        return may_propose(self.conference, self.request.user)
 
 
 class ProposeSessionView(ProposalsOpenMixin, AffiliationFormsetMixin, TemplateView):

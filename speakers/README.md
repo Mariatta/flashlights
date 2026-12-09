@@ -888,7 +888,7 @@ a log line. The design for tracking delivery properly is
 `docs/architecture/email-delivery.md`.
 
 **When an email task is interrupted.** The one-recipient email tasks
-(`send_invitation_email_task`, the acceptance, added-to-session and proposal
+(`send_invitation_email_task`, the acceptance and proposal
 approved and rejected tasks) use `common.tasks.email_task`: acknowledged late
 and given back if the worker dies, retried when the mail server is down or
 slow (not when it refuses the address or the login), with a time limit. A task

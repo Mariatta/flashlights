@@ -36,7 +36,8 @@ that it is not on the program unless the team accepts it.
 
 **An invitation to the event in general is an invitation to propose a
 session.** Accepting it gives the person an account and takes them to the
-proposal form (while the edition is taking proposals). It does not confirm
+proposal form. The form is open to them even while **Taking proposals** is
+switched off: your invitation is what opens it, for them alone. It does not confirm
 them on any session, including ones you had already added them to, and they
 are not a speaker yet. Their proposal arrives in **Proposals** like anyone
 else's, and approving it is what puts them on the program. If you add them to
@@ -110,7 +111,7 @@ invitation:
 | **Not sent** | The invitation exists but has not gone out yet. |
 | **Sent** | The email went out and has not been opened. |
 | **Opened** | The speaker opened the invitation page. |
-| **Accepted** | They accepted. The session is Confirmed and their checklist exists. |
+| **Accepted** | They accepted. For a session on the program, they are confirmed on it and their checklist exists. For a proposal, they are on the proposal. For the event in general, they have an account and can propose a session. |
 | **Declined** | They declined. Nothing else happens; the session stays as it was. |
 | **Expired** | The link is valid for 14 days and nobody used it. |
 | **Cancelled** | You cancelled it. |
@@ -134,10 +135,13 @@ the sidebar shows the same thing across every speaker.
 
 ## What the speaker sees
 
-After accepting, the speaker lands on a welcome page (username, name, Code of
-Conduct and Terms of Service agreement, optional password) and then their
-dashboard. See the [speaker guide](speakers.md#flow-2-we-invite-you) for
-the walkthrough, and share it with speakers who ask "what happens next?".
+After accepting an invitation to a session on the program, the speaker lands
+on a welcome page (username, name, Code of Conduct and Terms of Service
+agreement, optional password) and then their dashboard. After accepting an
+invitation to the event in general, they agree to the Code of Conduct and
+Terms of Service and land on the proposal form. See the
+[speaker guide](speakers.md#flow-2-we-invite-you) for the walkthrough, and
+share it with speakers who ask "what happens next?".
 
 ## Speakers who propose
 

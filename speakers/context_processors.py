@@ -13,7 +13,7 @@ from .permissions import (
     is_speaker_liaison,
     is_speaker_organizer,
 )
-from .services import proposals_open
+from .services import may_propose, proposals_open
 
 
 def speaker_module(request):
@@ -67,7 +67,8 @@ def speaker_module(request):
     conference = working_edition(request)
     enabled = module_enabled(conference, request)
     # The public call is the active edition's, whatever is being planned.
-    taking_proposals = proposals_open(active)
+    # Or an organizer invited them to propose, call open or not.
+    taking_proposals = may_propose(active, user)
     own_proposals = (
         enabled
         and Proposal.objects.filter(conference=active, presenter__user=user).exists()

@@ -58,6 +58,14 @@
                         <div class="small text-secondary">
                             {% blocktranslate with date=latest_sent.sent_at|date:"j F Y, H:i" %}Last invitation sent {{ date }} UTC.{% endblocktranslate %}
                         </div>
+                    {% elif invited_to_propose %}
+                        <div class="fw-semibold">
+                            <i class="icon-circle-check text-secondary"></i>
+                            {% blocktranslate with date=invited_to_propose.accepted_at|date:"j F Y" %}Invited to propose a session, and has an account since {{ date }}.{% endblocktranslate %}
+                        </div>
+                        <div class="small text-secondary">
+                            {% trans "Not on the program: that takes an accepted proposal, or an invitation to a session." %}
+                        </div>
                     {% elif latest_sent %}
                         <div class="fw-semibold">
                             <i class="icon-clock text-warning"></i>
@@ -80,29 +88,36 @@
                             <i class="icon-mail text-secondary"></i> {% trans "Not invited yet." %}
                         </div>
                     {% endif %}
-                    {% if perms.speakers.manage_program and not accepted %}
-                        <details class="mt-3" {% if not latest_sent %}open{% endif %}>
-                            <summary class="btn btn-sm {% if latest_sent %}btn-outline-primary{% else %}btn-primary{% endif %}">
-                                <i class="icon-send"></i>
-                                {% if latest_sent %}
-                                    {% trans "Resend invitation" %}
-                                {% else %}
-                                    {% trans "Send invitation" %}
-                                {% endif %}
-                            </summary>
-                            <form method="post"
-                                  class="mt-3"
-                                  id="invite-form-{{ presenter.pk }}"
-                                  action="{% url 'speakers:presenter_invite' presenter.slug %}">
-                                {% csrf_token %}
-                                <input type="hidden" name="presenter" value="{{ presenter.slug }}">
-                                {% bootstrap_form invite_form %}
-                                <button class="btn btn-sm btn-primary" type="submit">
-                                    {% trans "Send" %}
-                                </button>
-                            </form>
-                            {% include "speakers/_invitation_preview_slot.html" with pk=presenter.pk %}
-                        </details>
+                    {% if accepted and awaiting %}
+                        <div class="small text-warning-emphasis mt-2">
+                            {% blocktranslate count n=awaiting|length %}On {{ n }} session they have not said yes to: invite them to it.{% plural %}On {{ n }} sessions they have not said yes to: invite them to each.{% endblocktranslate %}
+                        </div>
+                    {% endif %}
+                    {% if perms.speakers.manage_program %}
+                        {% if not accepted or awaiting %}
+                            <details class="mt-3" {% if not latest_sent %}open{% endif %}>
+                                <summary class="btn btn-sm {% if latest_sent %}btn-outline-primary{% else %}btn-primary{% endif %}">
+                                    <i class="icon-send"></i>
+                                    {% if latest_sent and not accepted and not invited_to_propose %}
+                                        {% trans "Resend invitation" %}
+                                    {% else %}
+                                        {% trans "Send invitation" %}
+                                    {% endif %}
+                                </summary>
+                                <form method="post"
+                                      class="mt-3"
+                                      id="invite-form-{{ presenter.pk }}"
+                                      action="{% url 'speakers:presenter_invite' presenter.slug %}">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="presenter" value="{{ presenter.slug }}">
+                                    {% bootstrap_form invite_form %}
+                                    <button class="btn btn-sm btn-primary" type="submit">
+                                        {% trans "Send" %}
+                                    </button>
+                                </form>
+                                {% include "speakers/_invitation_preview_slot.html" with pk=presenter.pk %}
+                            </details>
+                        {% endif %}
                     {% endif %}
                 </div>
             </div>

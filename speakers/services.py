@@ -15,6 +15,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from common.tasks import enqueue
+from portal.models import Conference
 from portal_account.handles import adopt_role_handles
 
 from .checklists import instantiate_presenter_checklist, set_item_status
@@ -43,6 +44,7 @@ from .models import (
     SessionType,
     SpeakerSettings,
     TransitionError,
+    speaker_module_enabled,
 )
 from .rules import evaluate_items
 from .signals import invitation_accepted
@@ -282,8 +284,10 @@ def accept_invitation(invitation):
             session_id=invitation.session_id,
         )
         if invitation.session_id is None:
-            # On commit, as below. The account, and where to propose.
-            taking = proposals_open(invitation.conference)
+            # On commit, as below. The account, and where to propose: the
+            # form is the active edition's, so an invitation to an edition
+            # still being planned has no form to point to yet.
+            taking = invitation.conference_id == Conference.get_active().pk
             transaction.on_commit(
                 lambda: enqueue(send_acceptance_email_task, invitation.pk, taking)
             )
@@ -897,6 +901,31 @@ def proposals_open(conference):
         and settings_row.speaker_module_enabled
         and settings_row.proposals_open
     )
+
+
+def invited_to_propose(conference, user):
+    """Whether an organizer invited this person to propose a session: they
+    accepted an invitation to the conference in general. The invitation
+    stands while the public call is closed, so the proposal form is theirs
+    either way."""
+    if conference is None or not user.is_authenticated:
+        return False
+    return (
+        speaker_module_enabled(conference)
+        and Invitation.objects.filter(
+            conference=conference,
+            session__isnull=True,
+            accepted_at__isnull=False,
+            made_speaker=False,
+            presenter__user=user,
+        ).exists()
+    )
+
+
+def may_propose(conference, user):
+    """Whether this person can use the proposal form: the edition is taking
+    proposals, or an organizer invited them to send one."""
+    return proposals_open(conference) or invited_to_propose(conference, user)
 
 
 def proposable_types(conference):

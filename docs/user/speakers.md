@@ -167,6 +167,17 @@ search for the words rather than the start of the line.
 After you accept, you also get a "Welcome aboard" email that repeats your
 username and how to sign in again.
 
+**If the invitation names no session**, it is an invitation to propose one.
+Accepting creates your account, asks you to agree to the Code of Conduct and
+the Terms of Service, and takes you to the **Propose a session** form
+([Flow 1](#flow-1-you-send-a-proposal) from there). The email you get is
+titled "Your account for" and the event's name. You are on the program, with
+a dashboard and a checklist, once the team accepts your proposal.
+
+**If the session you are invited to is still a proposal**, accepting puts
+you on the proposal with whoever proposed it. You become a speaker if the
+team accepts it.
+
 ### Signing in later
 
 Open the portal, choose **Sign in**, and either

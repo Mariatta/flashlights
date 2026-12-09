@@ -13,6 +13,7 @@ from affiliations.views import AffiliationFormsetMixin
 from common.mixins import MaintainerRequiredMixin
 from common.models import SentEmail, kind_of
 
+from . import agreements
 from .filters import SentEmailFilter
 from .forms import PortalProfileForm
 from .forms_agreements import AgreementsForm
@@ -229,4 +230,8 @@ class AgreementsView(LoginRequiredMixin, FormView):
             )
             return redirect("portal_account:portal_profile_edit", pk=profile.pk)
         messages.success(self.request, "Thank you. You are all set.")
-        return redirect(self.request.POST.get("next") or "index")
+        return redirect(
+            self.request.POST.get("next")
+            or self.request.session.pop(agreements.AFTER_KEY, None)
+            or "index"
+        )

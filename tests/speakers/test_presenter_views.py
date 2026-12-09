@@ -938,10 +938,13 @@ class TestInviteFromPresenterPage:
         invitation = Invitation.objects.get()
         assert invitation.session is None
         invitation.opened_at = invitation.accepted_at = invitation.sent_at
+        # Accepted when a general invitation still made someone a speaker.
+        invitation.made_speaker = True
         invitation.save()
         content = client.get(ada.get_absolute_url()).content.decode()
         assert "Accepted on" in content and "Last invitation sent" in content
-        assert reverse("speakers:presenter_invite", args=[ada.slug]) not in content
+        # They are on a session they never said yes to, so the form stays.
+        assert "they have not said yes to" in content
 
     def test_opened_shown(self, client, organizer, presenters):
         ada = presenters["ada"]
@@ -1044,6 +1047,37 @@ class TestInviteFromPresenterPage:
         link = SessionPresenter.objects.get(session=talk, presenter=ada)
         assert link.is_confirmed is False
         assert Invitation.objects.filter(session=talk, presenter=ada).exists()
+
+    def test_the_page_tells_a_general_acceptance_from_a_yes_to_a_session(
+        self, client, organizer, presenters
+    ):
+        """An account from an invitation to propose is not an acceptance,
+        and the form to invite them to a session stays."""
+        ada = presenters["ada"]
+        general = make_invitation(ada, None)
+        send_invitation(general)
+        accept_invitation(general)
+        client.force_login(organizer)
+        page = client.get(ada.get_absolute_url()).content.decode()
+        assert "Invited to propose a session, and has an account since" in page
+        assert "Accepted on" not in page
+        assert reverse("speakers:presenter_invite", args=[ada.slug]) in page
+
+    def test_the_page_says_when_an_accepted_presenter_is_owed_an_invitation(
+        self, client, organizer, presenters
+    ):
+        ada, theirs = presenters["ada"], presenters["session"]
+        invitation = make_invitation(ada, theirs)
+        send_invitation(invitation)
+        accept_invitation(invitation)
+        client.force_login(organizer)
+        url = reverse("speakers:presenter_invite", args=[ada.slug])
+        page = client.get(ada.get_absolute_url()).content.decode()
+        assert "Accepted on" in page and url not in page
+        add_presenter(make_session(theirs.conference, title="Another"), ada)
+        page = client.get(ada.get_absolute_url()).content.decode()
+        assert "On 1 session they have not said yes to: invite them to it." in page
+        assert url in page
 
     def test_rejects_a_session_from_another_edition(
         self, client, organizer, presenters

@@ -2200,7 +2200,8 @@ class InvitationStatus(models.TextChoices):
 class Invitation(TimestampedModel):
     """An organizer inviting a presenter, usually to one session (design §8.4).
 
-    ``session`` is null when a panelist is invited to the conference generally.
+    ``session`` is null for an invitation to the conference in general,
+    which invites the person to propose a session of their own.
     The email carries a signed, single-use token that ``send()`` regenerates
     every time, so a resend invalidates the previous link. Timestamps record
     the journey so the sessions list can say "invited 9 days ago, not yet
