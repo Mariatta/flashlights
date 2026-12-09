@@ -152,11 +152,16 @@ come last, the latest of them only, by title and name with no way in.
         {% endif %}
         <ul class="list-group">
             {% for proposal in withdrawn %}
-                {# Title and name only, no link. #}
+                {# Title, name and their note only, no link. #}
                 <li class="list-group-item d-flex flex-wrap align-items-center gap-2">
                     <span class="flex-grow-1">
                         {{ proposal.session.title }}
                         <span class="small text-secondary">{{ proposal.presenter.display_name }}</span>
+                        {% if proposal.withdrawal_note %}
+                            <blockquote class="small bg-warning-subtle fst-italic border-start border-warning border-3 rounded-end px-3 py-1 mt-1 mb-0 withdrawal-note">
+                                {{ proposal.withdrawal_note|linebreaksbr }}
+                            </blockquote>
+                        {% endif %}
                     </span>
                     {% if proposal.decided_at %}
                         <span class="small text-secondary">

@@ -330,6 +330,25 @@ class TestWhatTheSpeakersAreTold:
         # Nobody inherited anything.
         assert not [m for m in mail.outbox if "now yours" in m.subject]
 
+    def test_what_the_last_one_wrote_is_shown_to_organizers(
+        self, client, conference, proposal, ada, bea, organizer
+    ):
+        """On the queue's withdrawn list and on the proposal's page, until
+        it is sent again."""
+        withdraw_from_proposal(proposal, bea)
+        withdraw_from_proposal(proposal, ada, message="Not this year.")
+        client.force_login(organizer)
+        queue = client.get(reverse("speakers:proposal_queue")).content.decode()
+        assert "withdrawal-note" in queue and "Not this year." in queue
+        page = client.get(proposal.session.get_absolute_url()).content.decode()
+        assert "Ada wrote:" in page and "Not this year." in page
+        # Not a speaker who came off a proposal that is still waiting.
+        assert link_of(proposal, ada).withdrew_at is None
+        resubmit_proposal(proposal, presenter=bea)
+        assert link_of(proposal, ada).withdrawal_message == ""
+        page = client.get(proposal.session.get_absolute_url()).content.decode()
+        assert "Not this year." not in page
+
     def test_the_last_one_is_told_it_is_withdrawn_and_kept(self, conference, ada, run):
         session = make_session(conference, title="Solo")
         add_presenter(session, ada)

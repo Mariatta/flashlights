@@ -199,6 +199,16 @@ open the tab their target lives in.
                             {% endif %}
                         {% endif %}
                     </p>
+                    {% if proposal.is_withdrawn and proposal.withdrawal_note %}
+                        <figure class="withdrew-message mt-2 mb-0">
+                            <figcaption class="small fw-semibold text-body-emphasis mb-1">
+                                {% blocktranslate with who=proposal.presenter.display_name %}{{ who }} wrote:{% endblocktranslate %}
+                            </figcaption>
+                            <blockquote class="bg-warning-subtle text-body-emphasis fst-italic border-start border-warning border-3 rounded-end px-3 py-2 mb-0">
+                                {{ proposal.withdrawal_note|linebreaksbr }}
+                            </blockquote>
+                        </figure>
+                    {% endif %}
                 </div>
                 {% if perms.speakers.manage_program %}
                     <div class="d-flex gap-2">

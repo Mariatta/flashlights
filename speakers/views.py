@@ -466,6 +466,7 @@ class SessionDetailView(SessionScopedMixin, DetailView):
         # is the page with the whole thing on it to read.
         context["proposal"] = (
             Proposal.objects.filter(session=self.object)
+            .with_withdrawal_note()
             .select_related("presenter", "decided_by")
             .first()
         )
@@ -4173,16 +4174,18 @@ class ProposalQueueView(LoginRequiredMixin, ProposalReviewRequiredMixin, Templat
             proposal.affiliation_names = (
                 ", ".join(a.name for a in user.affiliations.all()) if user else ""
             )
-        # Taken back before anyone answered. Only the title and the name
-        # are shown, so these rows skip what the review needs. One set in
+        # Taken back before anyone answered. Only the title, the name and
+        # what they wrote are shown, so these rows skip what the review needs. One set in
         # the admin has no time: it goes last, not first.
         all_withdrawn = Proposal.objects.filter(
             conference=self.conference, decision=ProposalDecision.WITHDRAWN
         )
         withdrawn = list(
-            all_withdrawn.select_related("session", "presenter").order_by(
-                F("decided_at").desc(nulls_last=True), "-id"
-            )[:WITHDRAWN_PROPOSALS_SHOWN]
+            all_withdrawn.with_withdrawal_note()
+            .select_related("session", "presenter")
+            .order_by(F("decided_at").desc(nulls_last=True), "-id")[
+                :WITHDRAWN_PROPOSALS_SHOWN
+            ]
         )
         withdrawn_count = (
             all_withdrawn.count()

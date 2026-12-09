@@ -1076,12 +1076,16 @@ def withdraw_from_proposal(proposal, presenter, actor=None, message=""):
             others.insert(0, proposal.presenter)
         heir = next_proposer(proposal, presenter) if is_proposer else None
         withdrawn = is_proposer and heir is None
+        # Only a proposer gets this far without a link.
+        link = link or _proposers_link(proposal)
         if withdrawn:
+            # Not flagged: the proposal is still theirs. What they wrote is
+            # kept for the organizers' pages, until it is sent again.
+            link.withdrawal_message = message
+            link.save(update_fields=["withdrawal_message"])
             withdraw_proposal(proposal, actor=actor)
         else:
             now = timezone.now()
-            # Only a proposer gets this far without a link.
-            link = link or _proposers_link(proposal)
             # A proposer never accepted an invitation to their own
             # proposal. They did say yes to it, which is what an
             # organizer putting them back needs to find.
@@ -1219,6 +1223,10 @@ def resubmit_proposal(proposal, actor=None, presenter=None):
                 )
             ):
                 link.agreed_at = said_yes_at or proposal.submitted_at
+                if not link.withdrew_at:
+                    # A note left when withdrawing the whole proposal is
+                    # about a withdrawal that is now over.
+                    link.withdrawal_message = ""
                 link.withdrew_at = link.withdrew_at or now
             else:
                 continue

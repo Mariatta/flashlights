@@ -151,6 +151,20 @@ class SessionPresenterQuerySet(models.QuerySet):
 
 
 class ProposalQuerySet(models.QuerySet):
+    def with_withdrawal_note(self):
+        """``withdrawal_note``: what the proposer wrote to the team when
+        they withdrew the proposal as its last speaker."""
+        from .models import SessionPresenter
+
+        return self.annotate(
+            withdrawal_note=models.Subquery(
+                SessionPresenter.objects.filter(
+                    session=models.OuterRef("session"),
+                    presenter=models.OuterRef("presenter"),
+                ).values("withdrawal_message")[:1]
+            )
+        )
+
     def sendable_again_by(self, presenter):
         """Withdrawn proposals this presenter may send again: they hold
         it, they came off it, or they had accepted the invitation to it
