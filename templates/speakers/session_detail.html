@@ -142,7 +142,7 @@ open the tab their target lives in.
                         {% if session.is_a_proposal %}
                             {% if perms.speakers.manage_program %}
                                 {% if link.left_off_on_resend %}
-                                    {% blocktranslate with who=link.presenter.display_name %}{{ who }} did not withdraw and has been emailed. Put them back if they are still presenting it, or remove them from it.{% endblocktranslate %}
+                                    {% blocktranslate with who=link.presenter.display_name %}{{ who }} did not withdraw. Put them back if they are still presenting it, or remove them from it.{% endblocktranslate %}
                                 {% else %}
                                     {% blocktranslate with who=link.presenter.display_name %}Remove {{ who }} from it, or put them back if they are on it after all.{% endblocktranslate %}
                                 {% endif %}

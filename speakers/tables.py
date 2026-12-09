@@ -20,6 +20,10 @@ UNCONFIRMED_MARK = mark_safe(
 WITHDREW_BADGE = mark_safe(
     '<span class="badge text-bg-warning">Speaker withdrew</span>'
 )
+# The same for one whose proposal was sent again without them.
+LEFT_OFF_BADGE = mark_safe(
+    '<span class="badge text-bg-warning">Speaker left off</span>'
+)
 
 # A confirmed session is light green, short of a published one's solid
 # green, so it no longer reads as a grey draft.
@@ -88,10 +92,14 @@ class SessionTable(tables.Table):
         badge = status_badge(record)
         # A speaker said they can no longer do it and is still on it: the
         # organizers' to act on, unless the session is off anyway.
-        if record.status != SessionStatus.CANCELLED and any(
-            link.has_withdrawn for link in record.presenter_links
-        ):
-            return format_html("{} {}", badge, WITHDREW_BADGE)
+        off = [link for link in record.presenter_links if link.has_withdrawn]
+        if record.status != SessionStatus.CANCELLED and off:
+            # Left off by someone sending the proposal again is not a
+            # withdrawal: the badge says which, a withdrawal first.
+            left_off = all(link.left_off_on_resend for link in off)
+            return format_html(
+                "{} {}", badge, LEFT_OFF_BADGE if left_off else WITHDREW_BADGE
+            )
         return badge
 
     def render_slot(self, record):

@@ -13,6 +13,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from speakers.constants import MAX_PENDING_PROPOSALS, ProposalDecision
+from speakers.emails import presenter_email_context
 from speakers.models import ActivityLog, Proposal
 from speakers.seeds import seed_checklists
 from speakers.services import (
@@ -23,6 +24,7 @@ from speakers.services import (
     submit_proposal,
     undo_withdrawal,
     withdraw_from_proposal,
+    withdraw_from_session,
     withdraw_proposal,
     withdraw_proposal_for_everyone,
 )
@@ -276,6 +278,16 @@ class TestTheProposerWithdraws:
         kind.save()
         withdraw_from_proposal(proposal, ada)
         assert link_of(proposal, ada).role in kind.roles.all()
+
+    def test_a_retired_role_is_not_given(self, proposal, ada, bea):
+        link_of(proposal, ada).delete()
+        kind = proposal.session.kind
+        retired = kind.default_role
+        retired.is_active = False
+        retired.save()
+        withdraw_from_proposal(proposal, ada)
+        given = proposal.session.session_presenters.filter(presenter=ada).first()
+        assert given is None or given.role != retired
 
     def test_a_type_with_no_role_at_all_lets_them_go_without_a_trace(
         self, proposal, ada, bea
@@ -819,9 +831,52 @@ class TestSendingAgain:
         assert "Speaker withdrew" not in queue
         page = client.get(proposal.session.get_absolute_url()).content.decode()
         assert "Ada was left off when this proposal was sent again" in page
-        assert "Ada did not withdraw and has been emailed." in page
+        assert "Ada did not withdraw." in page
         assert "Ada withdrew from this proposal" not in page
         assert "left off" in page
+
+    def test_their_own_pages_and_emails_do_not_say_they_withdrew(
+        self, client, conference, proposal, ada, bea
+    ):
+        """Before and after the proposal is approved without her."""
+        own = make_session(conference, title="Ada's own")
+        add_presenter(own, ada, confirmed=True)
+        withdraw_proposal_for_everyone(proposal)
+        resubmit_proposal(proposal, presenter=bea)
+        client.force_login(ada.user)
+        listing = client.get(reverse("speakers:my_sessions")).content.decode()
+        assert "Sent again without you; ask the team to be put back" in listing
+        assert "You withdrew" not in listing
+        approve_proposal(proposal)
+        link = link_of(proposal, ada)
+        assert link.confirmed_at is None
+        page = client.get(
+            reverse("speakers:my_session_detail", args=[proposal.session.slug])
+        ).content.decode()
+        assert "This was sent again without you on" in page
+        assert "You withdrew from this session" not in page
+        states = {
+            line["title"]: line["state"]
+            for line in presenter_email_context(ada)["sessions"]
+        }
+        assert states[proposal.session.title] == "sent again without you"
+
+    def test_the_sessions_list_says_left_off_unless_someone_withdrew(
+        self, client, conference, proposal, ada, bea, organizer
+    ):
+        cy = person(conference, "Cy")
+        add_presenter(proposal.session, cy, agreed_at=timezone.now())
+        withdraw_proposal_for_everyone(proposal)
+        resubmit_proposal(proposal, presenter=bea)
+        undo_withdrawal(link_of(proposal, cy))
+        approve_proposal(proposal)
+        client.force_login(organizer)
+        listing = client.get(reverse("speakers:session_list")).content.decode()
+        assert "Speaker left off" in listing
+        assert "Speaker withdrew" not in listing
+        withdraw_from_session(link_of(proposal, cy))
+        listing = client.get(reverse("speakers:session_list")).content.decode()
+        assert "Speaker withdrew" in listing
 
     def test_someone_who_did_withdraw_is_still_called_that_after_a_resend(
         self, proposal, ada, bea, run

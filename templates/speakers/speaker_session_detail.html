@@ -71,6 +71,11 @@ upload action open the tab their target lives in.
         <div class="alert alert-secondary" id="cancelled-notice">
             {% trans "This session is cancelled and off the program. There is nothing more for you to do for it." %}
         </div>
+    {% elif link.left_off_on_resend %}
+        <div class="alert alert-warning" id="left-off-notice">
+            {% blocktranslate with when=link.withdrew_at|date:"j M Y, H:i" %}This was sent again without you on {{ when }} UTC.{% endblocktranslate %}
+            {% trans "If you are still presenting it, ask the organizing team to put you back. You get no reminders about its to-dos." %}
+        </div>
     {% elif link.has_withdrawn %}
         <div class="alert alert-warning" id="withdrew-notice">
             {% blocktranslate with when=link.withdrew_at|date:"j M Y, H:i" %}You withdrew from this session on {{ when }} UTC.{% endblocktranslate %}

@@ -46,7 +46,10 @@ from .constants import (
     SESSION_LANGUAGE,
     SLUG_BASE_LENGTH,
     SLUG_MAX_LENGTH,
+    SPEAKER_LEFT_OFF_EMAIL_STATE,
+    SPEAKER_LEFT_OFF_LABEL,
     SPEAKER_STATUS_LABELS,
+    SPEAKER_WITHDREW_EMAIL_STATE,
     SPEAKER_WITHDREW_LABEL,
     UNACCEPTED_STATUSES,
     AnswerVisibility,
@@ -1932,8 +1935,20 @@ class SessionPresenter(TimestampedModel):
     def has_withdrawn(self):
         return self.withdrew_at is not None
 
-    #: What the speaker's own pages call a link they withdrew from.
-    withdrew_label = SPEAKER_WITHDREW_LABEL
+    @property
+    def withdrew_label(self):
+        """What the speaker's own pages call a link they are off: they
+        withdrew, or the proposal was sent again without them."""
+        if self.left_off_on_resend:
+            return SPEAKER_LEFT_OFF_LABEL
+        return SPEAKER_WITHDREW_LABEL
+
+    @property
+    def withdrew_email_state(self):
+        """The same, as the session lines of their emails put it."""
+        if self.left_off_on_resend:
+            return SPEAKER_LEFT_OFF_EMAIL_STATE
+        return SPEAKER_WITHDREW_EMAIL_STATE
 
     def confirm(self, when=None):
         """Record the presenter's acceptance."""
