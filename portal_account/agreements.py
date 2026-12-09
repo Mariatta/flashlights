@@ -114,6 +114,9 @@ class AgreementRequiredMiddleware:
                 # database on every page for the rest of the session.
                 request.session[AGREED_KEY] = True
                 request.session.pop(TRIES_KEY, None)
+                # They agreed on some other page than the one that reads
+                # this: the visit it belonged to is over.
+                request.session.pop(AFTER_KEY, None)
             else:
                 target = self._target_for(request, user)
                 if request.path != target:

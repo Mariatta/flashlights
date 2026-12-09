@@ -24,7 +24,6 @@ from portal_account.agreements import (
     has_agreed,
 )
 from portal_account.models import PortalProfile
-from portal_account.views import PortalProfileUpdate
 from speakers.models import Presenter
 from speakers.services import send_invitation
 from tests.speakers.factories import (
@@ -363,12 +362,50 @@ class TestTheFlowsItSitsInFrontOf:
 
 
 class TestWhereAVisitWasHeading:
-    def test_the_name_page_goes_on_there_once(self, rf):
-        """The agreements page sends a nameless account to the profile
-        page; the destination it was keeping is used there."""
-        request = rf.post("/")
-        request.session = {agreements.AFTER_KEY: "/speakers/propose/"}
-        view = PortalProfileUpdate()
-        view.request = request
-        assert view.get_success_url() == "/speakers/propose/"
-        assert view.get_success_url() == reverse("portal_account:index")
+    PROPOSE = "/speakers/propose/"
+
+    def keep(self, client):
+        session = client.session
+        session[agreements.AFTER_KEY] = self.PROPOSE
+        session.save()
+
+    def test_an_account_with_no_name_gets_there_through_the_name_page(
+        self, client, user
+    ):
+        """Agreements, then the name, then where the visit was heading."""
+        client.force_login(user)
+        self.keep(client)
+        response = client.post(
+            AGREEMENTS, {"coc_agreement": "on", "tos_agreement": "on"}
+        )
+        profile = PortalProfile.objects.get(user=user)
+        edit = reverse("portal_account:portal_profile_edit", args=[profile.pk])
+        assert response["Location"] == f"{edit}?next=%2Fspeakers%2Fpropose%2F"
+        assert agreements.AFTER_KEY not in client.session
+        page = client.get(response["Location"]).content.decode()
+        assert f'name="next" value="{self.PROPOSE}"' in page
+        saved = client.post(
+            edit, {"first_name": "Ada", "last_name": "L", "next": self.PROPOSE}
+        )
+        assert saved["Location"] == self.PROPOSE
+
+    def test_an_ordinary_profile_edit_goes_to_the_account_page(self, client, user):
+        user.first_name = "Ada"
+        user.save()
+        profile = PortalProfile.objects.create(
+            user=user, coc_agreement=True, tos_agreement=True
+        )
+        client.force_login(user)
+        edit = reverse("portal_account:portal_profile_edit", args=[profile.pk])
+        for data in ({}, {"next": "https://elsewhere.example/"}):
+            saved = client.post(edit, {"first_name": "Ada", "last_name": "L", **data})
+            assert saved["Location"] == reverse("portal_account:index")
+
+    def test_agreeing_on_another_page_ends_the_visit(self, client, user):
+        """The destination is not left behind for a later, unrelated page."""
+        self.keep(client)
+        PortalProfile.objects.create(user=user, coc_agreement=True, tos_agreement=True)
+        client.force_login(user)
+        self.keep(client)
+        client.get(reverse("portal_account:index"))
+        assert agreements.AFTER_KEY not in client.session

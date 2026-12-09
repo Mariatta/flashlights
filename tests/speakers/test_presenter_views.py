@@ -1,3 +1,4 @@
+import io
 import re
 from datetime import timedelta
 
@@ -19,6 +20,7 @@ from speakers.checklists import (
     instantiate_presenter_checklist,
 )
 from speakers.constants import ItemOwner, ItemStatus, SessionStatus
+from speakers.directory import write_presenters_csv
 from speakers.forms import PresenterForm, liaison_candidates
 from speakers.models import (
     ActivityLog,
@@ -1100,6 +1102,13 @@ class TestInviteFromPresenterPage:
         page = client.get(LIST).content.decode()
         assert "Invited to propose" in page and "On a proposal" in page
         assert ">Accepted<" not in page
+        # The export says the same.
+        rows = Presenter.objects.filter(pk__in=[ada.pk, grace.pk]).with_listing_data()
+        out = write_presenters_csv(
+            rows, io.StringIO(), presenters["session"].conference
+        ).getvalue()
+        assert "Invited to propose" in out and "On a proposal" in out
+        assert "Accepted" not in out
 
     def test_their_own_proposal_and_a_cancelled_session_are_not_owed_one(
         self, client, organizer, presenters

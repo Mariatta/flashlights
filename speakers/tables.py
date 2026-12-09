@@ -6,6 +6,7 @@ from django.utils.safestring import mark_safe
 from portal.people import person_cell
 
 from .constants import SessionStatus
+from .directory import invitation_label
 from .models import InvitationStatus, Presenter, Session
 
 # What an empty cell shows, in the muted text the tables use for absence.
@@ -177,22 +178,16 @@ def session_list(record):
 
 
 def invitation_badge(invitation, links=()):
-    """Where the presenter's newest invitation stands. An accepted one says
-    what the yes was to: only a session on the program reads "Accepted"."""
+    """Where the presenter's newest invitation stands."""
     if invitation is None:
         return EMPTY_CELL
-    status = invitation.status
-    css, label = INVITATION_BADGE_CLASSES[status], status.label
-    if status == InvitationStatus.ACCEPTED:
-        if invitation.session_id is None and not invitation.made_speaker:
-            css, label = "text-bg-light border", "Invited to propose"
-        elif any(
-            link.session_id == invitation.session_id
-            and link.agreed_at
-            and not link.confirmed_at
-            for link in links
-        ):
-            css, label = "text-bg-light border", "On a proposal"
+    label = invitation_label(invitation, links)
+    css = (
+        INVITATION_BADGE_CLASSES[invitation.status]
+        if label == invitation.status.label
+        # Accepted, but not onto the program: no green.
+        else "text-bg-light border"
+    )
     return format_html('<span class="badge {}">{}</span>', css, label)
 
 
