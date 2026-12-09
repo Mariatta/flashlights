@@ -145,9 +145,19 @@ for community apps is marked **Breaking**.
   the session, cannot open the proposal: a link to it takes them to My
   proposals with a note saying why. The edit page of a proposal that
   has been answered no longer shows its form: it goes back to the
-  proposal with a note. Withdrawing and sending again stay with the
-  proposer, and a co-presenter does not read what another speaker
-  answered about themselves.
+  proposal with a note. A co-presenter does not read what another
+  speaker answered about themselves.
+- **Any speaker can withdraw from a proposal.** Withdraw on a proposal
+  now opens a page that says what will happen, with room for a message
+  to the team. While someone else is on the proposal only that speaker
+  comes off it; when the proposer leaves, the proposal passes to the
+  next speaker added; the last speaker to leave withdraws it. The team
+  is emailed each time, with the message. The organizers' proposals page
+  and the proposal's page show who withdrew and what they wrote, and
+  whoever runs the program can withdraw the whole proposal from its
+  page, which emails everyone still on it. Any speaker who was on a
+  withdrawn proposal can send it again; it comes back with only the
+  sender on it.
 
 ## 0.5.1 (2026-11-11)
 

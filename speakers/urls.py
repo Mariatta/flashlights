@@ -290,6 +290,11 @@ urlpatterns = [
         name="proposal_queue",
     ),
     path(
+        "review/proposals/<int:pk>/withdraw/",
+        views.ProposalWithdrawForEveryoneView.as_view(),
+        name="proposal_withdraw_for_everyone",
+    ),
+    path(
         "review/proposals/<int:pk>/decide/",
         views.ProposalDecisionView.as_view(),
         name="proposal_decide",

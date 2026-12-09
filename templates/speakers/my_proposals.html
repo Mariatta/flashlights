@@ -2,8 +2,8 @@
 {% load i18n %}
 {% comment %}
 What this person proposed, what they were added to as a co-presenter, and
-what came of each. A row says whose it is; a co-presenter reads and edits,
-and only the proposer withdraws or sends again.
+what came of each. A row says whose it is; every speaker on a proposal
+reads, edits and withdraws, and any of them sends a withdrawn one again.
 
 A speaker sees it under Speaking, with the rest of their speaking; someone
 whose proposal nobody has answered is not a speaker yet, so they see it in
@@ -71,21 +71,15 @@ otherwise. ``shell`` is one of three templates the view picks:
                         </span>
                     </div>
                     {% if proposal.proposer_can_edit %}
-                        {% if proposal.is_withdrawn and proposal.sent_by_me %}
+                        {% if proposal.is_withdrawn %}
                             <div class="small text-secondary mt-1">
                                 {% trans "Withdrawn, and kept here. Change anything you like and send it again." %}
-                            </div>
-                        {% elif proposal.is_withdrawn %}
-                            <div class="small text-secondary mt-1">
-                                {% blocktranslate with name=proposal.presenter.display_name %}Withdrawn, and kept here. You can still change it, and {{ name }} can send it again.{% endblocktranslate %}
                             </div>
                         {% endif %}
                         <div class="d-flex gap-2 mt-2">
                             <a class="btn btn-sm btn-outline-primary"
                                href="{% url 'speakers:proposal_edit' proposal.pk %}">{% trans "Edit" %}</a>
-                            {% if not proposal.sent_by_me %}
-                                {# Withdrawing and sending again are the proposer's. #}
-                            {% elif proposal.is_withdrawn %}
+                            {% if proposal.is_withdrawn %}
                                 <form method="post"
                                       action="{% url 'speakers:proposal_resubmit' proposal.pk %}">
                                     {% csrf_token %}
@@ -94,13 +88,8 @@ otherwise. ``shell`` is one of three templates the view picks:
                                     </button>
                                 </form>
                             {% else %}
-                                <form method="post"
-                                      action="{% url 'speakers:proposal_withdraw' proposal.pk %}">
-                                    {% csrf_token %}
-                                    <button class="btn btn-sm btn-outline-secondary" type="submit">
-                                        {% trans "Withdraw" %}
-                                    </button>
-                                </form>
+                                <a class="btn btn-sm btn-outline-secondary"
+                                   href="{% url 'speakers:proposal_withdraw' proposal.pk %}">{% trans "Withdraw" %}</a>
                             {% endif %}
                         </div>
                     {% elif proposal.decision == "APPROVED" %}

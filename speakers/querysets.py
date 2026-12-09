@@ -6,7 +6,7 @@ and export gets the same rows and the same query count.
 
 from django.db import models
 
-from .constants import MANAGE_PROGRAM, VIEW_PROGRAM
+from .constants import MANAGE_PROGRAM, VIEW_PROGRAM, ProposalDecision
 
 
 class SessionQuerySet(models.QuerySet):
@@ -160,9 +160,9 @@ class ProposalQuerySet(models.QuerySet):
         said yes. On a proposal that yes is an agreement, not a
         confirmation, which waits for the team's answer.
 
-        Reading and editing a proposal are open to all of them. Withdrawing
-        and sending again stay with the proposer, which is why those two
-        look the proposal up by ``presenter__user`` instead.
+        Reading, editing and withdrawing are open to all of them. A
+        proposal that was withdrawn as a whole is also open to those who
+        came off it before that: any of its speakers can send it again.
 
         The co-presenter side is a subquery rather than a join, so a
         proposal comes back once however many links match, and the lookup
@@ -170,9 +170,14 @@ class ProposalQuerySet(models.QuerySet):
         """
         from .models import SessionPresenter
 
-        co_presenting = SessionPresenter.objects.filter(
+        mine = SessionPresenter.objects.filter(
             session=models.OuterRef("session"), presenter__user=user
-        ).said_yes()
+        )
         return self.filter(
-            models.Q(presenter__user=user) | models.Exists(co_presenting)
+            models.Q(presenter__user=user)
+            | models.Exists(mine.said_yes())
+            | models.Q(
+                models.Exists(mine.filter(withdrew_at__isnull=False)),
+                decision=ProposalDecision.WITHDRAWN,
+            )
         )

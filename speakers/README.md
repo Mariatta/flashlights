@@ -493,8 +493,12 @@ session and has not withdrawn (`ProposalQuerySet.presented_by`): being added
 is not enough. Such a co-presenter reads the whole proposal, answers to
 private session questions included, and edits it while nobody has answered.
 Someone on the session without that is sent to My proposals with a note.
-My proposals lists both kinds and says who sent each. Withdrawing and sending again look the proposal up by its proposer, so
-they stay the proposer's, and the three-pending cap counts the proposer only.
+My proposals lists both kinds and says who sent each. Any speaker on a
+proposal can withdraw from it (`withdraw_from_proposal`): the proposal
+stays with the others, passes to the next person added when the proposer
+leaves, and is withdrawn when nobody is left to hold it. Any speaker who
+was on a withdrawn proposal can send it again, as its proposer. The
+three-pending cap counts the proposer only.
 Answers about a speaker are not on these pages, so they stay each speaker's
 own.
 

@@ -168,8 +168,17 @@ organizers' email address from the same settings. There you can:
   the proposal as "Not accepted". You can still approve it later if a slot
   opens up.
 
-A speaker can withdraw a proposal while nobody has answered it. No email is
-sent about that, so the proposal you were notified about is no longer under
+A speaker can withdraw from a proposal while nobody has answered it, and
+the team is emailed each time, with the speaker's message if they left one.
+While another speaker is on it the proposal keeps waiting: its row gets a
+**Speaker withdrew** badge with the message, and its page shows who
+withdrew, with **Remove from session** and **Put back on proposal**. If the
+proposer is the one who left, the proposal now belongs to the next speaker
+who was added. A speaker may ask in their message for the whole proposal to
+be withdrawn: **Withdraw this proposal** on its page does that and emails
+everyone still on it.
+
+When the last speaker withdraws, the proposal is no longer under
 **Waiting for an answer**: look under **Withdrawn**, the last list on the
 page. It shows the title, the speaker's name and when it was withdrawn, with
 no link to the proposal. The list shows the latest 50, and the number next

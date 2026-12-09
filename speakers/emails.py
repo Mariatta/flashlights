@@ -39,6 +39,10 @@ PROPOSAL_RECEIVED_TEMPLATE = "emails/speakers/proposal_received.md"
 PROPOSAL_APPROVED_TEMPLATE = "emails/speakers/proposal_approved.md"
 PROPOSAL_AGREED_TEMPLATE = "emails/speakers/proposal_agreed.md"
 PROPOSAL_REJECTED_TEMPLATE = "emails/speakers/proposal_rejected.md"
+PROPOSAL_PRESENTER_WITHDREW_TEMPLATE = (
+    "emails/speakers/proposal_presenter_withdrew_for_organizers.md"
+)
+PROPOSAL_WITHDRAWN_BY_TEAM_TEMPLATE = "emails/speakers/proposal_withdrawn_by_team.md"
 SESSION_CANCELLED_TEMPLATE = "emails/speakers/session_cancelled.md"
 WITHDRAWAL_CONFIRMED_TEMPLATE = "emails/speakers/withdrawal_confirmed.md"
 PRESENTER_WITHDREW_TEMPLATE = "emails/speakers/presenter_withdrew_for_organizers.md"
@@ -743,6 +747,61 @@ def send_proposal_rejected_email(proposal):
             "presenter": presenter,
             "conference": proposal.conference,
             "session": proposal.session,
+        },
+        reply_to=team_reply_to(proposal.conference),
+    )
+
+
+def send_proposal_presenter_withdrew_notice(
+    proposal, presenter, message, withdrawn, new_proposer, remaining
+):
+    """Tell the team that a speaker came off a proposal nobody has answered
+    yet: who, from what, what it did to the proposal and what they wrote.
+    Returns the number of recipients."""
+    recipients = organizer_inbox(proposal.conference, presenter)
+    if not recipients:
+        return 0
+    session = proposal.session
+    send_email(
+        f"{settings.ACCOUNT_EMAIL_SUBJECT_PREFIX}A speaker withdrew from a "
+        f"proposal: {session.title}",
+        recipients,
+        markdown_template=PROPOSAL_PRESENTER_WITHDREW_TEMPLATE,
+        context={
+            "presenter": presenter,
+            "conference": proposal.conference,
+            "session": session,
+            # Their words, shown as words: see ``as_written``.
+            "title": as_written(session.title),
+            "speaker": as_written(presenter.display_name),
+            "withdrawn": withdrawn,
+            "new_proposer": (
+                as_written(new_proposer.display_name) if new_proposer else ""
+            ),
+            "remaining": get_text_list(
+                [as_written(p.display_name) for p in remaining], "and"
+            ),
+            # A literal block: no links, headings or markup of theirs
+            # reach the organizers.
+            "note": message.replace(FENCE, "'" * 3).strip(),
+            "session_url": absolute_url(session.get_absolute_url()),
+        },
+    )
+    return len(recipients)
+
+
+def send_proposal_withdrawn_by_team_email(proposal, presenter):
+    """To one speaker on a proposal the team withdrew for everyone."""
+    send_email(
+        f"{settings.ACCOUNT_EMAIL_SUBJECT_PREFIX}Your proposal was withdrawn: "
+        f"{proposal.session.title}",
+        [presenter.email],
+        markdown_template=PROPOSAL_WITHDRAWN_BY_TEAM_TEMPLATE,
+        context={
+            "presenter": presenter,
+            "conference": proposal.conference,
+            "session": proposal.session,
+            "proposals_url": absolute_url(reverse("speakers:my_proposals")),
         },
         reply_to=team_reply_to(proposal.conference),
     )

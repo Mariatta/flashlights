@@ -5,8 +5,7 @@
 One proposal as its proposer sent it, and what came of it. The same frame
 as My proposals (``shell`` and ``on_the_program`` come from the view), and
 the same actions: edit, withdraw or send again while nobody has answered.
-A co-presenter (``is_proposer`` false) reads all of it and edits; withdrawing
-and sending again are the proposer's.
+A co-presenter (``is_proposer`` false) has the same actions.
 {% endcomment %}
 {% block head_title %}
     {{ session.title }}
@@ -57,9 +56,7 @@ and sending again are the proposer's.
                    href="{% url 'speakers:proposal_edit' proposal.pk %}">
                     <i class="icon-pen"></i> {% trans "Edit" %}
                 </a>
-                {% if not is_proposer %}
-                    {# Withdrawing and sending again are the proposer's. #}
-                {% elif proposal.is_withdrawn %}
+                {% if proposal.is_withdrawn %}
                     <form method="post"
                           action="{% url 'speakers:proposal_resubmit' proposal.pk %}">
                         {% csrf_token %}
@@ -68,24 +65,15 @@ and sending again are the proposer's.
                         </button>
                     </form>
                 {% else %}
-                    <form method="post"
-                          action="{% url 'speakers:proposal_withdraw' proposal.pk %}">
-                        {% csrf_token %}
-                        <button class="btn btn-sm btn-outline-secondary" type="submit">
-                            {% trans "Withdraw" %}
-                        </button>
-                    </form>
+                    <a class="btn btn-sm btn-outline-secondary"
+                       href="{% url 'speakers:proposal_withdraw' proposal.pk %}">{% trans "Withdraw" %}</a>
                 {% endif %}
             </div>
         {% endif %}
     </div>
-    {% if proposal.is_withdrawn and is_proposer %}
+    {% if proposal.is_withdrawn %}
         <p class="small text-secondary">
             {% trans "Withdrawn, and kept here. Change anything you like and send it again." %}
-        </p>
-    {% elif proposal.is_withdrawn %}
-        <p class="small text-secondary">
-            {% blocktranslate with name=proposal.presenter.display_name %}Withdrawn, and kept here. You can still change it, and {{ name }} can send it again.{% endblocktranslate %}
         </p>
     {% elif proposal.is_pending %}
         <p class="small text-secondary">

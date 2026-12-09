@@ -53,8 +53,10 @@ from .tasks import (
     send_presenter_withdrew_notice_task,
     send_proposal_agreed_email_task,
     send_proposal_approved_email_task,
+    send_proposal_presenter_withdrew_notice_task,
     send_proposal_received_email_task,
     send_proposal_rejected_email_task,
+    send_proposal_withdrawn_by_team_email_task,
     send_session_cancelled_email_task,
     send_session_restored_email_task,
     send_withdrawal_confirmation_email_task,
@@ -992,8 +994,131 @@ def submit_proposal(presenter, session, actor=None):
     return proposal
 
 
-def withdraw_proposal(proposal, actor=None):
-    """The proposer taking it back while nobody has answered.
+def proposal_co_presenters(proposal):
+    """The links of everyone on a proposal with its proposer: those who
+    accepted the invitation to it and have not withdrawn, in the order
+    they were added."""
+    return list(
+        proposal.session.session_presenters.said_yes()
+        .exclude(presenter_id=proposal.presenter_id)
+        .select_related("presenter", "presenter__user")
+    )
+
+
+def next_proposer(proposal, leaving):
+    """Who the proposal passes to when ``leaving`` comes off it: the next
+    person added who can sign in, or None. Someone without an account
+    cannot open, edit or withdraw a proposal, so they are skipped."""
+    for link in proposal_co_presenters(proposal):
+        if link.presenter_id != leaving.pk and link.presenter.user_id:
+            return link.presenter
+    return None
+
+
+def withdraw_from_proposal(proposal, presenter, actor=None, message=""):
+    """One speaker comes off a proposal nobody has answered. Returns the
+    activity entry.
+
+    While someone else is on it the proposal stays: the speaker's link is
+    flagged (``withdrew_at``, ``withdrawal_message``), which closes the
+    proposal to them, and when they were the proposer it passes to the
+    next person added (``next_proposer``), who holds it for the cap and
+    for the answer. With nobody left to hold it, the whole proposal is
+    withdrawn (``withdraw_proposal``), and it stays theirs to send again.
+
+    Either way the team is emailed with ``message``.
+    """
+    session = proposal.session
+    with transaction.atomic():
+        _lock_session(session)
+        proposal.refresh_from_db()
+        if not proposal.is_pending:
+            raise ProposalError("That proposal has already been answered.")
+        is_proposer = proposal.presenter_id == presenter.pk
+        link = session.session_presenters.filter(presenter=presenter).first()
+        on_it = is_proposer or (
+            link is not None
+            and (link.agreed_at or link.confirmed_at)
+            and not link.has_withdrawn
+        )
+        if not on_it:
+            raise ProposalError("You are not on this proposal.")
+        others = [
+            other.presenter
+            for other in proposal_co_presenters(proposal)
+            if other.presenter_id != presenter.pk
+        ]
+        if not is_proposer:
+            others.insert(0, proposal.presenter)
+        heir = next_proposer(proposal, presenter) if is_proposer else None
+        withdrawn = is_proposer and heir is None
+        if withdrawn:
+            withdraw_proposal(proposal, actor=actor)
+        else:
+            now = timezone.now()
+            if link is not None:
+                # A proposer never accepted an invitation to their own
+                # proposal. They did say yes to it, which is what an
+                # organizer putting them back needs to find.
+                link.agreed_at = link.agreed_at or proposal.submitted_at
+                link.withdrew_at = now
+                link.withdrawal_message = message
+                link.save(
+                    update_fields=["agreed_at", "withdrew_at", "withdrawal_message"]
+                )
+            if heir is not None:
+                proposal.presenter = heir
+                proposal.save(update_fields=["presenter", "modified_date"])
+        entry = ActivityLog.record(
+            proposal.conference,
+            "proposal.presenter_withdrew",
+            target=session,
+            actor=actor,
+            message=message,
+            presenter_id=presenter.pk,
+            proposal_id=proposal.pk,
+            withdrawn=withdrawn,
+            new_proposer_id=heir.pk if heir else None,
+            # Who was left at that moment: the team's notice names them,
+            # whenever it is sent.
+            remaining_presenter_ids=[other.pk for other in others],
+        )
+        transaction.on_commit(
+            lambda: enqueue(
+                send_proposal_presenter_withdrew_notice_task,
+                proposal.pk,
+                presenter.pk,
+                entry.pk,
+            )
+        )
+    return entry
+
+
+def withdraw_proposal_for_everyone(proposal, actor=None):
+    """An organizer withdraws a whole proposal, as a speaker who came off
+    it may ask in their note. Everyone still on it is emailed, and any of
+    them can send it again."""
+    with transaction.atomic():
+        _lock_session(proposal.session)
+        proposal.refresh_from_db()
+        told = [proposal.presenter] + [
+            link.presenter for link in proposal_co_presenters(proposal)
+        ]
+        withdraw_proposal(proposal, actor=actor, by_the_team=True)
+        for presenter in told:
+            transaction.on_commit(
+                lambda presenter_id=presenter.pk: enqueue(
+                    send_proposal_withdrawn_by_team_email_task,
+                    proposal.pk,
+                    presenter_id,
+                )
+            )
+    return proposal
+
+
+def withdraw_proposal(proposal, actor=None, by_the_team=False):
+    """The whole proposal taken back while nobody has answered: by its
+    last speaker, or by an organizer for everyone on it.
 
     The rows stay. Someone who withdraws often means "not like this"
     rather than "forget it": keeping the proposal lets them edit what
@@ -1014,28 +1139,48 @@ def withdraw_proposal(proposal, actor=None):
             message=proposal.session.title,
             presenter_id=proposal.presenter_id,
             proposal_id=proposal.pk,
+            by_the_team=by_the_team,
         )
     return proposal
 
 
-def resubmit_proposal(proposal, actor=None):
+def resubmit_proposal(proposal, actor=None, presenter=None):
     """Send a withdrawn proposal back for an answer.
 
     It counts as a new arrival: the submitted date moves, the cap applies
     again, and the organizers hear about it the way they do for any
     proposal.
+
+    Any speaker who was on it can send it (``presenter``, the proposer when
+    not given). It comes back with only the sender on it, as its proposer:
+    everyone else is flagged as having come off it, for an organizer to
+    put back.
     """
     if not proposal.is_withdrawn:
         raise ProposalError("Only a withdrawn proposal can be sent again.")
-    presenter = proposal.presenter
+    presenter = presenter or proposal.presenter
     with transaction.atomic():
+        _lock_session(proposal.session)
         _refuse_when_full(presenter, "Withdraw one to send this again.")
+        now = timezone.now()
+        for link in proposal.session.session_presenters.all():
+            if link.presenter_id == presenter.pk:
+                link.withdrew_at = None
+                link.withdrawal_message = ""
+            elif link.presenter_id == proposal.presenter_id or link.agreed_at:
+                link.agreed_at = link.agreed_at or proposal.submitted_at
+                link.withdrew_at = link.withdrew_at or now
+            else:
+                continue
+            link.save(update_fields=["agreed_at", "withdrew_at", "withdrawal_message"])
+        proposal.presenter = presenter
         proposal.decision = ProposalDecision.PENDING
         proposal.decided_at = None
         proposal.decided_by = None
         proposal.submitted_at = timezone.now()
         proposal.save(
             update_fields=[
+                "presenter",
                 "decision",
                 "decided_at",
                 "decided_by",

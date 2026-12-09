@@ -134,6 +134,17 @@ The organizers review proposals and answer each one by email.
   organizers' list of proposals shows only its title, your name and when
   you withdrew it.
 
+**Withdrawing when you are not the only speaker.** **Withdraw** opens a
+page that says what will happen, with room for a message to the team.
+While someone else is on the proposal, only you come off it and the
+proposal keeps waiting for its answer; if you sent it, it passes to the
+next speaker who was added. If you want the whole proposal withdrawn, say
+so in the message and the team will withdraw it. When you are the last
+speaker on it, the proposal is withdrawn. Either way the organizing team
+is emailed. Any speaker who was on a withdrawn proposal can send it again;
+it goes back with only the sender on it, and the team can put the others
+back.
+
 ## Flow 2: we invite you
 
 Use this flow if an organizer invited you. You will get an email whose subject
@@ -179,8 +190,8 @@ a dashboard and a checklist, once the team accepts your proposal.
 **If the session you are invited to is still a proposal**, accepting puts
 you on the proposal with whoever proposed it and opens it for you. You can
 read it and edit it while it waits for an answer, and it stays under
-**My proposals**. Withdrawing it and sending it again are for the person
-who proposed it. You become a speaker if the team accepts it.
+**My proposals**, where you can also withdraw from it. You become a speaker
+if the team accepts it.
 
 ### Signing in later
 
@@ -220,8 +231,8 @@ Once you are on the program, the **Speaking** menu opens your speaker area.
   you co-present, and where they stand. Each one says who sent it. A proposal
   you were added to opens for you once you have accepted the invitation to
   it. From then on you can read it, and edit it while it is waiting for an
-  answer; withdrawing it and sending it again are for the person who sent
-  it. Until you accept, and after you withdraw from the session, the
+  answer, and withdraw from it. Until you accept, and after you withdraw
+  from it while it is still waiting, the
   proposal is not on this list, and a link to it brings you back here with a
   note saying why.
 - **Speaker guide:** the guide for your kind of session. Open it, then tick the
