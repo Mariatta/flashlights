@@ -1315,6 +1315,32 @@ class TestTheProposalPage:
         assert content.count(f'href="{MINE}"') >= 2
 
     @pytest.mark.parametrize("page", ["my_sessions", "my_dashboard"])
+    def test_a_left_proposal_of_another_edition_says_so(
+        self, client, conference, enabled, page
+    ):
+        """My proposals lists the active edition only, so a link there
+        would lead nowhere for a proposal they are no longer on."""
+        upcoming = Conference.objects.create(year=2099, name="Next", slug="2099")
+        make_settings(upcoming, proposals_open=True)
+        ada = make_presenter(upcoming, display_name="Ada")
+        user = User.objects.create_user(username="bea", email="bea@example.com")
+        bea = make_presenter(upcoming, display_name="Bea", user=user)
+        add_presenter(make_session(upcoming, title="The real one"), bea, True)
+        asked_for = make_session(upcoming, title="The asked-for one")
+        add_presenter(asked_for, ada)
+        link = add_presenter(asked_for, bea)
+        submit_proposal(ada, asked_for)
+        link.withdrew_at = link.creation_date
+        link.save()
+        client.force_login(user)
+        response = client.get(reverse(f"speakers:{page}"))
+        assert response.context["conference"] == upcoming
+        content = response.content.decode()
+        assert "The asked-for one" in content
+        assert "You are no longer presenting this proposal." in content
+        assert "See the proposal" not in content
+
+    @pytest.mark.parametrize("page", ["my_sessions", "my_dashboard"])
     def test_the_links_cost_no_query_per_proposal(
         self, client, conference, speaker, page
     ):

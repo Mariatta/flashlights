@@ -1385,21 +1385,23 @@ def _proposal_links(request, conference):
     ``open_proposal_ids``: the proposals whose own page opens for this
     reader. That page looks a proposal up in the active edition, so a
     proposal of another edition is not among them and its row links to My
-    proposals instead. ``left_proposal_ids``: the ones in the active
-    edition the reader was on and has left, by declining or withdrawing.
-    Nothing opens for those, so their row says so and links nowhere. Two
-    queries."""
-    active = active_edition(request)
-    if active is None or active.pk != conference.pk:
-        return {"open_proposal_ids": set(), "left_proposal_ids": set()}
-    proposals = Proposal.objects.filter(conference=active)
-    still_open = set(proposals.presented_by(request.user).values_list("pk", flat=True))
+    proposals instead. ``left_proposal_ids``: the ones the reader was on
+    and has left, by declining or withdrawing, in whichever edition the
+    pages are showing. Nothing opens for those, so their row says so and
+    links nowhere. Two queries."""
+    proposals = Proposal.objects.filter(conference=conference)
+    still_on = set(proposals.presented_by(request.user).values_list("pk", flat=True))
     linked = set(
         proposals.filter(
             session__session_presenters__presenter__user=request.user
         ).values_list("pk", flat=True)
     )
-    return {"open_proposal_ids": still_open, "left_proposal_ids": linked - still_open}
+    active = active_edition(request)
+    is_active = active is not None and active.pk == conference.pk
+    return {
+        "open_proposal_ids": still_on if is_active else set(),
+        "left_proposal_ids": linked - still_on,
+    }
 
 
 def _speaker_checklist(presenter, as_of):
