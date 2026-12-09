@@ -4019,12 +4019,11 @@ class ProposalEditView(ProposalActionMixin, TemplateView):
             )
         with transaction.atomic():
             # One save at a time per proposal: the second of two reads the
-            # version the first one left. The session's row too, which an
-            # organizer's save writes.
+            # version the first one left. The session's row first, as an
+            # approval or a decline takes them, then the proposal's.
+            session = Session.objects.select_for_update().get(pk=proposal.session_id)
             current = Proposal.objects.select_for_update().get(pk=proposal.pk)
-            current.session = Session.objects.select_for_update().get(
-                pk=current.session_id
-            )
+            current.session = session
             stale = self.changed_since(current)
             if stale:
                 messages.warning(request, stale)
