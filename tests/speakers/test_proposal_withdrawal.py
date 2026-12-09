@@ -258,7 +258,8 @@ class TestTheProposerWithdraws:
         assert link_of(proposal, ada).withdrew_at is None
         assert Proposal.objects.presented_by(ada.user).exists()
         assert (
-            "The proposal is withdrawn: nobody else was on it." in mail.outbox[0].body
+            "The proposal is withdrawn: nobody else could hold it."
+            in mail.outbox[0].body
         )
         assert "Not this year." in mail.outbox[0].body
 
@@ -328,6 +329,12 @@ class TestThePage:
         assert response.redirect_chain == [(url("detail", proposal), 302)]
         assert "already been answered" in response.content.decode()
 
+    def test_a_withdrawn_one_says_so(self, client, proposal, bea):
+        withdraw_proposal(proposal)
+        client.force_login(bea.user)
+        response = client.get(url("withdraw", proposal), follow=True)
+        assert "That proposal is already withdrawn." in response.content.decode()
+
     def test_posting_takes_them_off_and_tells_the_team(self, client, proposal, bea):
         client.force_login(bea.user)
         mail.outbox.clear()
@@ -394,6 +401,30 @@ class TestOrganizers:
             reverse("speakers:proposal_withdraw_for_everyone", args=[proposal.pk])
             in content
         )
+
+    def test_putting_them_back_says_proposal(self, client, proposal, bea, organizer):
+        withdraw_from_proposal(proposal, bea)
+        client.force_login(organizer)
+        session = proposal.session
+        response = client.post(
+            reverse(
+                "speakers:session_undo_withdrawal",
+                args=[session.slug, link_of(proposal, bea).pk],
+            ),
+            follow=True,
+        )
+        assert "Bea is back on the proposal." in response.content.decode()
+        assert Proposal.objects.presented_by(bea.user).exists()
+
+    def test_a_withdrawn_proposal_does_not_offer_to_withdraw_it(
+        self, client, proposal, bea, organizer
+    ):
+        withdraw_from_proposal(proposal, bea)
+        withdraw_proposal_for_everyone(proposal)
+        client.force_login(organizer)
+        content = client.get(proposal.session.get_absolute_url()).content.decode()
+        assert "Bea withdrew from this proposal" in content
+        assert "you can do that below" not in content
 
     def test_withdrawing_it_tells_everyone_still_on_it(
         self, client, conference, proposal, ada, bea, organizer

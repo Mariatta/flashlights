@@ -6,7 +6,7 @@
 
 - **{{ title }}** ({{ session.kind.name }})
 {% if withdrawn %}
-- **The proposal is withdrawn**: nobody else was on it.
+- **The proposal is withdrawn**: nobody else could hold it.
 {% elif new_proposer %}
 - **The proposal is still waiting for an answer**, and it is now {{ new_proposer }}'s.
 {% else %}

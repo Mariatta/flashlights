@@ -1132,7 +1132,8 @@ class SessionUndoWithdrawalView(OrganizerSessionActionMixin, View):
         else:
             messages.success(
                 request,
-                f"{link.presenter.display_name} is back on the session. "
+                f"{link.presenter.display_name} is back on the "
+                f"{'proposal' if session.is_a_proposal else 'session'}. "
                 "They are not emailed about it: let them know.",
             )
         return redirect(session.get_absolute_url())
@@ -3740,8 +3741,7 @@ class MyProposalsView(LoginRequiredMixin, ProposalsOpenMixin, TemplateView):
             .order_by("-submitted_at", "-id")
         )
         for proposal in proposals:
-            # The row says whose it is, and only the proposer is offered
-            # withdrawing and sending again.
+            # The row says whose it is.
             proposal.sent_by_me = proposal.presenter.user_id == user.pk
         context.update(
             {
@@ -3968,7 +3968,14 @@ class ProposalWithdrawView(ProposalActionMixin, View):
     def get(self, request, pk):
         proposal = self.get_presented_proposal()
         if not proposal.is_pending:
-            messages.error(request, "That proposal has already been answered.")
+            messages.error(
+                request,
+                (
+                    "That proposal is already withdrawn."
+                    if proposal.is_withdrawn
+                    else "That proposal has already been answered."
+                ),
+            )
             return redirect("speakers:proposal_detail", pk=proposal.pk)
         return self.render(proposal, ProposalWithdrawForm())
 

@@ -151,7 +151,7 @@ for community apps is marked **Breaking**.
   now opens a page that says what will happen, with room for a message
   to the team. While someone else is on the proposal only that speaker
   comes off it; when the proposer leaves, the proposal passes to the
-  next speaker added; the last speaker to leave withdraws it. The team
+  next speaker added who has an account; the last speaker to leave withdraws it. The team
   is emailed each time, with the message. The organizers' proposals page
   and the proposal's page show who withdrew and what they wrote, and
   whoever runs the program can withdraw the whole proposal from its

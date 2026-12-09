@@ -139,7 +139,10 @@ open the tab their target lives in.
                     <p class="text-body-secondary mt-2 mb-0 small">
                         {% if session.is_a_proposal %}
                             {% if perms.speakers.manage_program %}
-                                {% blocktranslate with who=link.presenter.display_name %}Remove {{ who }} from it, or put them back if they are on it after all. If they asked for the whole proposal to be withdrawn, you can do that below.{% endblocktranslate %}
+                                {% blocktranslate with who=link.presenter.display_name %}Remove {{ who }} from it, or put them back if they are on it after all.{% endblocktranslate %}
+                                {% if proposal.is_pending %}
+                                    {% trans "If they asked for the whole proposal to be withdrawn, you can do that below." %}
+                                {% endif %}
                             {% endif %}
                         {% elif has_active_speaker %}
                             {% trans "This session still has an active speaker, so it is still on the schedule." %}
