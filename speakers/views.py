@@ -306,7 +306,9 @@ class InvitationView(SpeakerModuleRequiredMixin, View):
                 "you are signed in.",
             )
             proposal = getattr(invitation.session, "proposal", None)
-            if proposal is None:
+            # The proposal's page is the active edition's: an invitation
+            # answered after the active edition changed goes home.
+            if proposal is None or invitation.conference != Conference.get_active():
                 return redirect("index")
             # A new account is stopped at the agreements first.
             target = reverse("speakers:proposal_detail", args=[proposal.pk])

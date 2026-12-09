@@ -13,6 +13,7 @@ from django.core import mail
 from django.urls import reverse
 from django.utils import timezone
 
+from portal.models import Conference
 from speakers.checklists import apply_new_template_item
 from speakers.constants import ChecklistScope, DueAnchor, ItemOwner, SessionStatus
 from speakers.editions import speaker_edition
@@ -145,6 +146,21 @@ class TestAgreeingToAProposal:
         detail = reverse("speakers:proposal_detail", args=[proposal.pk])
         assert response.redirect_chain[-1][0] == detail
         assert response.status_code == 200
+
+    def test_an_edition_that_is_no_longer_the_active_one_goes_home(
+        self, client, conference, proposal, bea, invited
+    ):
+        """The proposal's page looks it up in the active edition, so a link
+        to it would be a 404 right after the thanks. The invitation still
+        opens when its edition comes after the active one."""
+        Conference.objects.update(is_active=False)
+        Conference.objects.create(
+            year=conference.year - 1, name="Before", slug="before", is_active=True
+        )
+        token = invitation_url(invited).rsplit("/invitations/", 1)[1]
+        response = client.post(reverse("speakers:invitation", args=[token.strip("/")]))
+        assert response["Location"] == reverse("index")
+        assert link_of(proposal, bea).agreed_at is not None
 
     def test_a_proposed_session_nobody_sent_goes_home(self, client, conference, bea):
         """A session an organizer marked as proposed has no proposal page."""
