@@ -148,8 +148,10 @@ class SessionPresenterQuerySet(models.QuerySet):
         Wider than ``still_speaking``: someone added who has not answered
         yet is still on it. Declining leaves the link in place and only
         stamps the invitation, so the invitation that covers the session
-        is read here: the latest one to the session itself, and only when
-        there is none, the latest one to the edition in general. An
+        is read here: the one to the session itself that was sent last,
+        and only when there is none, the one to the edition in general
+        that was sent last. Sent, not created: sending an older invitation
+        again is the latest word from the team. An
         invitation to the edition for something else says nothing about a
         session they were asked about by name, and a cancelled invitation
         says nothing at all. Sending an invitation again clears its
@@ -160,7 +162,7 @@ class SessionPresenterQuerySet(models.QuerySet):
 
         invitations = Invitation.objects.filter(
             presenter=models.OuterRef("presenter"), cancelled_at__isnull=True
-        ).order_by("-creation_date", "-id")
+        ).order_by(models.F("sent_at").desc(nulls_last=True), "-creation_date", "-id")
         to_the_session = invitations.filter(session=models.OuterRef("session"))
         to_the_edition = invitations.filter(session__isnull=True)
         return (

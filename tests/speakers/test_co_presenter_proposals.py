@@ -437,6 +437,16 @@ class TestSomeoneWhoLeft:
         client.force_login(bea.user)
         assert client.get(url("detail", proposal)).status_code == 200
 
+    def test_an_older_invitation_sent_again_opens_it_again(self, client, proposal, bea):
+        """Two invitations to the session: the one sent last decides, not
+        the one made last."""
+        older = make_invitation(bea, proposal.session)
+        decline_invitation(make_invitation(bea, proposal.session))
+        self.assert_closed_to(client, proposal, bea)
+        older.issue_token()
+        older.save()
+        assert client.get(url("detail", proposal)).status_code == 200
+
     def test_a_later_general_invitation_does_not_reopen_it(self, client, proposal, bea):
         """She said no to this session; being asked to the edition for
         something else afterwards is not an answer about it."""
