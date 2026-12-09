@@ -889,12 +889,17 @@ def proposals_open(conference):
     """Whether this edition is taking proposals at all: the speaker module
     is on and the switch is on.
 
-    The one definition. The landing page shows a visitor the "Propose a
-    session" button on this, the hubs and the Organize rail read it for
-    members, and the propose view refuses on it, so a condition added here
-    (a closing date, say) reaches all of them.
+    The one definition, in ``_call_is_open``. The landing page shows a
+    visitor the "Propose a session" button on this; the hubs, the Organize
+    rail and the propose view ask ``may_propose`` for a member, which reads
+    the same test, so a condition added there (a closing date, say) reaches
+    all of them.
     """
-    settings_row = SpeakerSettings.objects.filter(conference=conference).first()
+    return _call_is_open(SpeakerSettings.objects.filter(conference=conference).first())
+
+
+def _call_is_open(settings_row):
+    """The test itself, for the two readers that each hold the row."""
     return bool(
         settings_row
         and settings_row.speaker_module_enabled
@@ -912,12 +917,12 @@ def may_propose(conference, user):
     only while the call is closed.
     """
     settings_row = SpeakerSettings.objects.filter(conference=conference).first()
-    if settings_row is None or not settings_row.speaker_module_enabled:
-        return False
-    if settings_row.proposals_open:
+    if _call_is_open(settings_row):
         return True
-    return (
-        user.is_authenticated
+    return bool(
+        settings_row
+        and settings_row.speaker_module_enabled
+        and user.is_authenticated
         and Invitation.objects.filter(
             conference=conference,
             session__isnull=True,

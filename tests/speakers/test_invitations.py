@@ -462,6 +462,11 @@ class TestAcceptInvitation:
         # One settings row and one invitation, on every signed-in page.
         with django_assert_num_queries(2):
             assert may_propose(conference, user)
+        # And the row alone while the call is open.
+        enabled.proposals_open = True
+        enabled.save()
+        with django_assert_num_queries(1):
+            assert may_propose(conference, other)
 
     def test_a_general_acceptance_from_before_is_not_an_invitation_to_propose(
         self, conference, enabled
