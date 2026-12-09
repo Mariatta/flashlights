@@ -84,6 +84,13 @@ class PortalProfileUpdate(AffiliationFormsetMixin, UpdateView):
             return redirect("portal_account:index")
         return super(PortalProfileUpdate, self).get(request, *args, **kwargs)
 
+    def get_success_url(self):
+        # A visit the agreements page stopped, and then sent here for a
+        # name, goes on to where it was heading.
+        return self.request.session.pop(agreements.AFTER_KEY, None) or str(
+            self.success_url
+        )
+
     def get_form_kwargs(self):
         kwargs = super(PortalProfileUpdate, self).get_form_kwargs()
         kwargs.update({"user": self.request.user})

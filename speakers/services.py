@@ -286,7 +286,8 @@ def accept_invitation(invitation):
             # On commit, as below. The account, and where to propose: the
             # form is the active edition's, so an invitation to an edition
             # still being planned has no form to point to yet.
-            taking = invitation.conference_id == Conference.get_active().pk
+            active = Conference.get_active()
+            taking = active is not None and invitation.conference_id == active.pk
             transaction.on_commit(
                 lambda: enqueue(send_acceptance_email_task, invitation.pk, taking)
             )

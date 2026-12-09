@@ -47,13 +47,7 @@
             </button>
         </form>
         <p class="text-secondary small mt-3">
-            {% if invitation.session.is_a_proposal %}
-                {% blocktranslate with email=invitation.presenter.email %}This session is a proposal the team has not accepted yet. Accepting signs you in as {{ email }} and puts you on the proposal; you become a speaker only if it is accepted.{% endblocktranslate %}
-            {% elif not invitation.session %}
-                {% blocktranslate with email=invitation.presenter.email %}This is an invitation to propose a session. Accepting signs you in as {{ email }} and creates your account if you don't have one yet; you are on the program once a session of yours is accepted.{% endblocktranslate %}
-            {% else %}
-                {% blocktranslate with email=invitation.presenter.email %}Accepting signs you in as {{ email }} and creates your speaker account if you don't have one yet.{% endblocktranslate %}
-            {% endif %}
+            {% blocktranslate with email=invitation.presenter.email %}Accepting signs you in as {{ email }} and creates your account if you don't have one yet.{% endblocktranslate %}
         </p>
     </div>
 {% endblock content %}

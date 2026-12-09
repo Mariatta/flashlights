@@ -90,7 +90,7 @@
                     {% endif %}
                     {% if accepted and awaiting %}
                         <div class="small text-warning-emphasis mt-2">
-                            {% blocktranslate count n=awaiting|length %}On {{ n }} session they have not said yes to: invite them to it.{% plural %}On {{ n }} sessions they have not said yes to: invite them to each.{% endblocktranslate %}
+                            {% blocktranslate count n=awaiting|length %}{{ n }} session still needs their acceptance.{% plural %}{{ n }} sessions still need their acceptance.{% endblocktranslate %}
                         </div>
                     {% endif %}
                     {% if perms.speakers.manage_program %}

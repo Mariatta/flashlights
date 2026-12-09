@@ -945,8 +945,8 @@ class TestInviteFromPresenterPage:
         invitation.save()
         content = client.get(ada.get_absolute_url()).content.decode()
         assert "Accepted on" in content and "Last invitation sent" in content
-        # They are on a session they never said yes to, so the form stays.
-        assert "they have not said yes to" in content
+        # They are on a session they never accepted, so the form stays.
+        assert "1 session still needs their acceptance." in content
 
     def test_opened_shown(self, client, organizer, presenters):
         ada = presenters["ada"]
@@ -1078,8 +1078,28 @@ class TestInviteFromPresenterPage:
         assert "Accepted on" in page and url not in page
         add_presenter(make_session(theirs.conference, title="Another"), ada)
         page = client.get(ada.get_absolute_url()).content.decode()
-        assert "On 1 session they have not said yes to: invite them to it." in page
+        assert "1 session still needs their acceptance." in page
         assert url in page
+
+    def test_the_list_says_what_an_acceptance_was_to(
+        self, client, organizer, presenters
+    ):
+        """Only a yes to a session on the program reads "Accepted"."""
+        ada, grace = presenters["ada"], presenters["grace"]
+        general = make_invitation(grace, None)
+        send_invitation(general)
+        accept_invitation(general)
+        proposed = make_session(presenters["session"].conference, title="An idea")
+        add_presenter(proposed, grace)
+        submit_proposal(grace, proposed)
+        add_presenter(proposed, ada)
+        invitation = make_invitation(ada, proposed)
+        send_invitation(invitation)
+        accept_invitation(invitation)
+        client.force_login(organizer)
+        page = client.get(LIST).content.decode()
+        assert "Invited to propose" in page and "On a proposal" in page
+        assert ">Accepted<" not in page
 
     def test_their_own_proposal_and_a_cancelled_session_are_not_owed_one(
         self, client, organizer, presenters
@@ -1097,7 +1117,7 @@ class TestInviteFromPresenterPage:
         client.force_login(organizer)
         page = client.get(ada.get_absolute_url()).content.decode()
         assert "Accepted on" in page
-        assert "they have not said yes to" not in page
+        assert "their acceptance" not in page
 
     def test_rejects_a_session_from_another_edition(
         self, client, organizer, presenters

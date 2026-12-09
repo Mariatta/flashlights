@@ -15,6 +15,7 @@ from django.core import mail
 from django.urls import reverse
 from pytest_django.asserts import assertRedirects
 
+from portal_account import agreements
 from portal_account.agreements import (
     AGREED_KEY,
     MAX_TRIES,
@@ -23,6 +24,7 @@ from portal_account.agreements import (
     has_agreed,
 )
 from portal_account.models import PortalProfile
+from portal_account.views import PortalProfileUpdate
 from speakers.models import Presenter
 from speakers.services import send_invitation
 from tests.speakers.factories import (
@@ -358,3 +360,15 @@ class TestTheFlowsItSitsInFrontOf:
         # The profile row could vanish now and the session would carry on.
         PortalProfile.objects.filter(user=presenter_user).delete()
         assert client.get(reverse("volunteer:index")).status_code == 200
+
+
+class TestWhereAVisitWasHeading:
+    def test_the_name_page_goes_on_there_once(self, rf):
+        """The agreements page sends a nameless account to the profile
+        page; the destination it was keeping is used there."""
+        request = rf.post("/")
+        request.session = {agreements.AFTER_KEY: "/speakers/propose/"}
+        view = PortalProfileUpdate()
+        view.request = request
+        assert view.get_success_url() == "/speakers/propose/"
+        assert view.get_success_url() == reverse("portal_account:index")

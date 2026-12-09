@@ -109,7 +109,8 @@ class TestAgreeingToAProposal:
         assert note.subject.endswith("You are on the proposal: Pairing on tests")
         assert note.to == ["bea@example.com"]
         assert "proposed by Ada" in note.body
-        assert "nobody is a speaker on it unless the team accepts it" in note.body
+        assert "Thank you for accepting the invitation" in note.body
+        assert "The team has yet to decide on it." in note.body
 
     def test_the_page_says_so_and_sends_them_home(self, client, proposal, bea, invited):
         token = invitation_url(invited).rsplit("/invitations/", 1)[1]
@@ -233,35 +234,6 @@ class TestTheirChecklistStartsAtTheApproval:
             for item in ChecklistItem.objects.filter(title="A new general line")
         }
         assert due["Bea"] == due["Ada"]
-
-
-@pytest.mark.django_db
-class TestTheInvitationSaysWhatAcceptingMeans:
-    def test_the_email_and_the_page_say_it_is_a_proposal(
-        self, client, proposal, bea, django_capture_on_commit_callbacks
-    ):
-        invitation = make_invitation(bea, proposal.session)
-        mail.outbox.clear()
-        with django_capture_on_commit_callbacks(execute=True):
-            send_invitation(invitation)
-        assert "you become a speaker only if the proposal is accepted" in (
-            mail.outbox[0].body
-        )
-        token = invitation_url(invitation).rsplit("/invitations/", 1)[1]
-        page = client.get(reverse("speakers:invitation", args=[token.strip("/")]))
-        assert "you become a speaker only if it is accepted" in page.content.decode()
-
-    def test_an_invitation_to_a_session_on_the_program_reads_as_before(
-        self, client, conference, bea, django_capture_on_commit_callbacks
-    ):
-        invitation = make_invitation(bea, make_session(conference, title="In"))
-        mail.outbox.clear()
-        with django_capture_on_commit_callbacks(execute=True):
-            send_invitation(invitation)
-        assert "Accept to create your speaker account" in mail.outbox[0].body
-        token = invitation_url(invitation).rsplit("/invitations/", 1)[1]
-        page = client.get(reverse("speakers:invitation", args=[token.strip("/")]))
-        assert "creates your speaker account" in page.content.decode()
 
 
 @pytest.mark.django_db

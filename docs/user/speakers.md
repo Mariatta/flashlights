@@ -150,7 +150,7 @@ search for the words rather than the start of the line.
 2. The invitation page shows what you are being invited to: the type of
    session, its title, and the organizer's note. Choose **Accept the
    invitation**, or **Decline** if you cannot make it.
-   Accepting signs you in and creates your speaker account if you do not have
+   Accepting signs you in and creates your account if you do not have
    one yet, so you do not need a password to start.
 3. On the **Welcome** page:
     - check your **username**, **first name** and **last name**, and add your

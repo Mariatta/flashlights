@@ -176,15 +176,24 @@ def session_list(record):
     )
 
 
-def invitation_badge(invitation):
+def invitation_badge(invitation, links=()):
+    """Where the presenter's newest invitation stands. An accepted one says
+    what the yes was to: only a session on the program reads "Accepted"."""
     if invitation is None:
         return EMPTY_CELL
     status = invitation.status
-    return format_html(
-        '<span class="badge {}">{}</span>',
-        INVITATION_BADGE_CLASSES[status],
-        status.label,
-    )
+    css, label = INVITATION_BADGE_CLASSES[status], status.label
+    if status == InvitationStatus.ACCEPTED:
+        if invitation.session_id is None and not invitation.made_speaker:
+            css, label = "text-bg-light border", "Invited to propose"
+        elif any(
+            link.session_id == invitation.session_id
+            and link.agreed_at
+            and not link.confirmed_at
+            for link in links
+        ):
+            css, label = "text-bg-light border", "On a proposal"
+    return format_html('<span class="badge {}">{}</span>', css, label)
 
 
 class PresenterTable(tables.Table):
@@ -221,7 +230,7 @@ class PresenterTable(tables.Table):
         return session_list(record)
 
     def render_invitation(self, record):
-        return invitation_badge(record.latest_invitation)
+        return invitation_badge(record.latest_invitation, record.session_links)
 
     def render_liaison(self, value):
         return value.get_full_name() or value.username
@@ -308,7 +317,7 @@ class PresenterDataTable(tables.Table):
         return session_list(record)
 
     def render_invitation(self, record):
-        return invitation_badge(record.latest_invitation)
+        return invitation_badge(record.latest_invitation, record.session_links)
 
     def render_liaison(self, value):
         return value.get_full_name() or value.username

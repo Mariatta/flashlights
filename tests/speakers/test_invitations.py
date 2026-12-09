@@ -423,7 +423,7 @@ class TestAcceptInvitation:
         (message,) = mail.outbox
         assert message.subject.endswith(f"Your account for {conference.name} is ready")
         assert reverse("speakers:propose") in message.body
-        assert "You are on the program once yours is accepted" in message.body
+        assert "The team reads every proposal" in message.body
         # Sent once.
         assert "already sent" in send_acceptance_email_task(invitation.pk, True)
 
@@ -482,9 +482,7 @@ class TestAcceptInvitation:
         invitation = make_invitation(make_presenter(conference))
         send_invitation(invitation)
         url = reverse("speakers:invitation", args=[signed_invitation_token(invitation)])
-        assert "This is an invitation to propose a session" in (
-            client.get(url).content.decode()
-        )
+        assert "creates your account" in client.get(url).content.decode()
         response = client.post(url, {"action": "accept"}, follow=True)
         assert response.redirect_chain == [(reverse("speakers:propose"), 302)]
         assert [t.name for t in response.templates][0] == "speakers/propose.html"
@@ -533,6 +531,17 @@ class TestAcceptInvitation:
         assert reverse("speakers:propose") not in message.body
         assert "The team will be in touch about your session." in message.body
 
+    def test_accepting_with_no_active_edition_still_works(
+        self, conference, enabled, django_capture_on_commit_callbacks
+    ):
+        invitation = make_invitation(make_presenter(conference))
+        send_invitation(invitation)
+        Conference.objects.update(is_active=False)
+        mail.outbox.clear()
+        with django_capture_on_commit_callbacks(execute=True):
+            accept_invitation(invitation)
+        assert reverse("speakers:propose") not in mail.outbox[0].body
+
     def test_the_general_invitation_email_asks_for_a_proposal(
         self, conference, enabled, send
     ):
@@ -541,7 +550,7 @@ class TestAcceptInvitation:
         send(invitation)
         body = mail.outbox[0].body
         assert "We would love for you to propose a session" in body
-        assert "you are on the program once yours is accepted" in body
+        assert "Accept the invitation to create your account." in body
 
     def test_already_confirmed_session_untouched(self, conference, enabled):
         session = make_session(conference, kind="OPENING")

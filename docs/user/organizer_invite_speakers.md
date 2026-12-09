@@ -31,8 +31,7 @@ to chase.
 Inviting someone to a session that is still a proposal works differently,
 because nobody is on the program until you approve it. Accepting puts them on
 the proposal and nothing more: no checklist, no welcome email, and they are
-not a speaker yet. They get a short email saying they are on the proposal and
-that it is not on the program unless the team accepts it.
+not a speaker yet. They get a short email saying they are on the proposal.
 
 **An invitation to the event in general is an invitation to propose a
 session.** Accepting it gives the person an account and takes them to the
@@ -111,7 +110,9 @@ invitation:
 | **Not sent** | The invitation exists but has not gone out yet. |
 | **Sent** | The email went out and has not been opened. |
 | **Opened** | The speaker opened the invitation page. |
-| **Accepted** | They accepted. For a session on the program, they are confirmed on it and their checklist exists. For a proposal, they are on the proposal. For the event in general, they have an account and can propose a session. |
+| **Accepted** | They accepted an invitation to a session on the program: they are confirmed on it and their checklist exists. |
+| **On a proposal** | They accepted an invitation to a session that is still a proposal. |
+| **Invited to propose** | They accepted an invitation to the event in general: they have an account and can propose a session. |
 | **Declined** | They declined. Nothing else happens; the session stays as it was. |
 | **Expired** | The link is valid for 14 days and nobody used it. |
 | **Cancelled** | You cancelled it. |

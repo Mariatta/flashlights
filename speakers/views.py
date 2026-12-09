@@ -289,9 +289,9 @@ class InvitationView(SpeakerModuleRequiredMixin, View):
         if invitation.session is not None and invitation.session.is_a_proposal:
             messages.success(
                 request,
-                f"Thanks, {invitation.presenter.display_name}. You are on the "
-                f"proposal “{invitation.session.title}”, and you are signed "
-                "in. It is not on the program unless the team accepts it.",
+                f"Thanks for accepting, {invitation.presenter.display_name}. "
+                f"You are on the proposal “{invitation.session.title}”, and "
+                "you are signed in.",
             )
             return redirect("index")
         if invitation.session is None:
@@ -300,10 +300,10 @@ class InvitationView(SpeakerModuleRequiredMixin, View):
             # active edition's, so an invitation to an edition still being
             # planned goes home.
             note = (
-                f"Thanks, {invitation.presenter.display_name}. Your account "
-                "is ready and you are signed in."
+                f"Thanks for accepting, {invitation.presenter.display_name}. "
+                "Your account is ready and you are signed in."
             )
-            if invitation.conference_id != Conference.get_active().pk:
+            if invitation.conference != Conference.get_active():
                 messages.success(request, note)
                 return redirect("index")
             messages.success(
