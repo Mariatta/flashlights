@@ -111,9 +111,11 @@ for community apps is marked **Breaking**.
   co-presenters. Every answer carries a badge saying who reads it, the
   ones the reviewers read included. Someone who declined the invitation
   or withdrew from the session cannot open the proposal: an old link
-  takes them to My proposals with a note saying why. Withdrawing and
-  sending again stay with the proposer, and a co-presenter does not read
-  what another speaker answered about themselves.
+  takes them to My proposals with a note saying why. The edit page of a
+  proposal that has been answered no longer shows its form: it goes
+  back to the proposal with a note. Withdrawing and sending again stay
+  with the proposer, and a co-presenter does not read what another
+  speaker answered about themselves.
 
 ## 0.5.1 (2026-11-11)
 

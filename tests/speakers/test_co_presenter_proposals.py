@@ -278,8 +278,15 @@ class TestEditing:
     def test_an_answered_one_is_refused(self, client, conference, proposal, bea):
         reject_proposal(proposal)
         client.force_login(bea.user)
-        response = client.post(url("edit", proposal), edit_data(conference))
-        assert response.status_code == 403
+        for response in (
+            client.get(url("edit", proposal), follow=True),
+            client.post(url("edit", proposal), edit_data(conference), follow=True),
+        ):
+            assert response.redirect_chain == [(url("detail", proposal), 302)]
+            assert (
+                "“Pairing on tests” has been answered, so it can no longer be "
+                "changed here." in response.content.decode()
+            )
         proposal.session.refresh_from_db()
         assert proposal.session.title == "Pairing on tests"
 

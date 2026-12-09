@@ -193,13 +193,15 @@ class TestProposing:
             {"decision": "REJECTED"},
         )
         client.force_login(stranger)
-        assert (
-            client.post(
-                reverse("speakers:proposal_edit", args=[proposal.pk]),
-                {"session-title": "Sneaky rewrite"},
-            ).status_code
-            == 403
-        )
+        detail = reverse("speakers:proposal_detail", args=[proposal.pk])
+        edit = reverse("speakers:proposal_edit", args=[proposal.pk])
+        for response in (
+            client.get(edit),
+            client.post(edit, {"session-title": "Sneaky rewrite"}),
+        ):
+            assert response.status_code == 302 and response.url == detail
+        proposal.session.refresh_from_db()
+        assert proposal.session.title != "Sneaky rewrite"
         # Nor is it theirs to withdraw after the answer.
         response = client.post(
             reverse("speakers:proposal_withdraw", args=[proposal.pk]), follow=True

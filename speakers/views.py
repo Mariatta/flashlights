@@ -3829,7 +3829,7 @@ class ProposalEditView(ProposalActionMixin, TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        proposal = self.get_presented_proposal()
+        proposal = kwargs.get("proposal") or self.get_presented_proposal()
         context.update(
             {
                 "conference": self.conference,
@@ -3855,10 +3855,26 @@ class ProposalEditView(ProposalActionMixin, TemplateView):
             subject=proposal.session,
         )
 
+    def answered(self, proposal):
+        """Back to the proposal's page, with a note: once the team has
+        answered, there is nothing left to change here."""
+        messages.info(
+            self.request,
+            f"“{proposal.session.title}” has been answered, so it can no "
+            "longer be changed here.",
+        )
+        return redirect("speakers:proposal_detail", pk=proposal.pk)
+
+    def get(self, request, *args, **kwargs):
+        proposal = self.get_presented_proposal()
+        if not proposal.proposer_can_edit:
+            return self.answered(proposal)
+        return self.render_to_response(self.get_context_data(proposal=proposal))
+
     def post(self, request, pk):
         proposal = self.get_presented_proposal()
         if not proposal.proposer_can_edit:
-            raise PermissionDenied("That proposal has been answered.")
+            return self.answered(proposal)
         form = ProposalSessionForm(
             request.POST,
             request.FILES,
