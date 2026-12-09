@@ -105,7 +105,7 @@ otherwise. ``shell`` is one of three templates the view picks:
                         </div>
                     {% elif proposal.decision == "APPROVED" %}
                         {% if proposal.sent_by_me or on_the_program %}
-                            {# The speaker pages open once someone is on the program, which a co-presenter may not be yet. #}
+                            {# The speaker pages open once someone is on the program. #}
                             <div class="small mt-2">
                                 <a href="{% url 'speakers:my_dashboard' %}">{% trans "Your speaker pages" %}</a>
                             </div>

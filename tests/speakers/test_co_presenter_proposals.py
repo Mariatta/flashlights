@@ -349,7 +349,7 @@ class TestMyProposals:
         sender = make_presenter(other)
         session = make_session(other, title="Last year's idea")
         add_presenter(session, sender)
-        add_presenter(session, then)
+        add_presenter(session, then, confirmed=True)
         old = submit_proposal(sender, session)
         client.force_login(bea.user)
         response = client.get(MINE)
@@ -370,9 +370,10 @@ class TestMyProposals:
         for n in range(2):
             session = make_session(conference, title=f"Another {n}")
             add_presenter(session, ada)
-            add_presenter(session, bea)
+            add_presenter(session, bea, confirmed=True)
             submit_proposal(ada, session)
         assert count() == before
+        assert len(client.get(MINE).context["proposals"]) == 3
 
     def test_a_co_presenter_finds_the_list_after_the_call_closes(
         self, client, enabled, proposal, bea
@@ -396,8 +397,8 @@ class TestWhoTheProposalIsOpenTo:
 
     NOT_YET = (
         "The proposal for “Pairing on tests” opens once you have accepted the "
-        "invitation to present it. If you cannot find the email, ask the "
-        "organizers to send it again."
+        "invitation to present it. If you have no invitation, ask the "
+        "organizers to invite you."
     )
     LEFT = (
         "You are no longer presenting “Pairing on tests”, so its proposal is "

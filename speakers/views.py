@@ -3672,8 +3672,7 @@ def _proposals_shell(user, conference, presenter):
 
 
 class MyProposalsView(LoginRequiredMixin, ProposalsOpenMixin, TemplateView):
-    """What this person has proposed or been added to as a co-presenter,
-    and what came of it."""
+    """What this person has proposed or co-presents, and what came of it."""
 
     template_name = "speakers/my_proposals.html"
 
@@ -3720,8 +3719,8 @@ class ClosedProposal(Http404):
 class ProposalActionMixin(LoginRequiredMixin, SpeakerModuleRequiredMixin):
     """One proposal sent to the active edition's call, which this person
     must be on: as its proposer for withdrawing and sending again
-    (``get_proposal``), as any of its presenters for reading and editing
-    (``get_presented_proposal``)."""
+    (``get_proposal``), as its proposer or a co-presenter who accepted for
+    reading and editing (``get_presented_proposal``)."""
 
     def get_edition(self):
         return Conference.get_active()
@@ -3774,8 +3773,8 @@ class ProposalActionMixin(LoginRequiredMixin, SpeakerModuleRequiredMixin):
             else:
                 note = (
                     f"The proposal for “{title}” opens once you have accepted "
-                    "the invitation to present it. If you cannot find the "
-                    "email, ask the organizers to send it again."
+                    "the invitation to present it. If you have no invitation, "
+                    "ask the organizers to invite you."
                 )
             messages.info(request, note)
             return redirect("speakers:my_proposals")
