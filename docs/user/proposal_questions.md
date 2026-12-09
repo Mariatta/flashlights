@@ -70,9 +70,9 @@ answering the same thing in one line under the question.
 
 The person who gave an answer always sees their own. An answer about the
 session is also read on the proposal's page by every presenter on it who has
-an account, whichever of the three it is: a co-presenter added to a proposal
-reads what the proposer answered about it, and the form says so under each
-session question. That page stays open to them after the proposal is
+accepted the invitation to it, whichever of the three it is: a co-presenter
+who said yes reads what the proposer answered about it, and the form says so
+under each session question. That page stays open to them after the proposal is
 answered. A session an organizer created without a proposal has no such
 page. An answer about a speaker stays with that speaker and the people in
 the table.

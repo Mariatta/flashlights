@@ -389,18 +389,38 @@ class TestHomeOfSpeakersAndProposers:
         client.force_login(member)
         assertRedirects(client.get(reverse("index")), reverse("speakers:my_proposals"))
 
-    def test_a_co_presenter_on_a_proposal_lands_on_their_proposals(
+    def test_a_co_presenter_who_accepted_lands_on_their_speaker_pages(
         self, client, member, conference, open_call
     ):
-        """Added to someone else's proposal by an organizer, having sent
-        nothing: the same landing as the proposer, not the offer to propose."""
+        """Added to someone else's proposal by an organizer and having said
+        yes: accepting is what makes someone a speaker, and their dashboard
+        links to the proposal."""
+        proposer = User.objects.create_user(username="ada", email="ada@example.com")
+        proposal = make_proposal(
+            make_session(conference), make_presenter(conference, user=proposer)
+        )
+        add_presenter(proposal.session, make_presenter(conference, user=member), True)
+        client.force_login(member)
+        assertRedirects(
+            client.get(reverse("index")),
+            reverse("speakers:my_dashboard"),
+            fetch_redirect_response=False,
+        )
+
+    def test_a_co_presenter_who_has_not_accepted_is_not_sent_to_proposals(
+        self, client, member, conference, open_call
+    ):
+        """Added and not answered: the proposal is not theirs to open yet,
+        so Home treats them as anyone with nothing sent."""
         proposer = User.objects.create_user(username="ada", email="ada@example.com")
         proposal = make_proposal(
             make_session(conference), make_presenter(conference, user=proposer)
         )
         add_presenter(proposal.session, make_presenter(conference, user=member))
         client.force_login(member)
-        assertRedirects(client.get(reverse("index")), reverse("speakers:my_proposals"))
+        response = client.get(reverse("index"))
+        assert response.status_code == 200
+        assert response.templates[0].name == "portal/get_started.html"
 
     def test_a_proposer_who_also_volunteers_lands_on_the_hub(
         self, client, member, conference, open_call

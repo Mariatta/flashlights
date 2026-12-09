@@ -13,7 +13,6 @@ from django.db import connection
 from django.template.loader import render_to_string
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
-from django.utils import timezone
 
 from portal.models import Conference
 from speakers.constants import AnswerVisibility, ProposalDecision, QuestionAbout
@@ -21,7 +20,9 @@ from speakers.models import ProposalAnswer, ProposalQuestion, SessionPresenter
 from speakers.program_types import session_type
 from speakers.seeds import seed_checklists
 from speakers.services import (
+    accept_invitation,
     approve_proposal,
+    cancel_invitation,
     decline_invitation,
     reject_proposal,
     submit_proposal,
@@ -80,19 +81,20 @@ def ada(conference, enabled):
 
 @pytest.fixture
 def bea(conference, enabled):
-    """The co-presenter: an account and a presenter row, nothing confirmed."""
+    """The co-presenter: an account and a presenter row."""
     user = User.objects.create_user(username="bea", email="bea@example.com")
     return make_presenter(conference, display_name="Bea", user=user)
 
 
 @pytest.fixture
 def proposal(conference, ada, bea):
-    """Ada's proposal, with Bea added to it by an organizer."""
+    """Ada's proposal, with Bea added to it by an organizer. Bea has
+    accepted the invitation to it."""
     session = make_session(
         conference, title="Pairing on tests", summary_md="Why tests matter."
     )
     add_presenter(session, ada)
-    add_presenter(session, bea)
+    add_presenter(session, bea, confirmed=True)
     return submit_proposal(ada, session)
 
 
@@ -115,8 +117,9 @@ class TestReading:
         # Whose it is, and what they are on it.
         assert "sent by Ada on" in content and "Co-presenter" in content
         assert "Waiting for an answer" in content
-        # Not a speaker yet, so it is on a page of its own.
-        assert "My speaker checklist" not in content
+        # Accepting put her among the speakers, so the page is in her
+        # speaker frame.
+        assert "My speaker checklist" in content
 
     def test_the_proposer_is_not_called_a_co_presenter(self, client, proposal, ada):
         client.force_login(ada.user)
@@ -161,21 +164,17 @@ class TestReading:
     def test_an_accepted_one_links_to_the_session_once_they_can_open_it(
         self, client, conference, proposal, bea
     ):
-        """Approving confirms the proposer only. Until Bea is on the
-        program the speaker pages refuse her, so neither page sends her
-        there."""
-        approve_proposal(proposal)
+        """She accepted the invitation before the proposal was approved,
+        so the session's own page is hers to open as soon as it is."""
         session_page = reverse(
             "speakers:my_session_detail", args=[proposal.session.slug]
         )
-        dashboard = reverse("speakers:my_dashboard")
         client.force_login(bea.user)
+        assert session_page not in client.get(url("detail", proposal)).content.decode()
+        approve_proposal(proposal)
         content = client.get(url("detail", proposal)).content.decode()
-        assert "Accepted." in content and session_page not in content
-        assert f'href="{dashboard}"' not in client.get(MINE).content.decode()
-        on_the_program(conference, bea)
-        assert session_page in client.get(url("detail", proposal)).content.decode()
-        assert f'href="{dashboard}"' in client.get(MINE).content.decode()
+        assert "Accepted." in content and session_page in content
+        assert client.get(session_page).status_code == 200
 
     def test_someone_not_on_it_does_not_find_it(self, client, conference, proposal):
         """A presenter of the edition, on other sessions only."""
@@ -378,23 +377,46 @@ class TestMyProposals:
     def test_a_co_presenter_finds_the_list_after_the_call_closes(
         self, client, enabled, proposal, bea
     ):
-        """Nothing of her own and nothing more to send, but the navbar
+        """Nothing of her own and nothing more to send, but her rail
         still offers the page her proposal is on."""
         enabled.proposals_open = False
         enabled.save()
         client.force_login(bea.user)
         response = client.get(MINE)
         assert response.context["has_speaker_proposals"] is True
-        assert response.context["is_speaker_proposer"] is True
-        assert ">Proposals</a>" in response.content.decode()
+        # Accepting put her among the speakers, so the navbar says Speaking.
+        assert response.context["is_speaker_proposer"] is False
+        assert "Pairing on tests" in response.content.decode()
 
 
 @pytest.mark.django_db
-class TestSomeoneWhoLeft:
-    """Declining and withdrawing both leave the link to the session in
-    place, so the proposal has to be closed to them by what the link says."""
+class TestWhoTheProposalIsOpenTo:
+    """Being added to the session is not enough: a co-presenter has the
+    proposal once they accepted the invitation, and until they withdraw."""
 
-    def assert_closed_to(self, client, proposal, presenter):
+    NOT_YET = (
+        "The proposal for “Pairing on tests” opens once you have accepted the "
+        "invitation to present it. If you cannot find the email, ask the "
+        "organizers to send it again."
+    )
+    LEFT = (
+        "You are no longer presenting “Pairing on tests”, so its proposal is "
+        "not open to you. If that is a mistake, ask the organizers to put "
+        "you back on it."
+    )
+
+    @pytest.fixture
+    def link(self, proposal, bea):
+        return SessionPresenter.objects.get(session=proposal.session, presenter=bea)
+
+    @pytest.fixture
+    def unanswered(self, link):
+        """Bea was added and has not said yes."""
+        link.confirmed_at = None
+        link.save()
+        return link
+
+    def assert_closed_to(self, client, proposal, presenter, note):
         """Each page sends them to their own proposals, and says why."""
         client.force_login(presenter.user)
         data = edit_data(proposal.conference)
@@ -404,158 +426,74 @@ class TestSomeoneWhoLeft:
             client.post(url("edit", proposal), data, follow=True),
         ):
             assert response.redirect_chain == [(MINE, 302)]
-            assert [str(m) for m in response.context["messages"]] == [
-                "You are no longer presenting “Pairing on tests”, so its "
-                "proposal is not open to you. If that is a mistake, ask the "
-                "organizers to invite you again."
-            ]
+            assert [str(m) for m in response.context["messages"]] == [note]
         response = client.get(MINE)
         assert proposal.session.title not in response.content.decode()
         assert response.context["is_speaker_proposer"] is False
         proposal.session.refresh_from_db()
         assert proposal.session.title == "Pairing on tests"
 
-    def test_declining_the_invitation_closes_the_proposal(self, client, proposal, bea):
-        decline_invitation(make_invitation(bea, proposal.session))
-        self.assert_closed_to(client, proposal, bea)
-
-    def test_declining_a_general_invitation_closes_it_too(self, client, proposal, bea):
-        decline_invitation(make_invitation(bea))
-        self.assert_closed_to(client, proposal, bea)
-
-    def test_withdrawing_from_the_session_closes_the_proposal(
-        self, client, proposal, bea
+    def test_someone_added_who_has_not_accepted_does_not_open_it(
+        self, client, proposal, bea, unanswered
     ):
-        SessionPresenter.objects.filter(session=proposal.session, presenter=bea).update(
-            withdrew_at=proposal.submitted_at
-        )
-        self.assert_closed_to(client, proposal, bea)
+        self.assert_closed_to(client, proposal, bea, self.NOT_YET)
 
-    def test_an_invitation_sent_again_opens_it_again(self, client, proposal, bea):
-        invitation = make_invitation(bea, proposal.session)
-        decline_invitation(invitation)
-        invitation.issue_token()
-        invitation.save()
-        client.force_login(bea.user)
-        assert client.get(url("detail", proposal)).status_code == 200
-
-    def test_a_newer_invitation_opens_it_again(self, client, proposal, bea):
-        decline_invitation(sent_invitation(bea, proposal.session))
-        sent_invitation(bea, proposal.session)
-        client.force_login(bea.user)
-        assert client.get(url("detail", proposal)).status_code == 200
-
-    def test_a_newer_invitation_not_sent_yet_opens_it_too(self, client, proposal, bea):
-        decline_invitation(sent_invitation(bea, proposal.session))
-        make_invitation(bea, proposal.session)
-        client.force_login(bea.user)
-        assert client.get(url("detail", proposal)).status_code == 200
-
-    def test_an_older_invitation_sent_again_opens_it_again(self, client, proposal, bea):
-        """Two invitations to the session: what happened last decides, not
-        which one was made last."""
-        older = sent_invitation(bea, proposal.session)
-        decline_invitation(sent_invitation(bea, proposal.session))
-        self.assert_closed_to(client, proposal, bea)
-        older.issue_token()
-        older.save()
-        assert client.get(url("detail", proposal)).status_code == 200
-
-    def test_declining_after_another_was_sent_again_closes_it(
-        self, client, proposal, bea
-    ):
-        """Each invitation has its own link, so she can say no through
-        one after the team sent the other again."""
-        first = sent_invitation(bea, proposal.session)
-        second = sent_invitation(bea, proposal.session)
-        first.issue_token()
-        first.save()
-        decline_invitation(second)
-        self.assert_closed_to(client, proposal, bea)
-
-    def test_an_unanswered_one_from_before_the_decline_changes_nothing(
-        self, client, proposal, bea
+    def test_an_invitation_waiting_for_an_answer_does_not_open_it(
+        self, client, proposal, bea, unanswered
     ):
         sent_invitation(bea, proposal.session)
+        self.assert_closed_to(client, proposal, bea, self.NOT_YET)
+
+    def test_declining_leaves_it_closed(self, client, proposal, bea, unanswered):
         decline_invitation(sent_invitation(bea, proposal.session))
-        self.assert_closed_to(client, proposal, bea)
+        self.assert_closed_to(client, proposal, bea, self.NOT_YET)
 
-    def test_a_later_general_invitation_does_not_reopen_it(self, client, proposal, bea):
-        """She said no to this session; being asked to the edition for
-        something else afterwards is not an answer about it."""
-        decline_invitation(make_invitation(bea, proposal.session))
-        make_invitation(bea)
-        self.assert_closed_to(client, proposal, bea)
-
-    def test_a_cancelled_invitation_does_not_reopen_it(self, client, proposal, bea):
-        decline_invitation(make_invitation(bea, proposal.session))
-        mistake = make_invitation(bea, proposal.session)
-        mistake.cancelled_at = timezone.now()
-        mistake.save()
-        self.assert_closed_to(client, proposal, bea)
-
-    def test_a_cancelled_decline_does_not_close_it(self, client, proposal, bea):
-        mistake = make_invitation(bea, proposal.session)
-        decline_invitation(mistake)
-        mistake.cancelled_at = timezone.now()
-        mistake.save()
-        client.force_login(bea.user)
-        assert client.get(url("detail", proposal)).status_code == 200
-
-    def test_declining_another_session_changes_nothing(
-        self, client, conference, proposal, bea
+    def test_a_cancelled_invitation_leaves_it_closed(
+        self, client, proposal, bea, unanswered
     ):
-        other = make_session(conference, title="Something else")
-        add_presenter(other, bea)
-        decline_invitation(make_invitation(bea, other))
-        client.force_login(bea.user)
-        assert client.get(url("detail", proposal)).status_code == 200
+        cancel_invitation(sent_invitation(bea, proposal.session))
+        self.assert_closed_to(client, proposal, bea, self.NOT_YET)
 
-    def test_a_confirmed_presenter_is_not_shut_out_by_an_old_decline(
-        self, client, proposal, bea
-    ):
-        decline_invitation(make_invitation(bea, proposal.session))
-        SessionPresenter.objects.filter(session=proposal.session, presenter=bea).update(
-            confirmed_at=proposal.submitted_at
-        )
+    def test_accepting_the_invitation_opens_it(self, client, proposal, bea, unanswered):
+        accept_invitation(sent_invitation(bea, proposal.session))
         client.force_login(bea.user)
         assert client.get(url("detail", proposal)).status_code == 200
+        assert client.get(url("edit", proposal)).status_code == 200
+        assert "Pairing on tests" in client.get(MINE).content.decode()
+
+    def test_withdrawing_from_the_session_closes_it(self, client, proposal, bea, link):
+        link.withdrew_at = proposal.submitted_at
+        link.save()
+        self.assert_closed_to(client, proposal, bea, self.LEFT)
 
     def test_the_proposer_keeps_their_own_whatever_their_link_says(
         self, client, proposal, ada
     ):
-        decline_invitation(make_invitation(ada, proposal.session))
+        SessionPresenter.objects.filter(session=proposal.session, presenter=ada).update(
+            confirmed_at=None, withdrew_at=proposal.submitted_at
+        )
         client.force_login(ada.user)
         assert client.get(url("detail", proposal)).status_code == 200
 
-    def test_a_decline_from_before_they_were_added_does_not_count(
-        self, client, conference, ada, bea
+    @pytest.mark.parametrize("page", ["my_sessions", "my_dashboard"])
+    def test_their_speaker_pages_say_it_opens_once_they_accept(
+        self, client, conference, proposal, bea, unanswered, page
     ):
-        """She said no to the edition in general, and was put on a proposal
-        afterwards: that is the team asking again."""
-        decline_invitation(make_invitation(bea))
-        session = make_session(conference, title="Asked again")
-        add_presenter(session, ada)
-        add_presenter(session, bea)
-        asked_again = submit_proposal(ada, session)
+        on_the_program(conference, bea)
         client.force_login(bea.user)
-        assert client.get(url("detail", asked_again)).status_code == 200
-
-    def test_taken_off_and_added_back_opens_it_again(self, client, proposal, bea):
-        decline_invitation(make_invitation(bea, proposal.session))
-        SessionPresenter.objects.filter(
-            session=proposal.session, presenter=bea
-        ).delete()
-        add_presenter(proposal.session, bea)
-        client.force_login(bea.user)
-        assert client.get(url("detail", proposal)).status_code == 200
+        content = client.get(reverse(f"speakers:{page}")).content.decode()
+        assert "Pairing on tests" in content
+        assert url("detail", proposal) not in content
+        assert "Accept the invitation to open this proposal." in content
+        assert "See the proposal" not in content
 
     @pytest.mark.parametrize("page", ["my_sessions", "my_dashboard"])
     def test_their_speaker_pages_say_they_left_the_proposal(
-        self, client, conference, proposal, bea, page
+        self, client, conference, proposal, bea, link, page
     ):
         on_the_program(conference, bea)
-        decline_invitation(make_invitation(bea, proposal.session))
+        link.withdrew_at = proposal.submitted_at
+        link.save()
         client.force_login(bea.user)
         content = client.get(reverse(f"speakers:{page}")).content.decode()
         assert "Pairing on tests" in content

@@ -1277,13 +1277,14 @@ class TestTheProposalPage:
     def test_a_co_presenter_is_linked_to_the_proposal_too(
         self, client, conference, speaker, page
     ):
-        """An organizer can add someone to a proposal, and its page opens
-        for them as it does for the proposer, so their links go there."""
+        """An organizer can add someone to a proposal, and once they have
+        accepted its page opens for them as it does for the proposer, so
+        their links go there."""
         _, _, proposal = speaker
         bea = User.objects.create_user(username="bea", email="bea@example.com")
         presenter = make_presenter(conference, display_name="Bea", user=bea)
         add_presenter(make_session(conference, title="Bea's own"), presenter, True)
-        add_presenter(proposal.session, presenter)
+        add_presenter(proposal.session, presenter, True)
         client.force_login(bea)
         content = client.get(reverse(f"speakers:{page}")).content.decode()
         assert content.count(f'href="{proposal_url(proposal)}"') == 2

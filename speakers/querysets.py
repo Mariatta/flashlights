@@ -5,7 +5,6 @@ and export gets the same rows and the same query count.
 """
 
 from django.db import models
-from django.db.models.functions import Coalesce
 
 from .constants import MANAGE_PROGRAM, VIEW_PROGRAM
 
@@ -142,75 +141,15 @@ class SessionPresenterQuerySet(models.QuerySet):
         withdrew has left it, whatever the team does next."""
         return self.filter(confirmed_at__isnull=False, withdrew_at__isnull=True)
 
-    def still_on(self):
-        """The links of those who have not left their session: they have
-        not withdrawn from it, and they did not turn its invitation down.
-
-        Wider than ``still_speaking``: someone added who has not answered
-        yet is still on it. Declining leaves the link in place and only
-        stamps the invitation, so the invitations are read here. Someone
-        has left when their latest decline is newer than their link, and
-        nobody has asked them again since: no invitation without a decline
-        was sent (or, never sent, made) after it. A decline from before
-        the link was made does not count, because adding someone again is
-        the team asking again, and sending an invitation again clears its
-        own decline.
-
-        The invitations to the session itself decide when there are any,
-        and the ones to the edition in general only when there are none:
-        being asked to the edition for something else says nothing about
-        a session they were asked about by name. A cancelled invitation
-        says nothing at all.
-        """
-        from .models import Invitation
-
-        invitations = Invitation.objects.filter(
-            presenter=models.OuterRef("presenter"), cancelled_at__isnull=True
-        )
-        to_the_session = invitations.filter(session=models.OuterRef("session"))
-        to_the_edition = invitations.filter(session__isnull=True)
-
-        def latest_decline(covering):
-            return models.Subquery(
-                covering.filter(declined_at__isnull=False)
-                .order_by("-declined_at")
-                .values("declined_at")[:1]
-            )
-
-        def latest_ask(covering):
-            return models.Subquery(
-                covering.filter(declined_at__isnull=True)
-                .annotate(asked_at=Coalesce("sent_at", "creation_date"))
-                .order_by("-asked_at")
-                .values("asked_at")[:1]
-            )
-
-        def of_the_covering(read):
-            return models.Case(
-                models.When(models.Exists(to_the_session), then=read(to_the_session)),
-                default=read(to_the_edition),
-            )
-
-        return (
-            self.filter(withdrew_at__isnull=True)
-            .annotate(
-                latest_decline=of_the_covering(latest_decline),
-                asked_since=of_the_covering(latest_ask),
-            )
-            .filter(
-                models.Q(confirmed_at__isnull=False)
-                | models.Q(latest_decline__isnull=True)
-                | models.Q(latest_decline__lt=models.F("creation_date"))
-                | models.Q(asked_since__gt=models.F("latest_decline"))
-            )
-        )
-
 
 class ProposalQuerySet(models.QuerySet):
     def presented_by(self, user):
         """Proposals this account is a presenter on: the ones they sent, and
-        the ones someone else sent that they are still on as a co-presenter
-        (see ``SessionPresenterQuerySet.still_on``).
+        the ones someone else sent that they co-present. A co-presenter is
+        someone who accepted the invitation to the session and has not
+        withdrawn since (``SessionPresenterQuerySet.still_speaking``):
+        being added to it is not enough, the work together starts once
+        they have said yes.
 
         Reading and editing a proposal are open to all of them. Withdrawing
         and sending again stay with the proposer, which is why those two
@@ -222,7 +161,9 @@ class ProposalQuerySet(models.QuerySet):
         """
         from .models import SessionPresenter
 
-        still_on = SessionPresenter.objects.filter(
+        co_presenting = SessionPresenter.objects.filter(
             session=models.OuterRef("session"), presenter__user=user
-        ).still_on()
-        return self.filter(models.Q(presenter__user=user) | models.Exists(still_on))
+        ).still_speaking()
+        return self.filter(
+            models.Q(presenter__user=user) | models.Exists(co_presenting)
+        )

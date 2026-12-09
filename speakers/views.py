@@ -1385,12 +1385,13 @@ def _proposal_links(request, conference):
     ``open_proposal_ids``: the proposals whose own page opens for this
     reader. That page looks a proposal up in the active edition, so a
     proposal of another edition is not among them and its row links to My
-    proposals instead. ``left_proposal_ids``: the ones the reader was on
-    and has left, by declining or withdrawing, in whichever edition the
-    pages are showing. Nothing opens for those, so their row says so and
-    links nowhere. Two queries."""
+    proposals instead. ``closed_proposal_ids``: the ones the reader is on
+    the session of without the proposal being open to them, in whichever
+    edition the pages are showing: they have not accepted the invitation
+    yet, or they withdrew. Nothing opens for those, so their row says so
+    and links nowhere. Two queries."""
     proposals = Proposal.objects.filter(conference=conference)
-    still_on = set(proposals.presented_by(request.user).values_list("pk", flat=True))
+    presented = set(proposals.presented_by(request.user).values_list("pk", flat=True))
     linked = set(
         proposals.filter(
             session__session_presenters__presenter__user=request.user
@@ -1399,8 +1400,8 @@ def _proposal_links(request, conference):
     active = active_edition(request)
     is_active = active is not None and active.pk == conference.pk
     return {
-        "open_proposal_ids": still_on if is_active else set(),
-        "left_proposal_ids": linked - still_on,
+        "open_proposal_ids": presented if is_active else set(),
+        "closed_proposal_ids": linked - presented,
     }
 
 
@@ -3705,13 +3706,15 @@ class MyProposalsView(LoginRequiredMixin, ProposalsOpenMixin, TemplateView):
         return context
 
 
-class LeftProposal(Http404):
-    """Someone opened a proposal they were on and have since left, by
-    declining the invitation or withdrawing from the session."""
+class ClosedProposal(Http404):
+    """Someone on a proposal's session opened the proposal while it is not
+    theirs to open: they have not accepted the invitation to the session,
+    or they withdrew from it. ``withdrew`` says which."""
 
-    def __init__(self, proposal):
-        super().__init__("No longer one of your proposals.")
+    def __init__(self, proposal, withdrew):
+        super().__init__("Not one of your proposals.")
         self.proposal = proposal
+        self.withdrew = withdrew
 
 
 class ProposalActionMixin(LoginRequiredMixin, SpeakerModuleRequiredMixin):
@@ -3733,33 +3736,48 @@ class ProposalActionMixin(LoginRequiredMixin, SpeakerModuleRequiredMixin):
         )
 
     def get_presented_proposal(self):
-        """The proposal, for its proposer and for a co-presenter with an
-        account; 404 for anyone else. Someone who was on it and has left
-        (``LeftProposal``) is sent to their own proposals by ``dispatch``."""
+        """The proposal, for its proposer and for a co-presenter who has
+        accepted; 404 for anyone else. Someone on its session who has not
+        accepted yet, or who withdrew (``ClosedProposal``), is sent to
+        their own proposals by ``dispatch``."""
         user = self.request.user
         proposals = Proposal.objects.filter(
             pk=self.kwargs["pk"], conference=self.conference
         ).select_related("session", "session__kind", "presenter")
         proposal = proposals.presented_by(user).first()
         if proposal is None:
-            left = proposals.filter(
-                session__session_presenters__presenter__user=user
-            ).first()
-            if left is not None:
-                raise LeftProposal(left)
+            link = (
+                SessionPresenter.objects.filter(
+                    session__proposal__in=proposals, presenter__user=user
+                )
+                .select_related("session__proposal")
+                .first()
+            )
+            if link is not None:
+                raise ClosedProposal(
+                    link.session.proposal, withdrew=link.withdrew_at is not None
+                )
             raise Http404("No such proposal.")
         return proposal
 
     def dispatch(self, request, *args, **kwargs):
         try:
             return super().dispatch(request, *args, **kwargs)
-        except LeftProposal as exc:
-            messages.info(
-                request,
-                f"You are no longer presenting “{exc.proposal.session.title}”, "
-                "so its proposal is not open to you. If that is a mistake, "
-                "ask the organizers to invite you again.",
-            )
+        except ClosedProposal as exc:
+            title = exc.proposal.session.title
+            if exc.withdrew:
+                note = (
+                    f"You are no longer presenting “{title}”, so its proposal "
+                    "is not open to you. If that is a mistake, ask the "
+                    "organizers to put you back on it."
+                )
+            else:
+                note = (
+                    f"The proposal for “{title}” opens once you have accepted "
+                    "the invitation to present it. If you cannot find the "
+                    "email, ask the organizers to send it again."
+                )
+            messages.info(request, note)
             return redirect("speakers:my_proposals")
 
     def is_proposer(self, proposal):
