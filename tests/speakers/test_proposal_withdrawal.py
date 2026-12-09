@@ -500,3 +500,12 @@ class TestSendingAgain:
         proposal.refresh_from_db()
         assert proposal.presenter == ada
         assert link_of(proposal, ada).withdrew_at is None
+
+    def test_the_receipt_leaves_out_whoever_came_off_it(self, proposal, ada, bea, run):
+        withdraw_from_proposal(proposal, bea)
+        withdraw_from_proposal(proposal, ada)
+        run(resubmit_proposal, proposal, presenter=bea)
+        receipts = [m for m in mail.outbox if "proposal" in m.subject.lower()]
+        assert "ada@example.com" not in [m.to[0] for m in receipts]
+        mine = next(m for m in receipts if m.to == ["bea@example.com"])
+        assert "Ada" not in mine.body

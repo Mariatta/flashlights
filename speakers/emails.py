@@ -616,11 +616,12 @@ def send_proposal_received_email(proposal):
         "session": session,
         "proposals_url": absolute_url(reverse("speakers:my_proposals")),
     }
-    # The proposer first, then anyone else already on the session.
+    # The proposer first, then anyone else on the session, without those
+    # who came off the proposal: they are not on it, and are not told so.
     presenters = [presenter] + [
         link.presenter
         for link in session.session_presenters.select_related("presenter")
-        if link.presenter_id != presenter.pk
+        if link.presenter_id != presenter.pk and not link.has_withdrawn
     ]
     copy = proposal_copy(session)
     # Who is on it, proposer first, so every copy shows the whole line-up.
