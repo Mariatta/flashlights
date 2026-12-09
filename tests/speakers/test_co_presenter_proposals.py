@@ -13,6 +13,7 @@ from django.db import connection
 from django.template.loader import render_to_string
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import timezone
 
 from portal.models import Conference
 from speakers.constants import AnswerVisibility, ProposalDecision, QuestionAbout
@@ -426,6 +427,28 @@ class TestSomeoneWhoLeft:
     def test_a_newer_invitation_is_the_one_that_counts(self, client, proposal, bea):
         decline_invitation(make_invitation(bea, proposal.session))
         make_invitation(bea, proposal.session)
+        client.force_login(bea.user)
+        assert client.get(url("detail", proposal)).status_code == 200
+
+    def test_a_later_general_invitation_does_not_reopen_it(self, client, proposal, bea):
+        """She said no to this session; being asked to the edition for
+        something else afterwards is not an answer about it."""
+        decline_invitation(make_invitation(bea, proposal.session))
+        make_invitation(bea)
+        self.assert_closed_to(client, proposal, bea)
+
+    def test_a_cancelled_invitation_does_not_reopen_it(self, client, proposal, bea):
+        decline_invitation(make_invitation(bea, proposal.session))
+        mistake = make_invitation(bea, proposal.session)
+        mistake.cancelled_at = timezone.now()
+        mistake.save()
+        self.assert_closed_to(client, proposal, bea)
+
+    def test_a_cancelled_decline_does_not_close_it(self, client, proposal, bea):
+        mistake = make_invitation(bea, proposal.session)
+        decline_invitation(mistake)
+        mistake.cancelled_at = timezone.now()
+        mistake.save()
         client.force_login(bea.user)
         assert client.get(url("detail", proposal)).status_code == 200
 

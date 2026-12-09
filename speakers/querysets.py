@@ -147,26 +147,33 @@ class SessionPresenterQuerySet(models.QuerySet):
 
         Wider than ``still_speaking``: someone added who has not answered
         yet is still on it. Declining leaves the link in place and only
-        stamps the invitation, so the latest invitation that covers the
-        session (its own, or one to the edition in general) is read here.
-        Sending an invitation again clears its decline, and a decline from
-        before the link was made does not count: adding someone again is
-        the team asking again.
+        stamps the invitation, so the invitation that covers the session
+        is read here: the latest one to the session itself, and only when
+        there is none, the latest one to the edition in general. An
+        invitation to the edition for something else says nothing about a
+        session they were asked about by name, and a cancelled invitation
+        says nothing at all. Sending an invitation again clears its
+        decline, and a decline from before the link was made does not
+        count: adding someone again is the team asking again.
         """
         from .models import Invitation
 
-        latest_decline = (
-            Invitation.objects.filter(presenter=models.OuterRef("presenter"))
-            .filter(
-                models.Q(session=models.OuterRef("session"))
-                | models.Q(session__isnull=True)
-            )
-            .order_by("-creation_date", "-id")
-            .values("declined_at")[:1]
-        )
+        invitations = Invitation.objects.filter(
+            presenter=models.OuterRef("presenter"), cancelled_at__isnull=True
+        ).order_by("-creation_date", "-id")
+        to_the_session = invitations.filter(session=models.OuterRef("session"))
+        to_the_edition = invitations.filter(session__isnull=True)
         return (
             self.filter(withdrew_at__isnull=True)
-            .annotate(latest_decline=models.Subquery(latest_decline))
+            .annotate(
+                latest_decline=models.Case(
+                    models.When(
+                        models.Exists(to_the_session),
+                        then=models.Subquery(to_the_session.values("declined_at")[:1]),
+                    ),
+                    default=models.Subquery(to_the_edition.values("declined_at")[:1]),
+                )
+            )
             .filter(
                 models.Q(confirmed_at__isnull=False)
                 | models.Q(latest_decline__isnull=True)
