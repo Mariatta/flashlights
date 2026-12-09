@@ -489,3 +489,14 @@ class TestSendingAgain:
         assert "Withdraw one to send this again." in response.content.decode()
         proposal.refresh_from_db()
         assert proposal.is_withdrawn and proposal.presenter == ada
+
+    def test_two_sending_at_once_send_it_once(self, proposal, ada, bea):
+        """The second request loaded the proposal while it was withdrawn."""
+        withdraw_proposal_for_everyone(proposal)
+        stale = Proposal.objects.get(pk=proposal.pk)
+        resubmit_proposal(proposal, presenter=ada)
+        with pytest.raises(ProposalError, match="Only a withdrawn proposal"):
+            resubmit_proposal(stale, presenter=bea)
+        proposal.refresh_from_db()
+        assert proposal.presenter == ada
+        assert link_of(proposal, ada).withdrew_at is None

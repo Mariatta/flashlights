@@ -1156,11 +1156,14 @@ def resubmit_proposal(proposal, actor=None, presenter=None):
     everyone else is flagged as having come off it, for an organizer to
     put back.
     """
-    if not proposal.is_withdrawn:
-        raise ProposalError("Only a withdrawn proposal can be sent again.")
-    presenter = presenter or proposal.presenter
     with transaction.atomic():
+        # Under the lock: two of its speakers sending at once, or a double
+        # click, would otherwise both send it.
         _lock_session(proposal.session)
+        proposal.refresh_from_db()
+        if not proposal.is_withdrawn:
+            raise ProposalError("Only a withdrawn proposal can be sent again.")
+        presenter = presenter or proposal.presenter
         _refuse_when_full(presenter, "Withdraw one to send this again.")
         now = timezone.now()
         for link in proposal.session.session_presenters.all():
