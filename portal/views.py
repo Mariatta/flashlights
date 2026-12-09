@@ -92,8 +92,8 @@ def index(request):
             if speaker_edition(user, request=request) is not None:
                 return redirect("speakers:my_dashboard")
             if speaker_module_enabled(active):
-                # Sent by them. A co-presenter who accepted is a speaker
-                # and was sent to the dashboard above.
+                # Sent by them, or by someone else with them on it as a
+                # co-presenter who accepted the invitation.
                 proposals = Proposal.objects.filter(conference=active)
                 if proposals.presented_by(user).exists():
                     return redirect("speakers:my_proposals")

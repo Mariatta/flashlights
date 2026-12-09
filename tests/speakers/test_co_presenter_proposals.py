@@ -13,6 +13,7 @@ from django.db import connection
 from django.template.loader import render_to_string
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import timezone
 
 from portal.models import Conference
 from speakers.constants import AnswerVisibility, ProposalDecision, QuestionAbout
@@ -94,7 +95,8 @@ def proposal(conference, ada, bea):
         conference, title="Pairing on tests", summary_md="Why tests matter."
     )
     add_presenter(session, ada)
-    add_presenter(session, bea, confirmed=True)
+    # Agreed, not confirmed: nobody is confirmed on a proposal.
+    add_presenter(session, bea, agreed_at=timezone.now())
     return submit_proposal(ada, session)
 
 
@@ -117,9 +119,8 @@ class TestReading:
         # Whose it is, and what they are on it.
         assert "sent by Ada on" in content and "Co-presenter" in content
         assert "Waiting for an answer" in content
-        # Accepting put her among the speakers, so the page is in her
-        # speaker frame.
-        assert "My speaker checklist" in content
+        # On a proposal, not on the program: no speaker frame yet.
+        assert "My speaker checklist" not in content
 
     def test_the_proposer_is_not_called_a_co_presenter(self, client, proposal, ada):
         client.force_login(ada.user)
@@ -385,8 +386,8 @@ class TestMyProposals:
         client.force_login(bea.user)
         response = client.get(MINE)
         assert response.context["has_speaker_proposals"] is True
-        # Accepting put her among the speakers, so the navbar says Speaking.
-        assert response.context["is_speaker_proposer"] is False
+        # On a proposal and not a speaker yet, so the navbar says so.
+        assert response.context["is_speaker_proposer"] is True
         assert "Pairing on tests" in response.content.decode()
 
 
@@ -413,7 +414,7 @@ class TestWhoTheProposalIsOpenTo:
     @pytest.fixture
     def unanswered(self, link):
         """Bea was added and has not said yes."""
-        link.confirmed_at = None
+        link.confirmed_at = link.agreed_at = None
         link.save()
         return link
 

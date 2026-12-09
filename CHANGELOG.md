@@ -132,8 +132,9 @@ for community apps is marked **Breaking**.
 - **A co-presenter can read and edit a proposal.** A co-presenter an
   organizer added to a proposal, once they have accepted the invitation
   to it, finds it on My proposals with who sent it, and can edit it
-  while it is waiting for an answer. Their speaker dashboard and My
-  sessions link to it. They read the session's answers in full, private
+  while it is waiting for an answer. Accepting takes them straight to
+  it. If they are already a speaker, their speaker dashboard and My
+  sessions link to it too. They read the session's answers in full, private
   ones included, and the note under each session question that is not
   public says that everyone presenting it reads the answer on the
   proposal's page. On upgrade, session answers already given under a

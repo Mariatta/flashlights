@@ -298,7 +298,13 @@ class InvitationView(SpeakerModuleRequiredMixin, View):
                 f"You are on the proposal “{invitation.session.title}”, and "
                 "you are signed in.",
             )
-            return redirect("index")
+            proposal = getattr(invitation.session, "proposal", None)
+            if proposal is None:
+                return redirect("index")
+            # A new account is stopped at the agreements first.
+            target = reverse("speakers:proposal_detail", args=[proposal.pk])
+            agreements.continue_after_agreeing(request, target)
+            return redirect(target)
         if invitation.session is None:
             # An invitation to propose a session: to the form, which is
             # theirs whether or not the public call is open. The form is the

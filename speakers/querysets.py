@@ -140,15 +140,25 @@ class SessionPresenterQuerySet(models.QuerySet):
         withdrew has left it, whatever the team does next."""
         return self.filter(confirmed_at__isnull=False, withdrew_at__isnull=True)
 
+    def said_yes(self):
+        """The links of those who accepted the invitation to the session and
+        have not withdrawn since: confirmed on a session that is on the
+        program, or agreed to one that is still a proposal."""
+        return self.filter(
+            models.Q(confirmed_at__isnull=False) | models.Q(agreed_at__isnull=False),
+            withdrew_at__isnull=True,
+        )
+
 
 class ProposalQuerySet(models.QuerySet):
     def presented_by(self, user):
         """Proposals this account is a presenter on: the ones they sent, and
         the ones someone else sent that they co-present. A co-presenter is
         someone who accepted the invitation to the session and has not
-        withdrawn since (``SessionPresenterQuerySet.still_speaking``):
-        being added to it is not enough, the work together starts once
-        they have said yes.
+        withdrawn since (``SessionPresenterQuerySet.said_yes``): being
+        added to it is not enough, the work together starts once they have
+        said yes. On a proposal that yes is an agreement, not a
+        confirmation, which waits for the team's answer.
 
         Reading and editing a proposal are open to all of them. Withdrawing
         and sending again stay with the proposer, which is why those two
@@ -162,7 +172,7 @@ class ProposalQuerySet(models.QuerySet):
 
         co_presenting = SessionPresenter.objects.filter(
             session=models.OuterRef("session"), presenter__user=user
-        ).still_speaking()
+        ).said_yes()
         return self.filter(
             models.Q(presenter__user=user) | models.Exists(co_presenting)
         )
