@@ -1021,14 +1021,25 @@ def _proposers_link(proposal):
     """The proposer's link to the proposed session, made when there is
     none: an organizer can take the proposer off the session and leave
     them the proposal. Coming off the proposal is recorded on the link,
-    which is what an organizer puts them back from."""
+    which is what an organizer puts them back from.
+
+    None when the session type has no role to give them: its default can
+    be cleared, or no longer be one of its roles, after the proposal came
+    in. They then come off without a trace, which beats refusing them.
+    """
     session = proposal.session
-    link, _ = SessionPresenter.objects.get_or_create(
-        session=session,
-        presenter=proposal.presenter,
-        defaults={"role": session.kind.default_role},
+    link = session.session_presenters.filter(presenter=proposal.presenter).first()
+    if link is not None:
+        return link
+    allowed = list(session.kind.roles.all())
+    role = session.kind.default_role
+    if role not in allowed:
+        role = allowed[0] if allowed else None
+    if role is None:
+        return None
+    return SessionPresenter.objects.create(
+        session=session, presenter=proposal.presenter, role=role
     )
-    return link
 
 
 def no_longer_waiting_note(proposal):
@@ -1079,20 +1090,24 @@ def withdraw_from_proposal(proposal, presenter, actor=None, message=""):
         # Only a proposer gets this far without a link.
         link = link or _proposers_link(proposal)
         if withdrawn:
-            # Not flagged: the proposal is still theirs. What they wrote is
-            # kept for the organizers' pages, until it is sent again.
-            link.withdrawal_message = message
-            link.save(update_fields=["withdrawal_message"])
+            if link is not None:
+                # Not flagged: the proposal is still theirs. What they
+                # wrote is kept for the organizers' pages, until it is
+                # sent again.
+                link.withdrawal_message = message
+                link.save(update_fields=["withdrawal_message"])
             withdraw_proposal(proposal, actor=actor)
         else:
-            now = timezone.now()
-            # A proposer never accepted an invitation to their own
-            # proposal. They did say yes to it, which is what an
-            # organizer putting them back needs to find.
-            link.agreed_at = link.agreed_at or proposal.submitted_at
-            link.withdrew_at = now
-            link.withdrawal_message = message
-            link.save(update_fields=["agreed_at", "withdrew_at", "withdrawal_message"])
+            if link is not None:
+                # A proposer never accepted an invitation to their own
+                # proposal. They did say yes to it, which is what an
+                # organizer putting them back needs to find.
+                link.agreed_at = link.agreed_at or proposal.submitted_at
+                link.withdrew_at = timezone.now()
+                link.withdrawal_message = message
+                link.save(
+                    update_fields=["agreed_at", "withdrew_at", "withdrawal_message"]
+                )
             if heir is not None:
                 proposal.presenter = heir
                 proposal.save(update_fields=["presenter", "modified_date"])

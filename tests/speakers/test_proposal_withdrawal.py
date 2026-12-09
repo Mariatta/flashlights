@@ -266,6 +266,43 @@ class TestTheProposerWithdraws:
         undo_withdrawal(link)
         assert Proposal.objects.presented_by(ada.user).filter(pk=proposal.pk).exists()
 
+    def test_a_type_with_no_default_role_gives_them_its_first_role(
+        self, proposal, ada, bea
+    ):
+        link_of(proposal, ada).delete()
+        kind = proposal.session.kind
+        kind.default_role = None
+        kind.save()
+        withdraw_from_proposal(proposal, ada)
+        assert link_of(proposal, ada).role in kind.roles.all()
+
+    def test_a_type_with_no_role_at_all_lets_them_go_without_a_trace(
+        self, proposal, ada, bea
+    ):
+        link_of(proposal, ada).delete()
+        kind = proposal.session.kind
+        kind.default_role = None
+        kind.save()
+        link_of(proposal, bea)  # Bea's link keeps its role.
+        kind.roles.clear()
+        withdraw_from_proposal(proposal, ada)
+        proposal.refresh_from_db()
+        assert proposal.presenter == bea
+        assert not proposal.session.session_presenters.filter(presenter=ada).exists()
+
+    def test_the_last_one_with_no_role_to_take_still_withdraws_it(
+        self, proposal, ada, bea
+    ):
+        withdraw_from_proposal(proposal, bea)
+        link_of(proposal, ada).delete()
+        kind = proposal.session.kind
+        kind.default_role = None
+        kind.save()
+        kind.roles.clear()
+        withdraw_from_proposal(proposal, ada, message="Not this year.")
+        proposal.refresh_from_db()
+        assert proposal.is_withdrawn
+
     def test_alone_on_it_withdraws_the_proposal(self, conference, ada, run):
         session = make_session(conference, title="Solo")
         add_presenter(session, ada)
