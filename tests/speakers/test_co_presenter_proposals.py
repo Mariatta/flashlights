@@ -16,7 +16,12 @@ from django.utils import timezone
 
 from portal.models import Conference
 from speakers.constants import AnswerVisibility, QuestionAbout
-from speakers.models import ProposalAnswer, ProposalQuestion, SessionPresenter
+from speakers.models import (
+    ActivityLog,
+    ProposalAnswer,
+    ProposalQuestion,
+    SessionPresenter,
+)
 from speakers.program_types import session_type
 from speakers.seeds import seed_checklists
 from speakers.services import (
@@ -293,6 +298,104 @@ class TestEditing:
             )
         proposal.session.refresh_from_db()
         assert proposal.session.title == "Pairing on tests"
+
+
+@pytest.mark.django_db
+class TestTwoPeopleEditing:
+    """A save against a proposal someone changed since the form was opened
+    is refused, with what was typed kept."""
+
+    def opened(self, client, proposal, who):
+        client.force_login(who.user)
+        return client.get(url("edit", proposal)).context["version"]
+
+    def test_the_form_carries_the_version(self, client, proposal, bea):
+        version = self.opened(client, proposal, bea)
+        proposal.session.refresh_from_db()
+        assert version == proposal.session.modified_date.isoformat()
+        content = client.get(url("edit", proposal)).content.decode()
+        assert f'name="version" value="{version}"' in content
+
+    def test_a_save_on_the_current_version_goes_through_and_is_recorded(
+        self, client, conference, proposal, bea
+    ):
+        version = self.opened(client, proposal, bea)
+        client.post(url("edit", proposal), edit_data(conference, version=version))
+        proposal.session.refresh_from_db()
+        assert proposal.session.title == "Reworked together"
+        entry = ActivityLog.objects.get(action="proposal.edited")
+        assert entry.actor == bea.user
+        assert entry.data == {"presenter_id": bea.pk, "proposal_id": proposal.pk}
+        # The version moved, so a form opened before this save is stale.
+        assert proposal.session.modified_date.isoformat() != version
+
+    def test_a_stale_save_is_refused_and_names_who_changed_it(
+        self, client, conference, proposal, ada, bea
+    ):
+        ada.user.first_name, ada.user.last_name = "Ada", "Lovelace"
+        ada.user.save()
+        beas = self.opened(client, proposal, bea)
+        adas = self.opened(client, proposal, ada)
+        client.post(
+            url("edit", proposal),
+            edit_data(conference, version=adas, **{"session-title": "Ada's title"}),
+        )
+        client.force_login(bea.user)
+        response = client.post(
+            url("edit", proposal),
+            edit_data(conference, version=beas, **{"session-title": "Bea's title"}),
+        )
+        assert response.status_code == 200
+        content = response.content.decode()
+        assert "Ada Lovelace changed this proposal after you opened it" in content
+        # Her text is still in the form, and nothing was saved.
+        assert 'value="Bea&#x27;s title"' in content
+        proposal.session.refresh_from_db()
+        assert proposal.session.title == "Ada's title"
+        # The form now carries the current version: saving again replaces.
+        again = response.context["version"]
+        assert again != beas
+        client.post(
+            url("edit", proposal),
+            edit_data(conference, version=again, **{"session-title": "Bea's title"}),
+        )
+        proposal.session.refresh_from_db()
+        assert proposal.session.title == "Bea's title"
+
+    def test_a_change_that_was_not_an_edit_names_nobody(
+        self, client, conference, proposal, bea
+    ):
+        """An organizer's change to the session: the version moved, and
+        no speaker's edit is on record to name."""
+        version = self.opened(client, proposal, bea)
+        proposal.session.title = "Retitled by the team"
+        proposal.session.save()
+        response = client.post(
+            url("edit", proposal), edit_data(conference, version=version)
+        )
+        assert "Someone changed this proposal after you opened it" in (
+            response.content.decode()
+        )
+
+    def test_their_own_earlier_save_in_another_tab_names_nobody(
+        self, client, conference, proposal, bea
+    ):
+        version = self.opened(client, proposal, bea)
+        client.post(url("edit", proposal), edit_data(conference, version=version))
+        response = client.post(
+            url("edit", proposal), edit_data(conference, version=version)
+        )
+        assert "Someone changed this proposal after you opened it" in (
+            response.content.decode()
+        )
+
+    def test_a_form_without_a_version_is_let_through(
+        self, client, conference, proposal, bea
+    ):
+        """A form that was open when the field arrived."""
+        client.force_login(bea.user)
+        response = client.post(url("edit", proposal), edit_data(conference))
+        assert response.status_code == 302
 
 
 @pytest.mark.django_db

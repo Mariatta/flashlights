@@ -24,6 +24,7 @@
     </p>
     <form method="post" enctype="multipart/form-data">
         {% csrf_token %}
+        <input type="hidden" name="version" value="{{ version }}">
         {% bootstrap_form session_form %}
         {% if answers_form %}
             {% bootstrap_form answers_form %}

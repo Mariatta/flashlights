@@ -173,6 +173,13 @@ for community apps is marked **Breaking**.
   Upgrading runs one migration, `speakers` 0027, which adds three
   columns.
 
+- **Two people editing a proposal no longer overwrite each other.** A
+  proposal can be edited by its proposer and its co-presenters, and a
+  save used to replace whatever anyone else had saved since the form
+  was opened. Such a save is now refused with a note naming who changed
+  it; what you typed stays in the form, and saving again replaces
+  theirs. A change an organizer made to the session counts too.
+
 ## 0.5.1 (2026-11-11)
 
 - **Signing in works again behind a proxy.** django-allauth 65.21.1, from

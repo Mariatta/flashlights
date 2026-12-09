@@ -156,6 +156,7 @@ from .models import (
     team_records,
     unasked_session_fields,
 )
+from .people import user_label
 from .permissions import (
     approved_teams,
     can_add_media,
@@ -3925,6 +3926,9 @@ class ProposalEditView(ProposalActionMixin, TemplateView):
                 ),
                 "answers_form": kwargs.get("answers_form")
                 or self.answers_form(proposal),
+                # What the form was opened on: a save against an older one
+                # would undo someone else's changes.
+                "version": self.version(proposal),
                 "rail_active": "proposals",
             }
         )
@@ -3936,6 +3940,35 @@ class ProposalEditView(ProposalActionMixin, TemplateView):
             data,
             prefix="answers",
             subject=proposal.session,
+        )
+
+    @staticmethod
+    def version(proposal):
+        """When the proposed session last changed, as the form carries it:
+        every save here writes the session, and so does an organizer's."""
+        return proposal.session.modified_date.isoformat()
+
+    def changed_since(self, proposal):
+        """The note for a save against a proposal that changed after the
+        form was opened, or an empty string when it did not. A form from
+        before the field existed carries no version and is let through."""
+        opened_on = self.request.POST.get("version", "")
+        if not opened_on or opened_on == self.version(proposal):
+            return ""
+        last = (
+            ActivityLog.objects.filter(
+                action="proposal.edited", data__proposal_id=proposal.pk
+            )
+            .select_related("actor")
+            .order_by("-creation_date", "-id")
+            .first()
+        )
+        other = last is not None and last.actor and last.actor != self.request.user
+        who = user_label(last.actor) if other else "Someone"
+        return (
+            f"{who} changed this proposal after you opened it, so it was not "
+            "saved. Your text is still below: compare it with theirs on the "
+            "proposal's page, then save again to replace it."
         )
 
     def answered(self, proposal):
@@ -3970,10 +4003,37 @@ class ProposalEditView(ProposalActionMixin, TemplateView):
             return self.render_to_response(
                 self.get_context_data(session_form=form, answers_form=answers_form)
             )
-        session = form.save(commit=False)
-        session.duration_minutes = session.kind.default_duration_minutes
-        session.save()
-        answers_form.save(session)
+        with transaction.atomic():
+            # One save at a time per proposal: the second of two reads the
+            # version the first one left.
+            current = Proposal.objects.select_for_update().get(pk=proposal.pk)
+            stale = self.changed_since(current)
+            if stale:
+                messages.warning(request, stale)
+                # Shown again with what they typed and the new version, so
+                # saving once more is a decision to replace.
+                return self.render_to_response(
+                    self.get_context_data(
+                        proposal=current, session_form=form, answers_form=answers_form
+                    )
+                )
+            session = form.save(commit=False)
+            session.duration_minutes = session.kind.default_duration_minutes
+            session.save()
+            answers_form.save(session)
+            ActivityLog.record(
+                self.conference,
+                "proposal.edited",
+                target=session,
+                actor=request.user,
+                message=session.title,
+                presenter_id=Presenter.objects.filter(
+                    conference=self.conference, user=request.user
+                )
+                .values_list("pk", flat=True)
+                .first(),
+                proposal_id=current.pk,
+            )
         messages.success(request, f"“{session.title}” has been updated.")
         return redirect("speakers:my_proposals")
 
