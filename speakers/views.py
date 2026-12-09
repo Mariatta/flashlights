@@ -298,6 +298,10 @@ class InvitationView(SpeakerModuleRequiredMixin, View):
         # Through allauth, so its signals and adapter hooks fire as on any
         # other sign-in.
         get_account_adapter(request).login(request, user)
+        # The proposal's page and the proposal form are the active
+        # edition's: an invitation to an edition still being planned goes
+        # home instead.
+        planned_ahead = invitation.conference != Conference.get_active()
         if invitation.session is not None and invitation.session.is_a_proposal:
             messages.success(
                 request,
@@ -306,9 +310,7 @@ class InvitationView(SpeakerModuleRequiredMixin, View):
                 "you are signed in.",
             )
             proposal = getattr(invitation.session, "proposal", None)
-            # The proposal's page is the active edition's: an invitation
-            # answered after the active edition changed goes home.
-            if proposal is None or invitation.conference != Conference.get_active():
+            if proposal is None or planned_ahead:
                 return redirect("index")
             # A new account is stopped at the agreements first.
             target = reverse("speakers:proposal_detail", args=[proposal.pk])
@@ -316,14 +318,12 @@ class InvitationView(SpeakerModuleRequiredMixin, View):
             return redirect(target)
         if invitation.session is None:
             # An invitation to propose a session: to the form, which is
-            # theirs whether or not the public call is open. The form is the
-            # active edition's, so an invitation to an edition still being
-            # planned goes home.
+            # theirs whether or not the public call is open.
             note = (
                 f"Thanks for accepting, {invitation.presenter.display_name}. "
                 "Your account is ready and you are signed in."
             )
-            if invitation.conference != Conference.get_active():
+            if planned_ahead:
                 messages.success(request, note)
                 return redirect("index")
             messages.success(

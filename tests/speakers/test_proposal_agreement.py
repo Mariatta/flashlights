@@ -147,7 +147,7 @@ class TestAgreeingToAProposal:
         assert response.redirect_chain[-1][0] == detail
         assert response.status_code == 200
 
-    def test_an_edition_that_is_no_longer_the_active_one_goes_home(
+    def test_an_edition_planned_after_the_active_one_goes_home(
         self, client, conference, proposal, bea, invited
     ):
         """The proposal's page looks it up in the active edition, so a link
