@@ -183,8 +183,15 @@ When the last speaker withdraws, the proposal is no longer under
 **Waiting for an answer**: look under **Withdrawn**, the last list on the
 page. It shows the title, the speaker's name and when it was withdrawn, with
 no link to the proposal. The list shows the latest 50, and the number next
-to the heading counts them all. When they send it again, it moves back to
+to the heading counts them all, and what the last speaker wrote when
+withdrawing is shown under the title. When they send it again, it moves back to
 **Waiting for an answer** and you get the usual notice.
+
+A proposal sent again comes back with only the speaker who sent it. Anyone
+else who was on it is marked **Left off when sent again**, on the proposals
+page and on the proposal's page: they did not withdraw, and they are emailed
+to reply if they are still presenting it. **Put back on proposal** on the
+proposal's page puts them back.
 
 ## Cancelling a session, and bringing it back
 

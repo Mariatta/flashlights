@@ -497,7 +497,9 @@ My proposals lists both kinds and says who sent each. Any speaker on a
 proposal can withdraw from it (`withdraw_from_proposal`): the proposal
 stays with the others, passes to the next person added when the proposer
 leaves, and is withdrawn when nobody is left to hold it. Any speaker who
-was on a withdrawn proposal can send it again, as its proposer. The
+was on a withdrawn proposal can send it again, as its proposer; the
+others are flagged like someone who withdrew, with
+`left_off_on_resend` to word it apart, and are emailed. The
 three-pending cap counts the proposer only.
 Answers about a speaker are not on these pages, so they stay each speaker's
 own.

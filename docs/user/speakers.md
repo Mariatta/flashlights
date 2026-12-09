@@ -144,7 +144,8 @@ speaker on it, the proposal is withdrawn. Either way the organizing team
 is emailed and you get an email confirming it; a speaker the proposal
 passes to is emailed too. Anyone who was on the proposal when it was
 withdrawn, or came off it before, can send it again; it goes back with
-only the sender on it, and the team can put the others back.
+only the sender on it. The others get an email saying so, and the team
+puts back anyone who replies that they are still presenting it.
 
 ## Flow 2: we invite you
 

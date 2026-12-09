@@ -4175,7 +4175,8 @@ class ProposalQueueView(LoginRequiredMixin, ProposalReviewRequiredMixin, Templat
                 ", ".join(a.name for a in user.affiliations.all()) if user else ""
             )
         # Taken back before anyone answered. Only the title, the name and
-        # what they wrote are shown, so these rows skip what the review needs. One set in
+        # what they wrote are shown, so these rows skip what the review
+        # needs. One set in
         # the admin has no time: it goes last, not first.
         all_withdrawn = Proposal.objects.filter(
             conference=self.conference, decision=ProposalDecision.WITHDRAWN

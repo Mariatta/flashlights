@@ -1878,6 +1878,12 @@ class SessionPresenter(TimestampedModel):
         editable=False,
         help_text="What the presenter wrote to the team when withdrawing.",
     )
+    # Someone else sent the withdrawn proposal again, which leaves everyone
+    # but the sender off it. They are flagged like someone who withdrew, and
+    # did not: this is what words it for the organizers.
+    left_off_on_resend = models.BooleanField(
+        default=False, db_default=False, editable=False
+    )
 
     objects = SessionPresenterQuerySet.as_manager()
 

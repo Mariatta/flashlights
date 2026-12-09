@@ -159,8 +159,11 @@ for community apps is marked **Breaking**.
   whole proposal from its page, after a page that says who will be
   emailed. Any speaker who was on a proposal when it was withdrawn, or
   came off it before, can send it again; it comes back with only the
-  sender on it. A proposal's receipt no longer goes to speakers who
-  came off it.
+  sender on it. The others are emailed that it went back without them,
+  and the organizers' pages mark them **Left off when sent again**,
+  apart from a speaker who withdrew, with a button to put them back. A
+  proposal's receipt no longer goes to speakers who came off it.
+  Upgrading runs one migration, `speakers` 0027, which adds a column.
 
 ## 0.5.1 (2026-11-11)
 

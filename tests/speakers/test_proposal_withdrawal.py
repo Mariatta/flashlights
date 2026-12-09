@@ -28,6 +28,7 @@ from speakers.services import (
 )
 from speakers.tasks import (
     send_proposal_handed_over_email_task,
+    send_proposal_left_off_email_task,
     send_proposal_presenter_withdrew_notice_task,
     send_proposal_withdrawal_confirmation_email_task,
     send_proposal_withdrawn_by_team_email_task,
@@ -509,6 +510,20 @@ class TestThePage:
         assert response.status_code == 200
         assert link_of(proposal, bea).withdrew_at is None
 
+    def test_one_answered_while_the_form_was_posted_is_refused(
+        self, client, proposal, bea, monkeypatch
+    ):
+        """Answered between the page's check and the lock."""
+
+        def answered_meanwhile(*args, **kwargs):
+            raise ProposalError("That proposal has already been answered.")
+
+        monkeypatch.setattr("speakers.views.withdraw_from_proposal", answered_meanwhile)
+        client.force_login(bea.user)
+        response = client.post(url("withdraw", proposal), follow=True)
+        assert response.redirect_chain == [(reverse("speakers:my_proposals"), 302)]
+        assert "already been answered" in response.content.decode()
+
     def test_a_long_message_on_a_withdrawn_one_does_not_show_the_page(
         self, client, proposal, bea
     ):
@@ -782,6 +797,72 @@ class TestSendingAgain:
         withdraw_proposal_for_everyone(proposal)
         resubmit_proposal(proposal, presenter=bea)
         assert link_of(proposal, ada).withdrew_at is not None
+
+    def test_those_left_off_are_told_and_not_called_withdrawn(
+        self, client, proposal, ada, bea, organizer, run
+    ):
+        """Bea sends it again: Ada did not withdraw, and hears about it."""
+        withdraw_proposal_for_everyone(proposal)
+        mail.outbox.clear()
+        run(resubmit_proposal, proposal, presenter=bea)
+        link = link_of(proposal, ada)
+        assert link.withdrew_at is not None and link.left_off_on_resend
+        entry = ActivityLog.objects.get(action="proposal.resubmitted")
+        assert entry.data["left_off_presenter_ids"] == [ada.pk]
+        (note,) = [m for m in mail.outbox if "Sent again without you" in m.subject]
+        assert note.to == ["ada@example.com"]
+        assert "Bea has sent the proposal" in note.body
+        assert "reply to this email and we will put you back" in note.body
+        client.force_login(organizer)
+        queue = client.get(reverse("speakers:proposal_queue")).content.decode()
+        assert "Left off when sent again" in queue
+        assert "Speaker withdrew" not in queue
+        page = client.get(proposal.session.get_absolute_url()).content.decode()
+        assert "Ada was left off when this proposal was sent again" in page
+        assert "Ada did not withdraw and has been emailed." in page
+        assert "Ada withdrew from this proposal" not in page
+        assert "left off" in page
+
+    def test_someone_who_did_withdraw_is_still_called_that_after_a_resend(
+        self, proposal, ada, bea, run
+    ):
+        withdraw_from_proposal(proposal, bea)
+        withdraw_proposal_for_everyone(proposal)
+        mail.outbox.clear()
+        run(resubmit_proposal, proposal, presenter=ada)
+        assert link_of(proposal, bea).left_off_on_resend is False
+        assert not [m for m in mail.outbox if "Sent again without you" in m.subject]
+
+    def test_putting_someone_back_or_a_real_withdrawal_clears_the_flag(
+        self, proposal, ada, bea
+    ):
+        withdraw_proposal_for_everyone(proposal)
+        resubmit_proposal(proposal, presenter=bea)
+        undo_withdrawal(link_of(proposal, ada))
+        assert link_of(proposal, ada).left_off_on_resend is False
+        withdraw_proposal_for_everyone(proposal)
+        resubmit_proposal(proposal, presenter=bea)
+        undo_withdrawal(link_of(proposal, ada))
+        withdraw_from_proposal(proposal, ada)
+        link = link_of(proposal, ada)
+        assert link.withdrew_at is not None and link.left_off_on_resend is False
+
+    def test_the_left_off_email_is_sent_once_and_needs_its_sender(
+        self, proposal, ada, bea
+    ):
+        withdraw_proposal_for_everyone(proposal)
+        resubmit_proposal(proposal, presenter=bea)
+        entry = ActivityLog.objects.get(action="proposal.resubmitted")
+        mail.outbox.clear()
+        send_proposal_left_off_email_task(proposal.pk, ada.pk, entry.pk)
+        again = send_proposal_left_off_email_task(proposal.pk, ada.pk, entry.pk)
+        assert len(mail.outbox) == 1
+        assert again == f"Nothing to send for proposal {proposal.pk}"
+        entry.data["presenter_id"] = 0
+        entry.save()
+        cy = send_proposal_left_off_email_task(proposal.pk, bea.pk, entry.pk)
+        assert cy == f"Nothing to send for proposal {proposal.pk}"
+        assert len(mail.outbox) == 1
 
     def test_two_sending_at_once_send_it_once(self, proposal, ada, bea):
         """The second request loaded the proposal while it was withdrawn."""

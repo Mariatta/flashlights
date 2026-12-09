@@ -54,6 +54,7 @@ from .tasks import (
     send_proposal_agreed_email_task,
     send_proposal_approved_email_task,
     send_proposal_handed_over_email_task,
+    send_proposal_left_off_email_task,
     send_proposal_presenter_withdrew_notice_task,
     send_proposal_received_email_task,
     send_proposal_rejected_email_task,
@@ -873,7 +874,10 @@ def undo_withdrawal(link, actor=None):
             raise SessionError("This session is cancelled: restore it first.")
         link.withdrew_at = None
         link.withdrawal_message = ""
-        link.save(update_fields=["withdrew_at", "withdrawal_message"])
+        link.left_off_on_resend = False
+        link.save(
+            update_fields=["withdrew_at", "withdrawal_message", "left_off_on_resend"]
+        )
         return ActivityLog.record(
             session.conference,
             "session.withdrawal_undone",
@@ -1031,7 +1035,7 @@ def _proposers_link(proposal):
     link = session.session_presenters.filter(presenter=proposal.presenter).first()
     if link is not None:
         return link
-    allowed = list(session.kind.roles.all())
+    allowed = list(session.kind.roles.filter(is_active=True))
     role = session.kind.default_role
     if role not in allowed:
         role = allowed[0] if allowed else None
@@ -1105,8 +1109,14 @@ def withdraw_from_proposal(proposal, presenter, actor=None, message=""):
                 link.agreed_at = link.agreed_at or proposal.submitted_at
                 link.withdrew_at = timezone.now()
                 link.withdrawal_message = message
+                link.left_off_on_resend = False
                 link.save(
-                    update_fields=["agreed_at", "withdrew_at", "withdrawal_message"]
+                    update_fields=[
+                        "agreed_at",
+                        "withdrew_at",
+                        "withdrawal_message",
+                        "left_off_on_resend",
+                    ]
                 )
             if heir is not None:
                 proposal.presenter = heir
@@ -1223,11 +1233,13 @@ def resubmit_proposal(proposal, actor=None, presenter=None):
         if proposal.presenter_id != presenter.pk:
             # So the proposer it is taken from is flagged below like the rest.
             _proposers_link(proposal)
+        left_off = []
         for link in proposal.session.session_presenters.all():
             said_yes_at = link.agreed_at or link.confirmed_at
             if link.presenter_id == presenter.pk:
                 link.withdrew_at = None
                 link.withdrawal_message = ""
+                link.left_off_on_resend = False
             elif link.presenter_id == proposal.presenter_id or (
                 # Flagging a late joiner would let them send it next time.
                 said_yes_at
@@ -1239,13 +1251,23 @@ def resubmit_proposal(proposal, actor=None, presenter=None):
             ):
                 link.agreed_at = said_yes_at or proposal.submitted_at
                 if not link.withdrew_at:
-                    # A note left when withdrawing the whole proposal is
-                    # about a withdrawal that is now over.
+                    # They did not withdraw: the flag says who did this,
+                    # and they are told. A note left when withdrawing the
+                    # whole proposal is about a withdrawal that is now over.
                     link.withdrawal_message = ""
-                link.withdrew_at = link.withdrew_at or now
+                    link.left_off_on_resend = True
+                    link.withdrew_at = now
+                    left_off.append(link.presenter_id)
             else:
                 continue
-            link.save(update_fields=["agreed_at", "withdrew_at", "withdrawal_message"])
+            link.save(
+                update_fields=[
+                    "agreed_at",
+                    "withdrew_at",
+                    "withdrawal_message",
+                    "left_off_on_resend",
+                ]
+            )
         proposal.presenter = presenter
         proposal.decision = ProposalDecision.PENDING
         proposal.decided_at = None
@@ -1261,7 +1283,7 @@ def resubmit_proposal(proposal, actor=None, presenter=None):
                 "modified_date",
             ]
         )
-        ActivityLog.record(
+        entry = ActivityLog.record(
             proposal.conference,
             "proposal.resubmitted",
             target=proposal.session,
@@ -1269,10 +1291,20 @@ def resubmit_proposal(proposal, actor=None, presenter=None):
             message=proposal.session.title,
             presenter_id=presenter.pk,
             proposal_id=proposal.pk,
+            left_off_presenter_ids=left_off,
         )
         transaction.on_commit(
             lambda: enqueue(send_proposal_received_email_task, proposal.pk)
         )
+        for presenter_id in left_off:
+            transaction.on_commit(
+                lambda presenter_id=presenter_id: enqueue(
+                    send_proposal_left_off_email_task,
+                    proposal.pk,
+                    presenter_id,
+                    entry.pk,
+                )
+            )
     return proposal
 
 

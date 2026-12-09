@@ -117,7 +117,9 @@ open the tab their target lives in.
                 <div class="flex-grow-1">
                     <h2 class="h6 text-body-emphasis mb-1">
                         <i class="icon-log-out text-warning-emphasis"></i>
-                        {% if session.is_a_proposal %}
+                        {% if link.left_off_on_resend %}
+                            {% blocktranslate with who=link.presenter.display_name %}{{ who }} was left off when this proposal was sent again{% endblocktranslate %}
+                        {% elif session.is_a_proposal %}
                             {% blocktranslate with who=link.presenter.display_name %}{{ who }} withdrew from this proposal{% endblocktranslate %}
                         {% else %}
                             {% blocktranslate with who=link.presenter.display_name %}{{ who }} withdrew from this session{% endblocktranslate %}
@@ -139,8 +141,12 @@ open the tab their target lives in.
                     <p class="text-body-secondary mt-2 mb-0 small">
                         {% if session.is_a_proposal %}
                             {% if perms.speakers.manage_program %}
-                                {% blocktranslate with who=link.presenter.display_name %}Remove {{ who }} from it, or put them back if they are on it after all.{% endblocktranslate %}
-                                {% if proposal.is_pending %}
+                                {% if link.left_off_on_resend %}
+                                    {% blocktranslate with who=link.presenter.display_name %}{{ who }} did not withdraw and has been emailed. Put them back if they are still presenting it, or remove them from it.{% endblocktranslate %}
+                                {% else %}
+                                    {% blocktranslate with who=link.presenter.display_name %}Remove {{ who }} from it, or put them back if they are on it after all.{% endblocktranslate %}
+                                {% endif %}
+                                {% if proposal.is_pending and not link.left_off_on_resend %}
                                     {% trans "If they asked for the whole proposal to be withdrawn, you can do that below." %}
                                 {% endif %}
                             {% endif %}
@@ -529,7 +535,13 @@ open the tab their target lives in.
                                                     <span class="badge text-bg-light border">{% trans "optional" %}</span>
                                                 {% endif %}
                                                 {% if link.has_withdrawn %}
-                                                    <span class="badge text-bg-warning">{% blocktranslate with when=link.withdrew_at|date:"j M" %}withdrew {{ when }}{% endblocktranslate %}</span>
+                                                    <span class="badge text-bg-warning">
+                                                        {% if link.left_off_on_resend %}
+                                                            {% blocktranslate with when=link.withdrew_at|date:"j M" %}left off {{ when }}{% endblocktranslate %}
+                                                        {% else %}
+                                                            {% blocktranslate with when=link.withdrew_at|date:"j M" %}withdrew {{ when }}{% endblocktranslate %}
+                                                        {% endif %}
+                                                    </span>
                                                 {% endif %}
                                             </span>
                                             {% if link.is_confirmed %}

@@ -49,7 +49,13 @@ come last, the latest of them only, by title and name with no way in.
                             </div>
                             {% for link in proposal.withdrawn_links %}
                                 <div class="small mt-1 speaker-withdrew">
-                                    <span class="badge text-bg-warning">{% trans "Speaker withdrew" %}</span>
+                                    <span class="badge text-bg-warning">
+                                        {% if link.left_off_on_resend %}
+                                            {% trans "Left off when sent again" %}
+                                        {% else %}
+                                            {% trans "Speaker withdrew" %}
+                                        {% endif %}
+                                    </span>
                                     {{ link.presenter.display_name }}
                                     {% if link.withdrawal_message %}
                                         <blockquote class="bg-warning-subtle fst-italic border-start border-warning border-3 rounded-end px-3 py-1 mt-1 mb-0">
