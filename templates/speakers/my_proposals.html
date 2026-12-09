@@ -73,13 +73,19 @@ otherwise. ``shell`` is one of three templates the view picks:
                     {% if proposal.proposer_can_edit %}
                         {% if proposal.is_withdrawn %}
                             <div class="small text-secondary mt-1">
-                                {% trans "Withdrawn, and kept here. Change anything you like and send it again." %}
+                                {% if proposal.can_send_again %}
+                                    {% trans "Withdrawn, and kept here. Change anything you like and send it again." %}
+                                {% else %}
+                                    {% trans "Withdrawn, and kept here." %}
+                                {% endif %}
                             </div>
                         {% endif %}
                         <div class="d-flex gap-2 mt-2">
                             <a class="btn btn-sm btn-outline-primary"
                                href="{% url 'speakers:proposal_edit' proposal.pk %}">{% trans "Edit" %}</a>
-                            {% if proposal.is_withdrawn %}
+                            {% if proposal.is_withdrawn and not proposal.can_send_again %}
+                                {# Joined after it was withdrawn: not theirs to send. #}
+                            {% elif proposal.is_withdrawn %}
                                 <form method="post"
                                       action="{% url 'speakers:proposal_resubmit' proposal.pk %}">
                                     {% csrf_token %}

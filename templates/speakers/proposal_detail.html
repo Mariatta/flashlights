@@ -56,7 +56,9 @@ A co-presenter (``is_proposer`` false) has the same actions.
                    href="{% url 'speakers:proposal_edit' proposal.pk %}">
                     <i class="icon-pen"></i> {% trans "Edit" %}
                 </a>
-                {% if proposal.is_withdrawn %}
+                {% if proposal.is_withdrawn and not can_send_again %}
+                    {# Joined after it was withdrawn: not theirs to send. #}
+                {% elif proposal.is_withdrawn %}
                     <form method="post"
                           action="{% url 'speakers:proposal_resubmit' proposal.pk %}">
                         {% csrf_token %}
@@ -73,7 +75,11 @@ A co-presenter (``is_proposer`` false) has the same actions.
     </div>
     {% if proposal.is_withdrawn %}
         <p class="small text-secondary">
-            {% trans "Withdrawn, and kept here. Change anything you like and send it again." %}
+            {% if can_send_again %}
+                {% trans "Withdrawn, and kept here. Change anything you like and send it again." %}
+            {% else %}
+                {% trans "Withdrawn, and kept here." %}
+            {% endif %}
         </p>
     {% elif proposal.is_pending %}
         <p class="small text-secondary">

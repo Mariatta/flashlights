@@ -141,9 +141,10 @@ proposal keeps waiting for its answer; if you sent it, it passes to the
 next speaker who was added. If you want the whole proposal withdrawn, say
 so in the message and the team will withdraw it. When you are the last
 speaker on it, the proposal is withdrawn. Either way the organizing team
-is emailed. Any speaker who was on a withdrawn proposal can send it again;
-it goes back with only the sender on it, and the team can put the others
-back.
+is emailed and you get an email confirming it; a speaker the proposal
+passes to is emailed too. Anyone who was on the proposal when it was
+withdrawn, or came off it before, can send it again; it goes back with
+only the sender on it, and the team can put the others back.
 
 ## Flow 2: we invite you
 

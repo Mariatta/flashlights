@@ -43,6 +43,10 @@ PROPOSAL_PRESENTER_WITHDREW_TEMPLATE = (
     "emails/speakers/proposal_presenter_withdrew_for_organizers.md"
 )
 PROPOSAL_WITHDRAWN_BY_TEAM_TEMPLATE = "emails/speakers/proposal_withdrawn_by_team.md"
+PROPOSAL_WITHDRAWAL_CONFIRMED_TEMPLATE = (
+    "emails/speakers/proposal_withdrawal_confirmed.md"
+)
+PROPOSAL_HANDED_OVER_TEMPLATE = "emails/speakers/proposal_handed_over.md"
 SESSION_CANCELLED_TEMPLATE = "emails/speakers/session_cancelled.md"
 WITHDRAWAL_CONFIRMED_TEMPLATE = "emails/speakers/withdrawal_confirmed.md"
 PRESENTER_WITHDREW_TEMPLATE = "emails/speakers/presenter_withdrew_for_organizers.md"
@@ -789,6 +793,48 @@ def send_proposal_presenter_withdrew_notice(
         },
     )
     return len(recipients)
+
+
+def send_proposal_withdrawal_confirmation_email(
+    proposal, presenter, withdrawn, remaining
+):
+    """To the speaker who came off a proposal: we have it, and what it did.
+    ``withdrawn`` says the whole proposal went with them."""
+    send_email(
+        f"{settings.ACCOUNT_EMAIL_SUBJECT_PREFIX}You have withdrawn from "
+        f"{proposal.session.title}",
+        [presenter.email],
+        markdown_template=PROPOSAL_WITHDRAWAL_CONFIRMED_TEMPLATE,
+        context={
+            "presenter": presenter,
+            "conference": proposal.conference,
+            "session": proposal.session,
+            "withdrawn": withdrawn,
+            "remaining": get_text_list(
+                [as_written(p.display_name) for p in remaining], "and"
+            ),
+            "proposals_url": absolute_url(reverse("speakers:my_proposals")),
+        },
+        reply_to=team_reply_to(proposal.conference),
+    )
+
+
+def send_proposal_handed_over_email(proposal, presenter, leaving):
+    """To the speaker a proposal passed to when its proposer came off it."""
+    send_email(
+        f"{settings.ACCOUNT_EMAIL_SUBJECT_PREFIX}The proposal is now yours: "
+        f"{proposal.session.title}",
+        [presenter.email],
+        markdown_template=PROPOSAL_HANDED_OVER_TEMPLATE,
+        context={
+            "presenter": presenter,
+            "conference": proposal.conference,
+            "session": proposal.session,
+            "leaving": as_written(leaving.display_name),
+            "proposals_url": absolute_url(reverse("speakers:my_proposals")),
+        },
+        reply_to=team_reply_to(proposal.conference),
+    )
 
 
 def send_proposal_withdrawn_by_team_email(proposal, presenter):

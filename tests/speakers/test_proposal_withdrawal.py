@@ -26,7 +26,9 @@ from speakers.services import (
     withdraw_proposal_for_everyone,
 )
 from speakers.tasks import (
+    send_proposal_handed_over_email_task,
     send_proposal_presenter_withdrew_notice_task,
+    send_proposal_withdrawal_confirmation_email_task,
     send_proposal_withdrawn_by_team_email_task,
 )
 
@@ -124,9 +126,7 @@ class TestACoPresenterWithdraws:
 
     def test_the_team_is_emailed_with_the_note(self, proposal, bea, run):
         run(withdraw_from_proposal, proposal, bea, message="Withdraw it all, please.")
-        assert len(mail.outbox) == 1
-        note = mail.outbox[0]
-        assert note.to == ["team@example.com"]
+        note = next(m for m in mail.outbox if m.to == ["team@example.com"])
         assert "A speaker withdrew from a proposal: Pairing on tests" in note.subject
         assert "Withdraw it all, please." in note.body
         assert "still waiting for an answer, with Ada on it" in note.body
@@ -301,6 +301,62 @@ class TestTheNotice:
 
 
 @pytest.mark.django_db
+class TestWhatTheSpeakersAreTold:
+    def test_the_one_who_leaves_gets_a_confirmation(self, proposal, bea, run):
+        run(withdraw_from_proposal, proposal, bea)
+        note = next(m for m in mail.outbox if m.to == ["bea@example.com"])
+        assert "You have withdrawn from Pairing on tests" in note.subject
+        assert "The proposal stays with Ada." in note.body
+        # Nobody inherited anything.
+        assert not [m for m in mail.outbox if "now yours" in m.subject]
+
+    def test_the_last_one_is_told_it_is_withdrawn_and_kept(self, conference, ada, run):
+        session = make_session(conference, title="Solo")
+        add_presenter(session, ada)
+        proposal = submit_proposal(ada, session)
+        run(withdraw_from_proposal, proposal, ada)
+        note = next(m for m in mail.outbox if m.to == ["ada@example.com"])
+        assert "The proposal is withdrawn. It is kept under My proposals" in note.body
+
+    def test_the_new_proposer_is_told_it_is_theirs(self, proposal, ada, run):
+        run(withdraw_from_proposal, proposal, ada)
+        note = next(m for m in mail.outbox if m.to == ["bea@example.com"])
+        assert "The proposal is now yours: Pairing on tests" in note.subject
+        assert "Ada has withdrawn from the proposal" in note.body
+
+    def test_each_is_sent_once(self, proposal, ada, bea):
+        entry = withdraw_from_proposal(proposal, ada)
+        mail.outbox.clear()
+        for _ in range(2):
+            send_proposal_withdrawal_confirmation_email_task(
+                proposal.pk, ada.pk, entry.pk
+            )
+            send_proposal_handed_over_email_task(proposal.pk, bea.pk, entry.pk)
+        assert sorted(m.to[0] for m in mail.outbox) == [
+            "ada@example.com",
+            "bea@example.com",
+        ]
+
+    def test_nothing_is_sent_when_the_entry_is_gone(self, proposal, ada, bea):
+        entry = withdraw_from_proposal(proposal, ada)
+        entry_pk = entry.pk
+        entry.delete()
+        mail.outbox.clear()
+        nothing = f"Nothing to send for proposal {proposal.pk}"
+        assert (
+            send_proposal_withdrawal_confirmation_email_task(
+                proposal.pk, ada.pk, entry_pk
+            )
+            == nothing
+        )
+        assert (
+            send_proposal_handed_over_email_task(proposal.pk, bea.pk, entry_pk)
+            == nothing
+        )
+        assert mail.outbox == []
+
+
+@pytest.mark.django_db
 class TestThePage:
     def test_a_co_presenter_is_told_only_they_come_off(self, client, proposal, bea):
         client.force_login(bea.user)
@@ -346,7 +402,10 @@ class TestThePage:
             "You have withdrawn from “Pairing on tests”. It stays with Ada" in content
         )
         assert link_of(proposal, bea).withdrawal_message == "Sorry."
-        assert [m.to for m in mail.outbox] == [["team@example.com"]]
+        assert sorted(m.to[0] for m in mail.outbox) == [
+            "bea@example.com",
+            "team@example.com",
+        ]
 
     def test_the_last_one_posting_withdraws_it(self, client, conference, ada):
         proposal = submit_proposal(ada, make_session(conference, title="Solo"))
@@ -395,6 +454,7 @@ class TestOrganizers:
         content = client.get(proposal.session.get_absolute_url()).content.decode()
         assert "Bea withdrew from this proposal" in content
         assert "Please withdraw all of it." in content
+        assert "you can do that below" in content
         assert "Put back on proposal" in content
         assert "Cancel this session" not in content
         assert (
@@ -450,6 +510,23 @@ class TestOrganizers:
         assert "The organizing team has withdrawn the proposal" in mail.outbox[0].body
         entry = ActivityLog.objects.filter(action="proposal.withdrawn").get()
         assert entry.data["by_the_team"] is True
+
+    def test_it_asks_first_and_says_who_is_emailed(self, client, proposal, organizer):
+        client.force_login(organizer)
+        page = reverse("speakers:proposal_withdraw_for_everyone", args=[proposal.pk])
+        content = client.get(page).content.decode()
+        assert "Withdraw this proposal?" in content
+        assert "Everyone still on it is emailed now: Ada and Bea." in content
+        proposal.refresh_from_db()
+        assert proposal.is_pending
+
+    def test_the_page_of_an_answered_one_goes_back(self, client, proposal, organizer):
+        reject_proposal(proposal)
+        client.force_login(organizer)
+        page = reverse("speakers:proposal_withdraw_for_everyone", args=[proposal.pk])
+        response = client.get(page, follow=True)
+        assert response.redirect_chain == [(proposal.session.get_absolute_url(), 302)]
+        assert "already been answered" in response.content.decode()
 
     def test_an_answered_one_is_refused(self, client, proposal, organizer):
         reject_proposal(proposal)
@@ -538,6 +615,24 @@ class TestSendingAgain:
         client.force_login(bea.user)
         response = client.post(url("resubmit", proposal), follow=True)
         assert "Withdraw one to send this again." in response.content.decode()
+        proposal.refresh_from_db()
+        assert proposal.is_withdrawn and proposal.presenter == ada
+
+    def test_someone_who_accepted_after_it_was_withdrawn_cannot_send_it(
+        self, client, conference, proposal, ada
+    ):
+        """They read it; they do not take it from the people who wrote it."""
+        withdraw_proposal_for_everyone(proposal)
+        cy = person(conference, "Cy")
+        add_presenter(proposal.session, cy, agreed_at=timezone.now())
+        client.force_login(cy.user)
+        for page in (MINE, url("detail", proposal)):
+            content = client.get(page).content.decode()
+            assert "Withdrawn, and kept here." in content
+            assert url("resubmit", proposal) not in content
+            assert "send it again" not in content
+        response = client.post(url("resubmit", proposal), follow=True)
+        assert "not yours to send again" in response.content.decode()
         proposal.refresh_from_db()
         assert proposal.is_withdrawn and proposal.presenter == ada
 

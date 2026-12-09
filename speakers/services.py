@@ -53,9 +53,11 @@ from .tasks import (
     send_presenter_withdrew_notice_task,
     send_proposal_agreed_email_task,
     send_proposal_approved_email_task,
+    send_proposal_handed_over_email_task,
     send_proposal_presenter_withdrew_notice_task,
     send_proposal_received_email_task,
     send_proposal_rejected_email_task,
+    send_proposal_withdrawal_confirmation_email_task,
     send_proposal_withdrawn_by_team_email_task,
     send_session_cancelled_email_task,
     send_session_restored_email_task,
@@ -1083,14 +1085,16 @@ def withdraw_from_proposal(proposal, presenter, actor=None, message=""):
             # whenever it is sent.
             remaining_presenter_ids=[other.pk for other in others],
         )
-        transaction.on_commit(
-            lambda: enqueue(
-                send_proposal_presenter_withdrew_notice_task,
-                proposal.pk,
-                presenter.pk,
-                entry.pk,
+        told = [(send_proposal_presenter_withdrew_notice_task, presenter.pk)]
+        told.append((send_proposal_withdrawal_confirmation_email_task, presenter.pk))
+        if heir is not None:
+            told.append((send_proposal_handed_over_email_task, heir.pk))
+        for task, presenter_id in told:
+            transaction.on_commit(
+                lambda task=task, presenter_id=presenter_id: enqueue(
+                    task, proposal.pk, presenter_id, entry.pk
+                )
             )
-        )
     return entry
 
 
@@ -1164,6 +1168,15 @@ def resubmit_proposal(proposal, actor=None, presenter=None):
         if not proposal.is_withdrawn:
             raise ProposalError("Only a withdrawn proposal can be sent again.")
         presenter = presenter or proposal.presenter
+        if (
+            not Proposal.objects.filter(pk=proposal.pk)
+            .sendable_again_by(presenter)
+            .exists()
+        ):
+            raise ProposalError(
+                "You joined this proposal after it was withdrawn, so it is "
+                "not yours to send again."
+            )
         _refuse_when_full(presenter, "Withdraw one to send this again.")
         now = timezone.now()
         for link in proposal.session.session_presenters.all():

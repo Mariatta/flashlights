@@ -227,13 +227,8 @@ open the tab their target lives in.
                                     {% trans "Not this time" %}
                                 </button>
                             </form>
-                            <form method="post"
-                                  action="{% url 'speakers:proposal_withdraw_for_everyone' proposal.pk %}">
-                                {% csrf_token %}
-                                <button class="btn btn-sm btn-outline-danger" type="submit">
-                                    {% trans "Withdraw this proposal" %}
-                                </button>
-                            </form>
+                            <a class="btn btn-sm btn-outline-danger"
+                               href="{% url 'speakers:proposal_withdraw_for_everyone' proposal.pk %}">{% trans "Withdraw this proposal" %}</a>
                         {% endif %}
                     </div>
                 {% endif %}

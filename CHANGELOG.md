@@ -151,13 +151,16 @@ for community apps is marked **Breaking**.
   now opens a page that says what will happen, with room for a message
   to the team. While someone else is on the proposal only that speaker
   comes off it; when the proposer leaves, the proposal passes to the
-  next speaker added who has an account; the last speaker to leave withdraws it. The team
-  is emailed each time, with the message. The organizers' proposals page
-  and the proposal's page show who withdrew and what they wrote, and
-  whoever runs the program can withdraw the whole proposal from its
-  page, which emails everyone still on it. Any speaker who was on a
-  withdrawn proposal can send it again; it comes back with only the
-  sender on it.
+  next speaker added who has an account, who is emailed that it is
+  theirs; the last speaker to leave withdraws it. The team is emailed
+  each time, with the message, and the speaker gets a confirmation. The
+  organizers' proposals page and the proposal's page show who withdrew
+  and what they wrote, and whoever runs the program can withdraw the
+  whole proposal from its page, after a page that says who will be
+  emailed. Any speaker who was on a proposal when it was withdrawn, or
+  came off it before, can send it again; it comes back with only the
+  sender on it. A proposal's receipt no longer goes to speakers who
+  came off it.
 
 ## 0.5.1 (2026-11-11)
 

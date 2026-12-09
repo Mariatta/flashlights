@@ -175,8 +175,9 @@ While another speaker is on it the proposal keeps waiting: its row gets a
 withdrew, with **Remove from session** and **Put back on proposal**. If the
 proposer is the one who left, the proposal now belongs to the next speaker
 who was added. A speaker may ask in their message for the whole proposal to
-be withdrawn: **Withdraw this proposal** on its page does that and emails
-everyone still on it.
+be withdrawn: **Withdraw this proposal** on its page shows who will be
+emailed, then does that. You cannot undo it; any of its speakers can send
+the proposal again.
 
 When the last speaker withdraws, the proposal is no longer under
 **Waiting for an answer**: look under **Withdrawn**, the last list on the

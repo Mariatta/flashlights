@@ -151,6 +151,23 @@ class SessionPresenterQuerySet(models.QuerySet):
 
 
 class ProposalQuerySet(models.QuerySet):
+    def sendable_again_by(self, presenter):
+        """Withdrawn proposals this presenter may send again: they hold
+        it, they came off it, or they had accepted the invitation to it
+        by the time it was withdrawn. Someone who accepts an invitation
+        afterwards reads it, and does not take it over."""
+        from .models import SessionPresenter
+
+        mine = SessionPresenter.objects.filter(
+            session=models.OuterRef("session"), presenter=presenter
+        )
+        return self.filter(
+            models.Q(presenter=presenter)
+            | models.Exists(mine.filter(withdrew_at__isnull=False))
+            | models.Exists(mine.filter(agreed_at__lte=models.OuterRef("decided_at"))),
+            decision=ProposalDecision.WITHDRAWN,
+        )
+
     def presented_by(self, user):
         """Proposals this account is a presenter on: the ones they sent, and
         the ones someone else sent that they co-present. A co-presenter is
