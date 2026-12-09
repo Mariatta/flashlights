@@ -34,7 +34,7 @@ from .rooms import Locations
 INVITATION_SALT = "speakers.invitation"
 INVITATION_TEMPLATE = "emails/speakers/invitation.md"
 ACCEPTED_TEMPLATE = "emails/speakers/accepted.md"
-ADDED_TO_SESSION_TEMPLATE = "emails/speakers/added_to_session.md"
+INVITED_TO_PROPOSE_TEMPLATE = "emails/speakers/invited_to_propose.md"
 PROPOSAL_RECEIVED_TEMPLATE = "emails/speakers/proposal_received.md"
 PROPOSAL_APPROVED_TEMPLATE = "emails/speakers/proposal_approved.md"
 PROPOSAL_AGREED_TEMPLATE = "emails/speakers/proposal_agreed.md"
@@ -140,23 +140,22 @@ def invitation_email_recorded(invitation):
     )
 
 
+def acceptance_template(invitation):
+    """The email that follows accepting: the welcome for a session, and the
+    account with the way to the proposal form for an invitation to the
+    conference in general."""
+    if invitation.session_id is None:
+        return INVITED_TO_PROPOSE_TEMPLATE
+    return ACCEPTED_TEMPLATE
+
+
 def acceptance_email_recorded(invitation):
-    """Whether this acceptance's welcome email already went out. Its context
+    """Whether this acceptance's email already went out. Its context
     carries no invitation, so the record is matched by presenter."""
     return email_recorded(
-        ACCEPTED_TEMPLATE, invitation.accepted_at, presenter=invitation.presenter
-    )
-
-
-def added_to_session_email_recorded(link):
-    """Whether this session-presenter link's email already went out. Removing
-    and re-adding a presenter makes a new link, hence the link's own
-    creation date as the anchor."""
-    return email_recorded(
-        ADDED_TO_SESSION_TEMPLATE,
-        link.creation_date,
-        presenter=link.presenter,
-        session=link.session,
+        acceptance_template(invitation),
+        invitation.accepted_at,
+        presenter=invitation.presenter,
     )
 
 
@@ -324,55 +323,37 @@ def send_copresenter_suggestion_email(presenter, session, name, email, note):
     return len(recipients)
 
 
-def send_acceptance_email(invitation):
-    """After accepting: account details, how to sign in, sessions, next steps."""
+def send_acceptance_email(invitation, taking_proposals=False):
+    """After accepting: account details and how to sign in, then the
+    sessions they are confirmed on and what comes next, or, for an
+    invitation to the conference in general, where to propose a session."""
     presenter = invitation.presenter
+    general = invitation.session_id is None
+    subject = (
+        f"Your account for {invitation.conference.name} is ready"
+        if general
+        else f"Welcome aboard, {presenter.display_name}!"
+    )
     send_email(
-        f"{settings.ACCOUNT_EMAIL_SUBJECT_PREFIX}Welcome aboard, "
-        f"{presenter.display_name}!",
+        f"{settings.ACCOUNT_EMAIL_SUBJECT_PREFIX}{subject}",
         [presenter.email],
-        markdown_template=ACCEPTED_TEMPLATE,
+        markdown_template=acceptance_template(invitation),
         context={
             "presenter": presenter,
             "user": presenter.user,
             "conference": invitation.conference,
             "sessions": list(
-                presenter.session_presenters.select_related("session").order_by(
-                    "session__title"
-                )
+                presenter.session_presenters.filter(confirmed_at__isnull=False)
+                .select_related("session")
+                .order_by("session__title")
             ),
+            "proposals_open": taking_proposals,
+            "propose_url": absolute_url(reverse("speakers:propose")),
             "login_url": absolute_url(reverse("account_login")),
             "password_url": absolute_url(reverse("account_set_password")),
             "dashboard_url": absolute_url(reverse("speakers:my_dashboard")),
         },
         reply_to=team_reply_to(invitation.conference),
-    )
-
-
-def send_added_to_session_email(link):
-    """An organizer added an already-accepted presenter to a session."""
-    presenter, session = link.presenter, link.session
-    slot = getattr(session, "slot", None)
-    send_email(
-        f"{settings.ACCOUNT_EMAIL_SUBJECT_PREFIX}You've been added to "
-        f"{session.title}",
-        [presenter.email],
-        markdown_template=ADDED_TO_SESSION_TEMPLATE,
-        context={
-            "presenter": presenter,
-            "conference": link.conference,
-            "session": session,
-            "role": link.role.name.lower(),
-            # The role row carries the word the emails use for it, so a role
-            # an organizer adds later reads properly here too.
-            "role_word": link.role.email_word,
-            "starts": slot.start_utc.astimezone(presenter.tzinfo) if slot else None,
-            "session_url": absolute_url(
-                reverse("speakers:my_session_detail", kwargs={"slug": session.slug})
-            ),
-            "dashboard_url": absolute_url(reverse("speakers:my_dashboard")),
-        },
-        reply_to=team_reply_to(link.conference),
     )
 
 

@@ -193,7 +193,6 @@ from .services import (
     invitation_edition,
     latest_cancellation,
     pending_proposals,
-    presenter_added_to_session,
     proposals_open,
     reject_proposal,
     remaining_speakers,
@@ -295,6 +294,17 @@ class InvitationView(SpeakerModuleRequiredMixin, View):
                 "in. It is not on the program unless the team accepts it.",
             )
             return redirect("index")
+        if invitation.session is None:
+            # An invitation to propose a session: to the form while the
+            # edition takes proposals, and home otherwise.
+            taking = proposals_open(self.conference)
+            messages.success(
+                request,
+                f"Thanks, {invitation.presenter.display_name}. Your account "
+                "is ready and you are signed in."
+                + (" Tell us about the session you would like to give." * taking),
+            )
+            return redirect("speakers:propose" if taking else "index")
         messages.success(
             request,
             f"Thanks for accepting, {invitation.presenter.display_name}. "
@@ -988,12 +998,9 @@ class SessionAddPresenterView(OrganizerSessionActionMixin, View):
                 presenter_id=link.presenter_id,
                 role=link.role.code,
             )
-            note = ""
-            if presenter_added_to_session(link, actor=request.user):
-                note = " They had already accepted, so they are confirmed on it."
             messages.success(
                 request,
-                f"Added {link.presenter.display_name} as {link.role.name}." + note,
+                f"Added {link.presenter.display_name} as {link.role.name}.",
             )
         else:
             messages.error(
@@ -1145,13 +1152,6 @@ class SessionRestoreView(OrganizerSessionActionMixin, View):
             f"{len(entry.data['reopened_item_ids'])} checklist item(s) reopened "
             f"and {entry.data['emailed']} speaker(s) are being emailed."
         )
-        confirmed = len(entry.data["confirmed_presenter_ids"])
-        if confirmed:
-            note += (
-                f" {confirmed} presenter(s) who had accepted the event in "
-                "general while it was cancelled are now confirmed on it, "
-                "with their checklist, and are being emailed too."
-            )
         if entry.data["slot_dropped"]:
             note += (
                 " Its earlier time is taken by another session now, so its "
@@ -1280,19 +1280,7 @@ class PresenterInviteView(LoginRequiredMixin, SpeakerOrganizerRequiredMixin, Vie
                 presenter_id=presenter.pk,
                 role=link.role.code,
             )
-            added = f"Added to {session.title} as {link.role.name}."
-            if presenter_added_to_session(link, actor=request.user):
-                # They are confirmed on it already; an invitation to accept
-                # what they are confirmed on is a second email asking for
-                # something that has happened. The added-to-session email
-                # queued by the confirmation is the one they get.
-                messages.success(
-                    request,
-                    f"{added} They had already accepted, so they are "
-                    "confirmed on it.",
-                )
-                return redirect(presenter.get_absolute_url())
-            added = f" {added}"
+            added = f" Added to {session.title} as {link.role.name}."
         else:
             added = ""
         invitation = (

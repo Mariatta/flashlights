@@ -27,7 +27,6 @@ from speakers.seeds import seed_checklists
 from speakers.services import (
     accept_invitation,
     approve_proposal,
-    presenter_added_to_session,
     reject_proposal,
     send_invitation,
     submit_proposal,
@@ -88,10 +87,6 @@ def link_of(proposal, presenter):
     return SessionPresenter.objects.get(session=proposal.session, presenter=presenter)
 
 
-def subjects():
-    return [message.subject for message in mail.outbox]
-
-
 @pytest.mark.django_db
 class TestAgreeingToAProposal:
     def test_accepting_agrees_and_confirms_nothing(
@@ -128,43 +123,17 @@ class TestAgreeingToAProposal:
         )
         assert link_of(proposal, bea).agreed_at is not None
 
-    def test_a_general_acceptance_agrees_to_proposals_and_confirms_the_rest(
-        self, conference, proposal, bea, django_capture_on_commit_callbacks
-    ):
-        on_the_program = make_session(conference, title="Already in")
-        add_presenter(on_the_program, bea)
-        invitation = make_invitation(bea)
-        send_invitation(invitation)
-        mail.outbox.clear()
-        with django_capture_on_commit_callbacks(execute=True):
-            accept_invitation(invitation)
-        assert link_of(proposal, bea).agreed_at is not None
-        assert link_of(proposal, bea).confirmed_at is None
-        assert SessionPresenter.objects.get(
-            session=on_the_program, presenter=bea
-        ).is_confirmed
-        # The conference's own welcome, as for any general acceptance.
-        assert any("Welcome aboard" in subject for subject in subjects())
-        assert not any("You are on the proposal" in subject for subject in subjects())
+    def test_a_general_acceptance_does_not_agree_to_a_proposal(self, proposal, bea):
+        """Yes to the conference is not yes to someone's proposal."""
+        accept_invitation(make_invitation(bea))
+        link = link_of(proposal, bea)
+        assert link.agreed_at is None and link.confirmed_at is None
 
     def test_agreeing_twice_keeps_the_first_moment(self, proposal, bea, invited):
         accept_invitation(invited)
         first = link_of(proposal, bea).agreed_at
-        accept_invitation(make_invitation(bea))
+        accept_invitation(make_invitation(bea, proposal.session))
         assert link_of(proposal, bea).agreed_at == first
-
-    def test_someone_who_accepted_generally_is_not_put_on_a_proposal(
-        self, conference, ada, bea
-    ):
-        """Yes to the conference is not yes to someone's proposal."""
-        accept_invitation(make_invitation(bea))
-        session = make_session(conference, title="Asked later")
-        add_presenter(session, ada)
-        submit_proposal(ada, session)
-        link = add_presenter(session, bea)
-        assert presenter_added_to_session(link) is False
-        link.refresh_from_db()
-        assert link.confirmed_at is None and link.agreed_at is None
 
 
 @pytest.mark.django_db

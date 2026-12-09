@@ -13,8 +13,9 @@ lead. **Proposals** only appears while the edition is taking proposals, see
 
 ## The idea
 
-An invitation ties a **person** (a presenter) to a **session**, or to the
-event in general. You can do the whole thing from the presenter's page:
+An invitation ties a **person** (a presenter) to a **session**. An invitation
+to the event in general asks them to propose a session of their own
+instead (see below). You can do the whole thing from the presenter's page:
 
 1. Create the session, if it does not exist yet.
 2. Add the presenter, with their email address.
@@ -31,9 +32,19 @@ Inviting someone to a session that is still a proposal works differently,
 because nobody is on the program until you approve it. Accepting puts them on
 the proposal and nothing more: no checklist, no welcome email, and they are
 not a speaker yet. They get a short email saying they are on the proposal and
-that the team has not answered it. Someone who had already accepted an
-invitation to the conference in general is not put on a proposal
-automatically either; invite them to it.
+that it is not on the program unless the team accepts it.
+
+**An invitation to the event in general is an invitation to propose a
+session.** Accepting it gives the person an account and takes them to the
+proposal form (while the edition is taking proposals). It does not confirm
+them on any session, including ones you had already added them to, and they
+are not a speaker yet. Their proposal arrives in **Proposals** like anyone
+else's, and approving it is what puts them on the program. If you add them to
+a session later, invite them to that session: nothing is confirmed
+automatically.
+
+In short, accepting an invitation confirms someone only when the session
+itself is on the program.
 
 ## Steps
 
@@ -48,9 +59,8 @@ automatically either; invite them to it.
    can fill in the outline, level and language themselves.
 5. Choose **Save**. The session starts as a **Draft**.
 
-If you only want to invite someone to the event in general and decide on
-the session later, skip this step and choose **The event in general** in
-step 3.
+If you want the person to propose their own session, skip this step and
+choose **The event in general** in step 3.
 
 ### 2. Add the presenter
 

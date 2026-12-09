@@ -10,6 +10,7 @@ from django.core import mail
 from django.core.exceptions import ValidationError
 from django.template.loader import render_to_string
 from django.urls import reverse
+from pytest_django.asserts import assertRedirects
 
 from portal.models import Conference
 from speakers.constants import SessionStatus
@@ -23,7 +24,7 @@ from speakers.services import (
     send_invitation,
 )
 from speakers.signals import invitation_accepted
-from speakers.tasks import send_invitation_email_task
+from speakers.tasks import send_acceptance_email_task, send_invitation_email_task
 
 from .factories import (
     add_presenter,
@@ -394,21 +395,75 @@ class TestAcceptInvitation:
         panel.refresh_from_db()
         assert panel.status == SessionStatus.CONFIRMED
 
-    def test_general_invitation_confirms_every_session(self, conference, enabled):
-        presenter = make_presenter(conference)
+    def test_a_general_invitation_confirms_no_session(
+        self, conference, enabled, django_capture_on_commit_callbacks
+    ):
+        """It invites them to propose a session: an account, and nothing
+        confirmed, whatever sessions they have been added to."""
+        enabled.proposals_open = True
+        enabled.save()
+        presenter = make_presenter(conference, email="invitee@example.com")
         talk = make_session(conference, kind="TALK")
-        panel = make_session(conference, kind="PANEL")
         add_presenter(talk, presenter)
-        add_presenter(panel, presenter, role="PANELIST")
         invitation = make_invitation(presenter)
         send_invitation(invitation)
-        accept_invitation(invitation)
-        assert talk.session_presenters.get().is_confirmed
-        assert panel.session_presenters.get().is_confirmed
+        mail.outbox.clear()
+        with django_capture_on_commit_callbacks(execute=True):
+            user = accept_invitation(invitation)
+        invitation.refresh_from_db()
+        assert invitation.accepted_at is not None and not invitation.made_speaker
+        link = talk.session_presenters.get()
+        assert link.confirmed_at is None and link.agreed_at is None
         talk.refresh_from_db()
-        panel.refresh_from_db()
-        assert talk.status == SessionStatus.CONFIRMED
-        assert panel.status == SessionStatus.CONFIRMED
+        assert talk.status == SessionStatus.DRAFT
+        presenter.refresh_from_db()
+        assert presenter.user == user and not presenter.is_onboarded
+        assert not presenter.checklist_items.exists()
+        (message,) = mail.outbox
+        assert message.subject.endswith(f"Your account for {conference.name} is ready")
+        assert reverse("speakers:propose") in message.body
+        assert "You are on the program once yours is accepted" in message.body
+        # Sent once.
+        assert "already sent" in send_acceptance_email_task(invitation.pk, True)
+
+    def test_the_account_email_when_proposals_are_closed(
+        self, conference, enabled, django_capture_on_commit_callbacks
+    ):
+        invitation = make_invitation(make_presenter(conference))
+        send_invitation(invitation)
+        mail.outbox.clear()
+        with django_capture_on_commit_callbacks(execute=True):
+            accept_invitation(invitation)
+        (message,) = mail.outbox
+        assert "We are not taking session proposals right now" in message.body
+        assert reverse("speakers:propose") not in message.body
+
+    @pytest.mark.parametrize(
+        "taking, target", [(True, "speakers:propose"), (False, "index")]
+    )
+    def test_accepting_a_general_invitation_leads_to_the_proposal_form(
+        self, client, conference, enabled, taking, target
+    ):
+        enabled.proposals_open = taking
+        enabled.save()
+        invitation = make_invitation(make_presenter(conference))
+        send_invitation(invitation)
+        url = reverse("speakers:invitation", args=[signed_invitation_token(invitation)])
+        assert "This is an invitation to propose a session" in (
+            client.get(url).content.decode()
+        )
+        response = client.post(url, {"action": "accept"})
+        assertRedirects(response, reverse(target), fetch_redirect_response=False)
+
+    def test_the_general_invitation_email_asks_for_a_proposal(
+        self, conference, enabled, send
+    ):
+        invitation = make_invitation(make_presenter(conference))
+        mail.outbox.clear()
+        send(invitation)
+        body = mail.outbox[0].body
+        assert "We would love for you to propose a session" in body
+        assert "you are on the program once yours is accepted" in body
 
     def test_already_confirmed_session_untouched(self, conference, enabled):
         session = make_session(conference, kind="OPENING")

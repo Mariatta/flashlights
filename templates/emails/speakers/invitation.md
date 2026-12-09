@@ -4,7 +4,7 @@
 
 Hi {{ presenter.display_name }},
 
-{% if session %}We would love for you to be part of **{{ conference.name }}** with **{{ session.title }}** ({{ session.kind.name }}).{% else %}We would love for you to be part of **{{ conference.name }}**.{% endif %}
+{% if session %}We would love for you to be part of **{{ conference.name }}** with **{{ session.title }}** ({{ session.kind.name }}).{% else %}We would love for you to propose a session for **{{ conference.name }}**.{% endif %}
 
 {% if invitation.message_md %}
 Below is a message from {% firstof sender "the organizing team" %}:
@@ -37,7 +37,7 @@ address. Keep them.
 If the button does not work, copy this address into your browser: <{{ accept_url }}>
 {% endif %}
 
-This link is personal to you and works until {{ expires_at|date:"j F Y" }}. {% if session.is_a_proposal %}This session is a proposal the team has not accepted yet: accepting puts you on the proposal and creates your account, and you become a speaker only if the proposal is accepted.{% else %}Accept to create your speaker account, where you can fill in your bio and session details.{% endif %}
+This link is personal to you and works until {{ expires_at|date:"j F Y" }}. {% if session.is_a_proposal %}This session is a proposal the team has not accepted yet: accepting puts you on the proposal and creates your account, and you become a speaker only if the proposal is accepted.{% elif session %}Accept to create your speaker account, where you can fill in your bio and session details.{% else %}Accept to create your account, where you can tell us about the session you would like to give. The team reads every proposal and answers by email: you are on the program once yours is accepted.{% endif %}
 
 If you have any questions, just reply to this email.
 

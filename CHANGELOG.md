@@ -98,18 +98,34 @@ for community apps is marked **Breaking**.
   address, or everyone who runs the program) and the speaker's liaison
   are emailed at once, and the speaker gets a confirmation. Adds a
   migration.
-- **Saying yes to a proposal no longer makes someone a speaker.** A
-  co-presenter invited to a session that is still a proposal used to get
-  the welcome email, the Speaking menu and a full checklist with due
-  dates the moment they accepted, before the team had answered, and
-  kept them if the answer was no. Accepting now puts them on the
-  proposal and nothing more, with a short email saying the team has not
-  answered yet. When the proposal is approved they are confirmed with
-  the proposer, and get the same "Your session is in" email and a
-  checklist dated from the approval. Someone who accepted an invitation
-  to the conference in general is no longer put on a proposal
-  automatically. A co-presenter who accepted under the old behaviour
-  keeps what they have. Adds a migration.
+- **An invitation confirms someone only on a session that is on the
+  program.** Two things change, and both add a migration (one file).
+  - *An invitation to the event in general is now an invitation to
+    propose a session.* Accepting it gives the person an account and
+    takes them to the proposal form; their proposal is approved or
+    turned down like any other, and approval is what makes them a
+    speaker. It used to confirm them on every session they had been
+    added to, and on every session added later, with no review. Adding
+    them to a session later now confirms nothing: invite them to that
+    session. The "You've been added to" email is gone with it, and so is
+    the restore of a cancelled session confirming anyone. The invitation
+    email, the accept page and the organizer's form say what the
+    invitation is for.
+  - *Saying yes to a proposal no longer makes someone a speaker.* A
+    co-presenter invited to a session that is still a proposal used to
+    get the welcome email, the Speaking menu and a full checklist with
+    due dates the moment they accepted, and kept them if the answer was
+    no. Accepting now puts them on the proposal and nothing more. When
+    the proposal is approved they are confirmed with the proposer, and
+    get the same "Your session is in" email and a checklist dated from
+    the approval.
+
+  Nobody who accepted under the old behaviour loses anything: sessions
+  already confirmed stay confirmed, and someone who accepted a general
+  invitation before the upgrade keeps their speaker pages and checklist.
+  **After upgrading**, a general invitation that was sent but not yet
+  accepted will follow the new rule when it is accepted, so invite
+  anyone you meant to confirm to their session.
 
 ## 0.5.1 (2026-11-11)
 

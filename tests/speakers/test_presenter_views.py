@@ -1,8 +1,7 @@
 import re
-from datetime import date, timedelta
+from datetime import timedelta
 
 import pytest
-from django.conf import settings
 from django.contrib.auth.models import User
 from django.core import mail
 from django.core.exceptions import ValidationError
@@ -19,7 +18,7 @@ from speakers.checklists import (
     complete_item,
     instantiate_presenter_checklist,
 )
-from speakers.constants import DueAnchor, ItemOwner, ItemStatus, SessionStatus
+from speakers.constants import ItemOwner, ItemStatus, SessionStatus
 from speakers.forms import PresenterForm, liaison_candidates
 from speakers.models import (
     ActivityLog,
@@ -553,11 +552,11 @@ class TestSessionPresenterActions:
         assert "Could not send" in response.content.decode()
         assert mail.outbox == [] and not Invitation.objects.exists()
 
-    def test_adding_a_presenter_who_accepted_generally_confirms_them(
+    def test_adding_a_presenter_who_accepted_generally_confirms_nobody(
         self, client, organizer, presenters, conference
     ):
-        """Accepting a general invitation covers sessions added afterwards:
-        the link is confirmed, the checklist appears, the session can confirm."""
+        """Accepting a general invitation says yes to no session: someone
+        added to one afterwards is invited to it like anyone else."""
         seed_checklists(conference)
         grace = presenters["grace"]
         general = make_invitation(grace)
@@ -565,6 +564,7 @@ class TestSessionPresenterActions:
         accept_invitation(general)
         talk = make_session(conference, kind="TALK", title="Later talk")
         client.force_login(organizer)
+        before = len(mail.outbox)
         response = client.post(
             reverse("speakers:session_add_presenter", args=[talk.slug]),
             {
@@ -574,39 +574,13 @@ class TestSessionPresenterActions:
             },
             follow=True,
         )
-        assert "already accepted, so they are confirmed" in response.content.decode()
-        link = talk.session_presenters.get()
-        assert link.is_confirmed is True
-        titles = set(
-            grace.checklist_items.filter(session=talk).values_list("title", flat=True)
-        )
-        assert "Check your session title and summary" in titles
-        assert "Confirm your scheduled slot" in titles
-        assert ActivityLog.objects.filter(action="session.presenter_confirmed").exists()
+        assert "Added Grace" in response.content.decode()
+        assert "confirmed" not in response.content.decode().split("Added Grace")[1][:80]
+        assert talk.session_presenters.get().is_confirmed is False
+        assert not grace.checklist_items.filter(session=talk).exists()
         talk.refresh_from_db()
-        # Their link is the only required one and no seeded item is
-        # required, so the session confirms itself on the spot.
-        assert talk.status == SessionStatus.CONFIRMED
-        # ... and they hear about it right away.
-        added = mail.outbox[-1]
-        assert added.to == ["grace@example.com"]
-        assert "You've been added to Later talk" in added.subject
-        assert "Later talk" in added.body and "Talk, presenter" in added.body
-        assert "not scheduled yet" in added.body
-        assert f"/speakers/me/sessions/{talk.slug}/" in added.body
-        assert "already accepted our invitation" in added.body
-        # Someone who has not accepted anything is added unconfirmed, as before.
-        client.post(
-            reverse("speakers:session_add_presenter", args=[talk.slug]),
-            {
-                "presenter": presenters["ada"].pk,
-                "role": presenter_role(conference, "PRESENTER").pk,
-            },
-        )
-        assert (
-            talk.session_presenters.get(presenter=presenters["ada"]).is_confirmed
-            is False
-        )
+        assert talk.status == SessionStatus.DRAFT
+        assert len(mail.outbox) == before
 
     def test_change_role_moves_the_checklist(self, client, organizer, conference):
         make_settings(conference)
@@ -682,35 +656,6 @@ class TestSessionPresenterActions:
         block_item(blocked, "Waiting on the venue", actor=organizer)
         change_presenter_role(link, moderator, actor=organizer)
         assert not presenter.checklist_items.filter(pk=blocked.pk).exists()
-
-    def test_a_late_session_is_not_born_overdue(self, client, organizer, conference):
-        """Someone who accepted months ago and is added to a session now
-        starts that session's clock now, not back then."""
-        make_settings(conference)
-        seed_checklists(conference)
-        grace = make_presenter(conference, display_name="Grace late")
-        general = make_invitation(grace)
-        send_invitation(general)
-        accept_invitation(general)
-        Invitation.objects.filter(pk=general.pk).update(
-            accepted_at=timezone.now() - timedelta(days=90)
-        )
-        talk = make_session(conference, kind="TALK", title="Much later talk")
-        client.force_login(organizer)
-        client.post(
-            reverse("speakers:session_add_presenter", args=[talk.slug]),
-            {"presenter": grace.pk, "role": presenter_role(conference, "PRESENTER").pk},
-        )
-        # Dates counted from the acceptance start at the confirmation, not
-        # at an acceptance three months old. (Dates counted from the
-        # conference start are the edition's business, not this path's.)
-        from_acceptance = grace.checklist_items.filter(
-            session=talk,
-            template_item__due_anchor=DueAnchor.INVITATION_ACCEPTED,
-            due_date__isnull=False,
-        )
-        assert from_acceptance.exists()
-        assert not from_acceptance.filter(due_date__lt=date.today()).exists()
 
     def test_a_failed_role_change_leaves_the_old_checklist_alone(
         self, organizer, conference, monkeypatch
@@ -1076,7 +1021,7 @@ class TestInviteFromPresenterPage:
         assert "A Keynote has no Performer role." in response.content.decode()
         assert not SessionPresenter.objects.filter(session=keynote, presenter=ada)
 
-    def test_new_session_for_an_accepted_presenter_confirms_them(
+    def test_new_session_for_someone_who_accepted_generally_invites_them(
         self, client, organizer, presenters
     ):
         ada, theirs = presenters["ada"], presenters["session"]
@@ -1085,7 +1030,6 @@ class TestInviteFromPresenterPage:
         accept_invitation(general)
         talk = make_session(theirs.conference, title="A talk", kind="TALK")
         client.force_login(organizer)
-        before = len(mail.outbox)
         response = client.post(
             reverse("speakers:presenter_invite", args=[ada.slug]),
             {
@@ -1096,15 +1040,10 @@ class TestInviteFromPresenterPage:
         )
         content = response.content.decode()
         assert "Added to A talk as Presenter" in content
-        assert "already accepted, so they are confirmed" in content
-        assert "Invitation sent" not in content
-        assert SessionPresenter.objects.get(session=talk, presenter=ada).is_confirmed
-        # One email, the one that fits: no invitation to accept what they
-        # are already confirmed on, and no invitation row for it either.
-        assert [m.subject for m in mail.outbox[before:]] == [
-            f"{settings.ACCOUNT_EMAIL_SUBJECT_PREFIX}You've been added to A talk"
-        ]
-        assert not Invitation.objects.filter(session=talk).exists()
+        assert "Invitation sent" in content
+        link = SessionPresenter.objects.get(session=talk, presenter=ada)
+        assert link.is_confirmed is False
+        assert Invitation.objects.filter(session=talk, presenter=ada).exists()
 
     def test_rejects_a_session_from_another_edition(
         self, client, organizer, presenters
@@ -1218,7 +1157,7 @@ class TestInvitationPreview:
             self.URL, {"presenter": ada.slug, "session": session_value}
         ).content.decode()
         assert "Django 101" not in content
-        assert "part of <strong>" in content
+        assert "propose a session for <strong>" in content
 
     def test_personal_message_is_introduced_and_set_apart_in_the_preview(
         self, client, organizer, presenters, send
