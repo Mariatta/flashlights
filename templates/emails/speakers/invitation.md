@@ -37,7 +37,7 @@ address. Keep them.
 If the button does not work, copy this address into your browser: <{{ accept_url }}>
 {% endif %}
 
-This link is personal to you and works until {{ expires_at|date:"j F Y" }}. Accept to create your speaker account, where you can fill in your bio and session details.
+This link is personal to you and works until {{ expires_at|date:"j F Y" }}. {% if session.is_a_proposal %}This session is a proposal the team has not accepted yet: accepting puts you on the proposal and creates your account, and you become a speaker only if the proposal is accepted.{% else %}Accept to create your speaker account, where you can fill in your bio and session details.{% endif %}
 
 If you have any questions, just reply to this email.
 

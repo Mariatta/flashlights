@@ -474,7 +474,11 @@ invitation takes (`services.approve_proposal`), so the checklists and the
 confirmation are the ones a speaker always gets, dated from the approval. The
 email is not the same: an approval sends `proposal_approved.md` ("Your session
 is in"), while accepting an invitation sends `accepted.md` ("Welcome aboard"),
-so an approved proposer never gets the welcome email. Rejecting keeps the rows and locks the session's identity, and an
+so an approved proposer never gets the welcome email. A co-presenter who
+accepted an invitation to the proposal only agreed to it
+(`SessionPresenter.agreed_at`, with the note `proposal_agreed.md`); the
+approval confirms them with the proposer, with the same checklist and email.
+Rejecting keeps the rows and locks the session's identity, and an
 organizer can still approve it afterwards: slots open up when something is
 cancelled, and the whole acceptance path runs then, dated from the second
 answer.
@@ -802,7 +806,8 @@ sent as both text and bleach-sanitized HTML. Backend is SMTP when
 Reply-To: `deliver_markdown_email` sets it to `DEFAULT_FROM_EMAIL` unless the
 caller passes `reply_to=`, and never adds a recipient (the invitation link is a
 sign-in credential, so nobody is copied). The speaker-facing emails (the
-invitation, the acceptance, added to a session, the three proposal replies, and
+invitation, the acceptance, the note after agreeing to a proposal, added to a session,
+the three proposal replies, and
 the speaker side of the checklist digest and change notice) pass
 `emails.team_reply_to(conference)`: `SpeakerSettings.organizers_email`, or
 nothing when blank, so a reply goes to `DEFAULT_FROM_EMAIL` and not to a staff

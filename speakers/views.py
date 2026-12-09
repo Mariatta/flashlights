@@ -291,8 +291,8 @@ class InvitationView(SpeakerModuleRequiredMixin, View):
             messages.success(
                 request,
                 f"Thanks, {invitation.presenter.display_name}. You are on the "
-                f"proposal “{invitation.session.title}” and signed in. We "
-                "will email you when the team has answered it.",
+                f"proposal “{invitation.session.title}”, and you are signed "
+                "in. It is not on the program unless the team accepts it.",
             )
             return redirect("index")
         messages.success(
