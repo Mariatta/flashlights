@@ -94,7 +94,9 @@ volunteered with us in a previous year.
       you are unsure.
     - Any questions the edition asks about the session, each saying who will
       read the answer: the organizers only, the organizers and the people
-      reviewing proposals, or everyone once the program is public.
+      reviewing proposals, or everyone once the program is public. Whichever
+      it is, anyone presenting the session with you reads it too, on the
+      proposal's page.
 5. Choose **Send the proposal**.
 6. You land on **My proposals**, where your proposal shows as **Pending
    review**. From there you can **Edit** it or **Withdraw** it while nobody has
@@ -175,8 +177,10 @@ titled "Your account for" and the event's name. You are on the program, with
 a dashboard and a checklist, once the team accepts your proposal.
 
 **If the session you are invited to is still a proposal**, accepting puts
-you on the proposal with whoever proposed it. You become a speaker if the
-team accepts it.
+you on the proposal with whoever proposed it and opens it for you. You can
+read it and edit it while it waits for an answer, and it stays under
+**My proposals**. Withdrawing it and sending it again are for the person
+who proposed it. You become a speaker if the team accepts it.
 
 ### Signing in later
 
@@ -212,7 +216,14 @@ Once you are on the program, the **Speaking** menu opens your speaker area.
   video; if the team records the event, it is where their recording of your
   session and what they share with you appear; see
   [Your video and files](speaker_files.md).
-- **My proposals:** proposals you sent and where they stand.
+- **My proposals:** proposals you sent, and proposals someone else sent that
+  you co-present, and where they stand. Each one says who sent it. A proposal
+  you were added to opens for you once you have accepted the invitation to
+  it. From then on you can read it, and edit it while it is waiting for an
+  answer; withdrawing it and sending it again are for the person who sent
+  it. Until you accept, and after you withdraw from the session, the
+  proposal is not on this list, and a link to it brings you back here with a
+  note saying why.
 - **Speaker guide:** the guide for your kind of session. Open it, then tick the
   "I have read" box at the end when you have. If you have more than one kind of
   session there is a guide for each.

@@ -92,9 +92,10 @@ def index(request):
             if speaker_edition(user, request=request) is not None:
                 return redirect("speakers:my_dashboard")
             if speaker_module_enabled(active):
-                if Proposal.objects.filter(
-                    conference=active, presenter__user=user
-                ).exists():
+                # Sent by them, or by someone else with them on it as a
+                # co-presenter who accepted the invitation.
+                proposals = Proposal.objects.filter(conference=active)
+                if proposals.presented_by(user).exists():
                     return redirect("speakers:my_proposals")
                 if settings.VOLUNTEERING_ENABLED and not applications.exists():
                     if may_propose(active, user):

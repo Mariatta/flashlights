@@ -58,9 +58,16 @@
             {% for summary in session_summaries %}
                 <li class="list-group-item d-flex flex-wrap align-items-center gap-2">
                     <span class="badge text-bg-light border">{{ summary.session.kind.name }}</span>
-                    {% if summary.session.is_a_proposal and summary.session.proposal.presenter_id == presenter.pk %}
+                    {% if summary.session.is_a_proposal and summary.session.proposal.pk in open_proposal_ids %}
                         <a class="fw-semibold"
                            href="{% url 'speakers:proposal_detail' summary.session.proposal.pk %}">{{ summary.session.title }}</a>
+                    {% elif summary.session.is_a_proposal and summary.session.proposal.pk in closed_proposal_ids %}
+                        <span class="fw-semibold">{{ summary.session.title }}</span>
+                        {% if summary.link.withdrew_at %}
+                            <span class="text-secondary small">{% trans "You are no longer presenting this proposal." %}</span>
+                        {% else %}
+                            <span class="text-secondary small">{% trans "Accept the invitation to open this proposal." %}</span>
+                        {% endif %}
                     {% elif summary.session.is_a_proposal %}
                         <a class="fw-semibold" href="{% url 'speakers:my_proposals' %}">{{ summary.session.title }}</a>
                     {% else %}
@@ -85,10 +92,12 @@
                             {% trans "Title and web address are locked now that the session is scheduled" as locked_label %}
                             <i class="icon-lock text-secondary small" title="{{ locked_label }}"></i>
                         {% endif %}
-                        {% if summary.session.is_a_proposal and summary.session.proposal.presenter_id == presenter.pk %}
+                        {% if summary.session.is_a_proposal and summary.session.proposal.pk in open_proposal_ids %}
                             {# A proposal has no checklist yet; its own page is where it is worked on. #}
                             <a class="btn btn-sm btn-outline-primary"
                                href="{% url 'speakers:proposal_detail' summary.session.proposal.pk %}">{% trans "See the proposal" %}</a>
+                        {% elif summary.session.is_a_proposal and summary.session.proposal.pk in closed_proposal_ids %}
+                            {# Nothing opens for a proposal that is closed to them: the title says so. #}
                         {% elif summary.session.is_a_proposal %}
                             <a class="btn btn-sm btn-outline-primary"
                                href="{% url 'speakers:my_proposals' %}">{% trans "See the proposal" %}</a>

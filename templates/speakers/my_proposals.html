@@ -1,7 +1,9 @@
 {% extends shell %}
 {% load i18n %}
 {% comment %}
-What this person proposed and what came of it.
+What this person proposed, what they were added to as a co-presenter, and
+what came of each. A row says whose it is; a co-presenter reads and edits,
+and only the proposer withdraws or sends again.
 
 A speaker sees it under Speaking, with the rest of their speaking; someone
 whose proposal nobody has answered is not a speaker yet, so they see it in
@@ -54,23 +56,36 @@ otherwise. ``shell`` is one of three templates the view picks:
                                href="{% url 'speakers:proposal_detail' proposal.pk %}">{{ proposal.session.title }}</a>
                             <div class="small text-secondary">
                                 {{ proposal.session.kind.name }} ·
-                                {% blocktranslate with date=proposal.submitted_at|date:"j M Y" %}sent {{ date }}{% endblocktranslate %}
+                                {% if proposal.sent_by_me %}
+                                    {% blocktranslate with date=proposal.submitted_at|date:"j M Y" %}sent by you on {{ date }}{% endblocktranslate %}
+                                {% else %}
+                                    {% blocktranslate with name=proposal.presenter.display_name date=proposal.submitted_at|date:"j M Y" %}sent by {{ name }} on {{ date }}{% endblocktranslate %}
+                                {% endif %}
                             </div>
                         </div>
+                        {% if not proposal.sent_by_me %}
+                            <span class="badge text-bg-light border">{% trans "Co-presenter" %}</span>
+                        {% endif %}
                         <span class="badge {% if proposal.decision == 'APPROVED' %}text-bg-success{% elif proposal.decision == 'REJECTED' or proposal.decision == 'WITHDRAWN' %}text-bg-secondary{% else %}text-bg-light border{% endif %}">
                             {{ proposal.get_decision_display }}
                         </span>
                     </div>
                     {% if proposal.proposer_can_edit %}
-                        {% if proposal.is_withdrawn %}
+                        {% if proposal.is_withdrawn and proposal.sent_by_me %}
                             <div class="small text-secondary mt-1">
                                 {% trans "Withdrawn, and kept here. Change anything you like and send it again." %}
+                            </div>
+                        {% elif proposal.is_withdrawn %}
+                            <div class="small text-secondary mt-1">
+                                {% blocktranslate with name=proposal.presenter.display_name %}Withdrawn, and kept here. You can still change it, and {{ name }} can send it again.{% endblocktranslate %}
                             </div>
                         {% endif %}
                         <div class="d-flex gap-2 mt-2">
                             <a class="btn btn-sm btn-outline-primary"
                                href="{% url 'speakers:proposal_edit' proposal.pk %}">{% trans "Edit" %}</a>
-                            {% if proposal.is_withdrawn %}
+                            {% if not proposal.sent_by_me %}
+                                {# Withdrawing and sending again are the proposer's. #}
+                            {% elif proposal.is_withdrawn %}
                                 <form method="post"
                                       action="{% url 'speakers:proposal_resubmit' proposal.pk %}">
                                     {% csrf_token %}
@@ -89,9 +104,12 @@ otherwise. ``shell`` is one of three templates the view picks:
                             {% endif %}
                         </div>
                     {% elif proposal.decision == "APPROVED" %}
-                        <div class="small mt-2">
-                            <a href="{% url 'speakers:my_dashboard' %}">{% trans "Your speaker pages" %}</a>
-                        </div>
+                        {% if proposal.sent_by_me or on_the_program %}
+                            {# The speaker pages open once someone is on the program. #}
+                            <div class="small mt-2">
+                                <a href="{% url 'speakers:my_dashboard' %}">{% trans "Your speaker pages" %}</a>
+                            </div>
+                        {% endif %}
                     {% elif proposal.is_rejected %}
                         <div class="small text-secondary mt-1">
                             {% trans "Not accepted for this edition. It stays here, and the team can still come back to it if a slot opens up." %}

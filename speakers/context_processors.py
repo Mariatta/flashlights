@@ -35,10 +35,11 @@ def speaker_module(request):
       organizer invited this person to send one, so the Organize rail
       offers the queue and the hubs offer the form.
     * ``pending_proposal_count``: how many are waiting, for the rail badge.
-    * ``has_speaker_proposals``: this user has proposals of their own, or
-      could send one, so the personal rail offers "My proposals".
-    * ``is_speaker_proposer``: this user has proposals of their own and is
-      not on the program yet, so the navbar offers "Proposals" where a
+    * ``has_speaker_proposals``: this user has proposals (sent by them, or
+      ones they co-present), or could send one, so the personal rail offers
+      "My proposals".
+    * ``is_speaker_proposer``: this user has such proposals and is not on
+      the program yet, so the navbar offers "Proposals" where a
       speaker would see "Speaking".
     """
     # A handful of queries per authenticated render: the liaison lookup is
@@ -72,7 +73,7 @@ def speaker_module(request):
     taking_proposals = may_propose(active, user)
     own_proposals = (
         enabled
-        and Proposal.objects.filter(conference=active, presenter__user=user).exists()
+        and Proposal.objects.filter(conference=active).presented_by(user).exists()
     )
     # Being a presenter is not enough for the Speaking tab: a proposal that
     # has not been answered yet makes a presenter row and no program. The

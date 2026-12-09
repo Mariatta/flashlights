@@ -64,7 +64,12 @@ from .constants import (
     SessionStatus,
 )
 from .directory import build_presenters_package, write_presenters_csv
-from .editions import queue_editions, speaker_edition, working_edition
+from .editions import (
+    active_edition,
+    queue_editions,
+    speaker_edition,
+    working_edition,
+)
 from .emails import render_invitation_preview
 from .feeds import presenter_feed_token, subscribe_links
 from .filters import PresenterFilter, SessionFilter
@@ -293,7 +298,13 @@ class InvitationView(SpeakerModuleRequiredMixin, View):
                 f"You are on the proposal “{invitation.session.title}”, and "
                 "you are signed in.",
             )
-            return redirect("index")
+            proposal = getattr(invitation.session, "proposal", None)
+            if proposal is None:
+                return redirect("index")
+            # A new account is stopped at the agreements first.
+            target = reverse("speakers:proposal_detail", args=[proposal.pk])
+            agreements.continue_after_agreeing(request, target)
+            return redirect(target)
         if invitation.session is None:
             # An invitation to propose a session: to the form, which is
             # theirs whether or not the public call is open. The form is the
@@ -1412,6 +1423,33 @@ def due_tone(item):
     return "soon" if item.days_left <= 7 else "later"
 
 
+def _proposal_links(request, conference):
+    """Which proposals the speaker pages of ``conference`` link to, as
+    template context.
+
+    ``open_proposal_ids``: the proposals whose own page opens for this
+    reader. That page looks a proposal up in the active edition, so a
+    proposal of another edition is not among them and its row links to My
+    proposals instead. ``closed_proposal_ids``: the ones the reader is on
+    the session of without the proposal being open to them, in whichever
+    edition the pages are showing: they have not accepted the invitation
+    yet, or they withdrew. Nothing opens for those, so their row says so
+    and links nowhere. Two queries."""
+    proposals = Proposal.objects.filter(conference=conference)
+    presented = set(proposals.presented_by(request.user).values_list("pk", flat=True))
+    linked = set(
+        proposals.filter(
+            session__session_presenters__presenter__user=request.user
+        ).values_list("pk", flat=True)
+    )
+    active = active_edition(request)
+    is_active = active is not None and active.pk == conference.pk
+    return {
+        "open_proposal_ids": presented if is_active else set(),
+        "closed_proposal_ids": linked - presented,
+    }
+
+
 def _speaker_checklist(presenter, as_of):
     """Every item the presenter can see, with overdue flags, split by side.
 
@@ -1487,6 +1525,7 @@ class SpeakerDashboardView(LoginRequiredMixin, PresenterRequiredMixin, TemplateV
                 "conference": self.conference,
                 "presenter": presenter,
                 "today": today_here,
+                **_proposal_links(self.request, self.conference),
                 "session_summaries": _session_summaries(
                     checklist["links"], checklist["speaker"]
                 ),
@@ -1818,6 +1857,7 @@ class SpeakerSessionListView(LoginRequiredMixin, PresenterRequiredMixin, Templat
         context["conference"] = self.conference
         context["presenter"] = self.presenter
         context["session_links"] = links
+        context.update(_proposal_links(self.request, self.conference))
         return context
 
 
@@ -3678,22 +3718,26 @@ def _proposals_shell(user, conference, presenter):
 
 
 class MyProposalsView(LoginRequiredMixin, ProposalsOpenMixin, TemplateView):
-    """What this person has proposed, and what came of it."""
+    """What this person has proposed or co-presents, and what came of it."""
 
     template_name = "speakers/my_proposals.html"
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        user = self.request.user
         presenter = Presenter.objects.filter(
-            conference=self.conference, user=self.request.user
+            conference=self.conference, user=user
         ).first()
-        proposals = (
-            Proposal.objects.filter(presenter=presenter)
-            .select_related("session", "session__kind")
+        proposals = list(
+            Proposal.objects.filter(conference=self.conference)
+            .presented_by(user)
+            .select_related("session", "session__kind", "presenter")
             .order_by("-submitted_at", "-id")
-            if presenter
-            else []
         )
+        for proposal in proposals:
+            # The row says whose it is, and only the proposer is offered
+            # withdrawing and sending again.
+            proposal.sent_by_me = proposal.presenter.user_id == user.pk
         context.update(
             {
                 "conference": self.conference,
@@ -3707,14 +3751,28 @@ class MyProposalsView(LoginRequiredMixin, ProposalsOpenMixin, TemplateView):
         return context
 
 
+class ClosedProposal(Http404):
+    """Someone on a proposal's session opened the proposal while it is not
+    theirs to open: they have not accepted the invitation to the session,
+    or they withdrew from it. ``withdrew`` says which."""
+
+    def __init__(self, proposal, withdrew):
+        super().__init__("Not one of your proposals.")
+        self.proposal = proposal
+        self.withdrew = withdrew
+
+
 class ProposalActionMixin(LoginRequiredMixin, SpeakerModuleRequiredMixin):
-    """One proposal, which must be this person's own, sent to the active
-    edition's call."""
+    """One proposal sent to the active edition's call, which this person
+    must be on: as its proposer for withdrawing and sending again
+    (``get_proposal``), as its proposer or a co-presenter who accepted for
+    reading and editing (``get_presented_proposal``)."""
 
     def get_edition(self):
         return Conference.get_active()
 
     def get_proposal(self):
+        """The proposal, for the person who sent it; 404 for anyone else."""
         return get_object_or_404(
             Proposal.objects.select_related("session", "session__kind", "presenter"),
             pk=self.kwargs["pk"],
@@ -3722,21 +3780,87 @@ class ProposalActionMixin(LoginRequiredMixin, SpeakerModuleRequiredMixin):
             presenter__user=self.request.user,
         )
 
+    def get_presented_proposal(self):
+        """The proposal, for its proposer and for a co-presenter who has
+        accepted; 404 for anyone else. Someone on its session who has not
+        accepted yet, or who withdrew (``ClosedProposal``), is sent to
+        their own proposals by ``dispatch``."""
+        user = self.request.user
+        proposals = Proposal.objects.filter(
+            pk=self.kwargs["pk"], conference=self.conference
+        ).select_related("session", "session__kind", "presenter")
+        proposal = proposals.presented_by(user).first()
+        if proposal is None:
+            link = (
+                SessionPresenter.objects.filter(
+                    session__proposal__in=proposals, presenter__user=user
+                )
+                .select_related("session__proposal")
+                .first()
+            )
+            if link is not None:
+                raise ClosedProposal(
+                    link.session.proposal, withdrew=link.withdrew_at is not None
+                )
+            raise Http404("No such proposal.")
+        return proposal
+
+    def dispatch(self, request, *args, **kwargs):
+        try:
+            return super().dispatch(request, *args, **kwargs)
+        except ClosedProposal as exc:
+            title = exc.proposal.session.title
+            if exc.withdrew:
+                note = (
+                    f"You are no longer presenting “{title}”, so its proposal "
+                    "is not open to you. If that is a mistake, ask the "
+                    "organizers to put you back on it."
+                )
+            else:
+                note = (
+                    f"The proposal for “{title}” opens once you have accepted "
+                    "the invitation to present it. If you have no invitation, "
+                    "ask the organizers to invite you."
+                )
+            messages.info(request, note)
+            return redirect("speakers:my_proposals")
+
+    def is_proposer(self, proposal):
+        return proposal.presenter.user_id == self.request.user.pk
+
 
 class ProposalDetailView(ProposalActionMixin, TemplateView):
-    """One proposal as its proposer sent it, and what came of it."""
+    """One proposal as its proposer sent it, and what came of it, for
+    every presenter on it.
+
+    A co-presenter reads everything about the session, the answers to its
+    private questions included: it is their session too. Nothing here is
+    about a person, so what each speaker said about themselves stays
+    theirs.
+    """
 
     template_name = "speakers/proposal_detail.html"
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        proposal = self.get_proposal()
+        proposal = self.get_presented_proposal()
         session = proposal.session
         unasked = unasked_session_fields(self.conference)
+        is_proposer = self.is_proposer(proposal)
+        # The page frame is the reader's, not the proposer's: a co-presenter
+        # may be on the program while the proposer is not, or the reverse.
+        reader = (
+            proposal.presenter
+            if is_proposer
+            else Presenter.objects.filter(
+                conference=self.conference, user=self.request.user
+            ).first()
+        )
         context.update(
             {
                 "conference": self.conference,
                 "proposal": proposal,
+                "is_proposer": is_proposer,
                 "session": session,
                 # Whether any part of the description shows, so the page
                 # says there is none only when that is true.
@@ -3756,22 +3880,21 @@ class ProposalDetailView(ProposalActionMixin, TemplateView):
                 ),
                 "unasked": unasked,
                 "rail_active": "proposals",
-                **_proposals_shell(
-                    self.request.user, self.conference, proposal.presenter
-                ),
+                **_proposals_shell(self.request.user, self.conference, reader),
             }
         )
         return context
 
 
 class ProposalEditView(ProposalActionMixin, TemplateView):
-    """Change a proposal while nobody has answered it."""
+    """Change a proposal while nobody has answered it: its proposer, or a
+    co-presenter on it."""
 
     template_name = "speakers/proposal_edit.html"
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        proposal = self.get_proposal()
+        proposal = kwargs.get("proposal") or self.get_presented_proposal()
         context.update(
             {
                 "conference": self.conference,
@@ -3797,10 +3920,26 @@ class ProposalEditView(ProposalActionMixin, TemplateView):
             subject=proposal.session,
         )
 
-    def post(self, request, pk):
-        proposal = self.get_proposal()
+    def answered(self, proposal):
+        """Back to the proposal's page, with a note: once the team has
+        answered, there is nothing left to change here."""
+        messages.info(
+            self.request,
+            f"“{proposal.session.title}” has been answered, so it can no "
+            "longer be changed here.",
+        )
+        return redirect("speakers:proposal_detail", pk=proposal.pk)
+
+    def get(self, request, *args, **kwargs):
+        proposal = self.get_presented_proposal()
         if not proposal.proposer_can_edit:
-            raise PermissionDenied("That proposal has been answered.")
+            return self.answered(proposal)
+        return self.render_to_response(self.get_context_data(proposal=proposal))
+
+    def post(self, request, pk):
+        proposal = self.get_presented_proposal()
+        if not proposal.proposer_can_edit:
+            return self.answered(proposal)
         form = ProposalSessionForm(
             request.POST,
             request.FILES,
@@ -3817,7 +3956,7 @@ class ProposalEditView(ProposalActionMixin, TemplateView):
         session.duration_minutes = session.kind.default_duration_minutes
         session.save()
         answers_form.save(session)
-        messages.success(request, "Your proposal has been updated.")
+        messages.success(request, f"“{session.title}” has been updated.")
         return redirect("speakers:my_proposals")
 
 

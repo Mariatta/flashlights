@@ -10,6 +10,7 @@ from django.core import mail
 from django.template.loader import render_to_string
 from django.test import override_settings
 from django.urls import reverse
+from django.utils import timezone
 from pytest_django.asserts import assertRedirects, assertTemplateUsed
 
 from common.markdown_emails import render_markdown_email
@@ -388,6 +389,47 @@ class TestHomeOfSpeakersAndProposers:
         self.proposer(conference, member)
         client.force_login(member)
         assertRedirects(client.get(reverse("index")), reverse("speakers:my_proposals"))
+
+    @pytest.mark.parametrize(
+        "also_speaking, target",
+        [(False, "speakers:my_proposals"), (True, "speakers:my_dashboard")],
+    )
+    def test_a_co_presenter_who_accepted_lands_where_the_proposal_is(
+        self, client, member, conference, open_call, also_speaking, target
+    ):
+        """Added to someone else's proposal by an organizer and having said
+        yes: they agreed to the proposal, which is on My proposals. Someone
+        who is a speaker through another session goes to their dashboard,
+        which links to it."""
+        proposer = User.objects.create_user(username="ada", email="ada@example.com")
+        proposal = make_proposal(
+            make_session(conference), make_presenter(conference, user=proposer)
+        )
+        presenter = make_presenter(conference, user=member)
+        add_presenter(proposal.session, presenter, agreed_at=timezone.now())
+        if also_speaking:
+            add_presenter(make_session(conference), presenter, True)
+        client.force_login(member)
+        assertRedirects(
+            client.get(reverse("index")),
+            reverse(target),
+            fetch_redirect_response=False,
+        )
+
+    def test_a_co_presenter_who_has_not_accepted_is_not_sent_to_proposals(
+        self, client, member, conference, open_call
+    ):
+        """Added and not answered: the proposal is not theirs to open yet,
+        so Home treats them as anyone with nothing sent."""
+        proposer = User.objects.create_user(username="ada", email="ada@example.com")
+        proposal = make_proposal(
+            make_session(conference), make_presenter(conference, user=proposer)
+        )
+        add_presenter(proposal.session, make_presenter(conference, user=member))
+        client.force_login(member)
+        response = client.get(reverse("index"))
+        assert response.status_code == 200
+        assert response.templates[0].name == "portal/get_started.html"
 
     def test_a_proposer_who_also_volunteers_lands_on_the_hub(
         self, client, member, conference, open_call

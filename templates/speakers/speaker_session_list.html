@@ -36,8 +36,10 @@
                             {{ link.session.kind.name }} · {{ link.session.duration_minutes }} {% trans "min" %}
                         </div>
                         <h2 class="h5 mb-1">
-                            {% if link.session.is_a_proposal and link.session.proposal.presenter_id == presenter.pk %}
+                            {% if link.session.is_a_proposal and link.session.proposal.pk in open_proposal_ids %}
                                 <a href="{% url 'speakers:proposal_detail' link.session.proposal.pk %}">{{ link.session.title }}</a>
+                            {% elif link.session.is_a_proposal and link.session.proposal.pk in closed_proposal_ids %}
+                                {{ link.session.title }}
                             {% elif link.session.is_a_proposal %}
                                 <a href="{% url 'speakers:my_proposals' %}">{{ link.session.title }}</a>
                             {% else %}
@@ -64,9 +66,15 @@
                                 {% blocktranslate with done=link.summary.done total=link.summary.total %}{{ done }} of {{ total }} tasks done{% endblocktranslate %}
                             </span>
                         {% endif %}
-                        {% if link.session.is_a_proposal and link.session.proposal.presenter_id == presenter.pk %}
+                        {% if link.session.is_a_proposal and link.session.proposal.pk in open_proposal_ids %}
                             <a class="btn btn-sm btn-outline-primary"
                                href="{% url 'speakers:proposal_detail' link.session.proposal.pk %}">{% trans "See the proposal" %}</a>
+                        {% elif link.session.is_a_proposal and link.session.proposal.pk in closed_proposal_ids %}
+                            {% if link.withdrew_at %}
+                                <span class="text-secondary small">{% trans "You are no longer presenting this proposal." %}</span>
+                            {% else %}
+                                <span class="text-secondary small">{% trans "Accept the invitation to open this proposal." %}</span>
+                            {% endif %}
                         {% elif link.session.is_a_proposal %}
                             <a class="btn btn-sm btn-outline-primary"
                                href="{% url 'speakers:my_proposals' %}">{% trans "See the proposal" %}</a>

@@ -14,7 +14,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from speakers.checklists import apply_new_template_item
-from speakers.constants import ChecklistScope, DueAnchor, ItemOwner
+from speakers.constants import ChecklistScope, DueAnchor, ItemOwner, SessionStatus
 from speakers.editions import speaker_edition
 from speakers.emails import invitation_url
 from speakers.models import (
@@ -112,17 +112,51 @@ class TestAgreeingToAProposal:
         assert "Thank you for accepting the invitation" in note.body
         assert "The team has yet to decide on it." in note.body
 
-    def test_the_page_says_so_and_sends_them_home(self, client, proposal, bea, invited):
+    def test_the_page_says_so_and_opens_the_proposal(
+        self, client, proposal, bea, invited
+    ):
         token = invitation_url(invited).rsplit("/invitations/", 1)[1]
         response = client.post(
             reverse("speakers:invitation", args=[token.strip("/")]), follow=True
         )
-        assert response.redirect_chain[0] == (reverse("index"), 302)
+        detail = reverse("speakers:proposal_detail", args=[proposal.pk])
+        assert response.redirect_chain == [(detail, 302)]
         assert (
             "You are on the proposal “Pairing on tests”, and you are signed in."
             in response.content.decode()
         )
         assert link_of(proposal, bea).agreed_at is not None
+
+    @pytest.mark.no_agreements
+    def test_a_new_account_reaches_the_proposal_after_agreeing(
+        self, client, proposal, bea, invited
+    ):
+        """The agreements page stops a new account first; it goes on to
+        the proposal afterwards, not to Home."""
+        token = invitation_url(invited).rsplit("/invitations/", 1)[1]
+        response = client.post(
+            reverse("speakers:invitation", args=[token.strip("/")]), follow=True
+        )
+        agree = reverse("portal_account:agreements")
+        assert response.redirect_chain[-1][0] == agree
+        response = client.post(
+            agree, {"coc_agreement": "on", "tos_agreement": "on"}, follow=True
+        )
+        detail = reverse("speakers:proposal_detail", args=[proposal.pk])
+        assert response.redirect_chain[-1][0] == detail
+        assert response.status_code == 200
+
+    def test_a_proposed_session_nobody_sent_goes_home(self, client, conference, bea):
+        """A session an organizer marked as proposed has no proposal page."""
+        session = make_session(conference, title="Marked by hand")
+        session.status = SessionStatus.PROPOSED
+        session.save()
+        add_presenter(session, bea)
+        invitation = make_invitation(bea, session)
+        send_invitation(invitation)
+        token = invitation_url(invitation).rsplit("/invitations/", 1)[1]
+        response = client.post(reverse("speakers:invitation", args=[token.strip("/")]))
+        assert response["Location"] == reverse("index")
 
     def test_a_general_acceptance_does_not_agree_to_a_proposal(self, proposal, bea):
         """Yes to the conference is not yes to someone's proposal."""

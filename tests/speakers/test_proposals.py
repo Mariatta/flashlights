@@ -199,13 +199,15 @@ class TestProposing:
             {"decision": "REJECTED"},
         )
         client.force_login(stranger)
-        assert (
-            client.post(
-                reverse("speakers:proposal_edit", args=[proposal.pk]),
-                {"session-title": "Sneaky rewrite"},
-            ).status_code
-            == 403
-        )
+        detail = reverse("speakers:proposal_detail", args=[proposal.pk])
+        edit = reverse("speakers:proposal_edit", args=[proposal.pk])
+        for response in (
+            client.get(edit),
+            client.post(edit, {"session-title": "Sneaky rewrite"}),
+        ):
+            assert response.status_code == 302 and response.url == detail
+        proposal.session.refresh_from_db()
+        assert proposal.session.title != "Sneaky rewrite"
         # Nor is it theirs to withdraw after the answer.
         response = client.post(
             reverse("speakers:proposal_withdraw", args=[proposal.pk]), follow=True
@@ -1292,21 +1294,72 @@ class TestTheProposalPage:
         assert reverse("speakers:my_session_detail", args=[orphan.slug]) not in content
 
     @pytest.mark.parametrize("page", ["my_sessions", "my_dashboard"])
-    def test_a_co_presenter_is_not_linked_to_a_proposal_they_cannot_open(
+    def test_a_co_presenter_is_linked_to_the_proposal_too(
         self, client, conference, speaker, page
     ):
-        """An organizer can add someone to a proposal, but only the proposer
-        can open its page, so the others keep the link to My proposals."""
+        """An organizer can add someone to a proposal, and once they have
+        accepted its page opens for them as it does for the proposer, so
+        their links go there."""
         _, _, proposal = speaker
         bea = User.objects.create_user(username="bea", email="bea@example.com")
         presenter = make_presenter(conference, display_name="Bea", user=bea)
         add_presenter(make_session(conference, title="Bea's own"), presenter, True)
-        add_presenter(proposal.session, presenter)
+        add_presenter(proposal.session, presenter, agreed_at=datetime.now(timezone.utc))
         client.force_login(bea)
         content = client.get(reverse(f"speakers:{page}")).content.decode()
-        assert proposal_url(proposal) not in content
-        assert content.count(f'href="{MINE}"') == 3
+        assert content.count(f'href="{proposal_url(proposal)}"') == 2
+        # Only the rail still points at the list.
+        assert content.count(f'href="{MINE}"') == 1
+        assert client.get(proposal_url(proposal)).status_code == 200
+
+    @pytest.mark.parametrize("page", ["my_sessions", "my_dashboard"])
+    def test_a_proposal_of_an_edition_that_is_not_the_active_one_links_to_the_list(
+        self, client, conference, enabled, page
+    ):
+        """The proposal's page looks it up in the active edition, so from
+        the speaker pages of another edition the link would answer 404."""
+        upcoming = Conference.objects.create(year=2099, name="Next", slug="2099")
+        make_settings(upcoming, proposals_open=True)
+        user = User.objects.create_user(username="ada", email="ada@example.com")
+        presenter = make_presenter(upcoming, display_name="Ada", user=user)
+        add_presenter(make_session(upcoming, title="The real one"), presenter, True)
+        asked_for = make_session(upcoming, title="The asked-for one")
+        add_presenter(asked_for, presenter)
+        proposal = submit_proposal(presenter, asked_for)
+        client.force_login(user)
+        response = client.get(reverse(f"speakers:{page}"))
+        assert response.context["conference"] == upcoming
+        content = response.content.decode()
+        assert "The asked-for one" in content
         assert client.get(proposal_url(proposal)).status_code == 404
+        assert proposal_url(proposal) not in content
+        assert content.count(f'href="{MINE}"') >= 2
+
+    @pytest.mark.parametrize("page", ["my_sessions", "my_dashboard"])
+    def test_a_left_proposal_of_another_edition_says_so(
+        self, client, conference, enabled, page
+    ):
+        """My proposals lists the active edition only, so a link there
+        would lead nowhere for a proposal they are no longer on."""
+        upcoming = Conference.objects.create(year=2099, name="Next", slug="2099")
+        make_settings(upcoming, proposals_open=True)
+        ada = make_presenter(upcoming, display_name="Ada")
+        user = User.objects.create_user(username="bea", email="bea@example.com")
+        bea = make_presenter(upcoming, display_name="Bea", user=user)
+        add_presenter(make_session(upcoming, title="The real one"), bea, True)
+        asked_for = make_session(upcoming, title="The asked-for one")
+        add_presenter(asked_for, ada)
+        link = add_presenter(asked_for, bea)
+        submit_proposal(ada, asked_for)
+        link.withdrew_at = link.creation_date
+        link.save()
+        client.force_login(user)
+        response = client.get(reverse(f"speakers:{page}"))
+        assert response.context["conference"] == upcoming
+        content = response.content.decode()
+        assert "The asked-for one" in content
+        assert "You are no longer presenting this proposal." in content
+        assert "See the proposal" not in content
 
     @pytest.mark.parametrize("page", ["my_sessions", "my_dashboard"])
     def test_the_links_cost_no_query_per_proposal(

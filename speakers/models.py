@@ -78,7 +78,12 @@ from .constants import (
     format_owner,
 )
 from .encryption import EncryptedTextField
-from .querysets import PresenterQuerySet, SessionPresenterQuerySet, SessionQuerySet
+from .querysets import (
+    PresenterQuerySet,
+    ProposalQuerySet,
+    SessionPresenterQuerySet,
+    SessionQuerySet,
+)
 from .signals import session_confirmed
 
 
@@ -1598,6 +1603,8 @@ class Proposal(TimestampedModel):
         related_name="+",
     )
 
+    objects = ProposalQuerySet.as_manager()
+
     class Meta:
         ordering = ["-submitted_at", "-id"]
         # Reviewers approve and decline without running the whole program.
@@ -1741,14 +1748,22 @@ class ProposalQuestion(TimestampedModel):
 
 
 #: The sentence under each question, by visibility and by what the question
-#: is about. The speaker's own answer is always theirs to see.
+#: is about. The speaker's own answer is always theirs to see, and an answer
+#: about the session is read by everyone presenting it on the proposal's
+#: pages, so the session notes say so. They name that page and promise no
+#: more: it stays open to them once the proposal is answered, and a session
+#: an organizer made without a proposal has no page where its presenters
+#: read these answers. Organizers read the same sentence on the question
+#: setup page, so it does not say "your".
 VISIBILITY_NOTES = {
     AnswerVisibility.ORGANIZERS: {
-        QuestionAbout.SESSION: "Seen by the organizers only.",
+        QuestionAbout.SESSION: "Seen by the organizers and, on the proposal's page, "
+        "by everyone presenting it.",
         QuestionAbout.SPEAKER: "Seen by the organizers only.",
     },
     AnswerVisibility.TEAM: {
-        QuestionAbout.SESSION: "Seen by the organizers and the people reviewing proposals.",
+        QuestionAbout.SESSION: "Seen by the organizers, the people reviewing proposals "
+        "and, on the proposal's page, by everyone presenting it.",
         QuestionAbout.SPEAKER: "Seen by the organizers and the people reviewing proposals.",
     },
     AnswerVisibility.PUBLIC: {
