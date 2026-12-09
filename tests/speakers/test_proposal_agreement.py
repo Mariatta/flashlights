@@ -127,6 +127,25 @@ class TestAgreeingToAProposal:
         )
         assert link_of(proposal, bea).agreed_at is not None
 
+    @pytest.mark.no_agreements
+    def test_a_new_account_reaches_the_proposal_after_agreeing(
+        self, client, proposal, bea, invited
+    ):
+        """The agreements page stops a new account first; it goes on to
+        the proposal afterwards, not to Home."""
+        token = invitation_url(invited).rsplit("/invitations/", 1)[1]
+        response = client.post(
+            reverse("speakers:invitation", args=[token.strip("/")]), follow=True
+        )
+        agree = reverse("portal_account:agreements")
+        assert response.redirect_chain[-1][0] == agree
+        response = client.post(
+            agree, {"coc_agreement": "on", "tos_agreement": "on"}, follow=True
+        )
+        detail = reverse("speakers:proposal_detail", args=[proposal.pk])
+        assert response.redirect_chain[-1][0] == detail
+        assert response.status_code == 200
+
     def test_a_proposed_session_nobody_sent_goes_home(self, client, conference, bea):
         """A session an organizer marked as proposed has no proposal page."""
         session = make_session(conference, title="Marked by hand")

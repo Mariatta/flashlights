@@ -1304,7 +1304,7 @@ class TestTheProposalPage:
         bea = User.objects.create_user(username="bea", email="bea@example.com")
         presenter = make_presenter(conference, display_name="Bea", user=bea)
         add_presenter(make_session(conference, title="Bea's own"), presenter, True)
-        add_presenter(proposal.session, presenter, True)
+        add_presenter(proposal.session, presenter, agreed_at=datetime.now(timezone.utc))
         client.force_login(bea)
         content = client.get(reverse(f"speakers:{page}")).content.decode()
         assert content.count(f'href="{proposal_url(proposal)}"') == 2

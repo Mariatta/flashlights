@@ -177,8 +177,10 @@ titled "Your account for" and the event's name. You are on the program, with
 a dashboard and a checklist, once the team accepts your proposal.
 
 **If the session you are invited to is still a proposal**, accepting puts
-you on the proposal with whoever proposed it. You become a speaker if the
-team accepts it.
+you on the proposal with whoever proposed it and opens it for you. You can
+read it and edit it while it waits for an answer, and it stays under
+**My proposals**. Withdrawing it and sending it again are for the person
+who proposed it. You become a speaker if the team accepts it.
 
 ### Signing in later
 

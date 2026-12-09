@@ -350,7 +350,7 @@ class TestMyProposals:
         sender = make_presenter(other)
         session = make_session(other, title="Last year's idea")
         add_presenter(session, sender)
-        add_presenter(session, then, confirmed=True)
+        add_presenter(session, then, agreed_at=timezone.now())
         old = submit_proposal(sender, session)
         client.force_login(bea.user)
         response = client.get(MINE)
@@ -371,7 +371,7 @@ class TestMyProposals:
         for n in range(2):
             session = make_session(conference, title=f"Another {n}")
             add_presenter(session, ada)
-            add_presenter(session, bea, confirmed=True)
+            add_presenter(session, bea, agreed_at=timezone.now())
             submit_proposal(ada, session)
         assert count() == before
         assert len(client.get(MINE).context["proposals"]) == 3
