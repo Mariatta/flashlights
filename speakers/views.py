@@ -849,11 +849,16 @@ class PresenterDetailView(PresenterScopedMixin, DetailView):
             (i for i in sent if i.accepted_at and not i.session_id), None
         )
         # Whatever they accepted, a session they are on and have not said
-        # yes to still needs its invitation.
+        # yes to still needs its invitation. Not a proposal they sent
+        # themselves, which is theirs already, nor a cancelled session,
+        # whose invitation cannot be answered.
+        own = set(self.object.proposals.values_list("session_id", flat=True))
         context["awaiting"] = [
             link
             for link in self.object.session_links
-            if not link.confirmed_at and not link.agreed_at and not link.withdrew_at
+            if not (link.confirmed_at or link.agreed_at or link.withdrew_at)
+            and link.session_id not in own
+            and link.session.status != SessionStatus.CANCELLED
         ]
         context["invite_form"] = PresenterInviteForm(presenter=self.object)
         items = list(

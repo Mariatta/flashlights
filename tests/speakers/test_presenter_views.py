@@ -32,8 +32,10 @@ from speakers.reminders import send_checklist_digests
 from speakers.seeds import seed_checklists
 from speakers.services import (
     accept_invitation,
+    cancel_session,
     change_presenter_role,
     send_invitation,
+    submit_proposal,
 )
 from speakers.tables import invitation_badge
 from volunteer.constants import ApplicationStatus
@@ -1078,6 +1080,24 @@ class TestInviteFromPresenterPage:
         page = client.get(ada.get_absolute_url()).content.decode()
         assert "On 1 session they have not said yes to: invite them to it." in page
         assert url in page
+
+    def test_their_own_proposal_and_a_cancelled_session_are_not_owed_one(
+        self, client, organizer, presenters
+    ):
+        ada, theirs = presenters["ada"], presenters["session"]
+        invitation = make_invitation(ada, theirs)
+        send_invitation(invitation)
+        accept_invitation(invitation)
+        own = make_session(theirs.conference, title="My own idea")
+        add_presenter(own, ada)
+        submit_proposal(ada, own)
+        off = make_session(theirs.conference, title="Called off")
+        add_presenter(off, ada)
+        cancel_session(off, actor=organizer)
+        client.force_login(organizer)
+        page = client.get(ada.get_absolute_url()).content.decode()
+        assert "Accepted on" in page
+        assert "they have not said yes to" not in page
 
     def test_rejects_a_session_from_another_edition(
         self, client, organizer, presenters

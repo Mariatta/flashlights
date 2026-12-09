@@ -428,7 +428,12 @@ class TestAcceptInvitation:
         assert "already sent" in send_acceptance_email_task(invitation.pk, True)
 
     def test_the_invitation_stands_while_the_call_is_closed(
-        self, client, conference, enabled, django_capture_on_commit_callbacks
+        self,
+        client,
+        conference,
+        enabled,
+        django_capture_on_commit_callbacks,
+        django_assert_num_queries,
     ):
         """An organizer who invites someone to propose has opened the form
         to them, whatever the public call says."""
@@ -454,6 +459,9 @@ class TestAcceptInvitation:
         assert may_propose(conference, other) is False
         assert may_propose(conference, AnonymousUser()) is False
         assert may_propose(None, user) is False
+        # One settings row and one invitation, on every signed-in page.
+        with django_assert_num_queries(2):
+            assert may_propose(conference, user)
 
     def test_a_general_acceptance_from_before_is_not_an_invitation_to_propose(
         self, conference, enabled

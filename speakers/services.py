@@ -44,7 +44,6 @@ from .models import (
     SessionType,
     SpeakerSettings,
     TransitionError,
-    speaker_module_enabled,
 )
 from .rules import evaluate_items
 from .signals import invitation_accepted
@@ -903,15 +902,22 @@ def proposals_open(conference):
     )
 
 
-def invited_to_propose(conference, user):
-    """Whether an organizer invited this person to propose a session: they
-    accepted an invitation to the conference in general. The invitation
-    stands while the public call is closed, so the proposal form is theirs
-    either way."""
-    if conference is None or not user.is_authenticated:
+def may_propose(conference, user):
+    """Whether this person can use the proposal form: the edition is taking
+    proposals, or an organizer invited them to send one.
+
+    Invited means they accepted an invitation to the conference in general.
+    It stands while the public call is closed, so the form is theirs either
+    way. Read on every signed-in page: one settings row, and the invitation
+    only while the call is closed.
+    """
+    settings_row = SpeakerSettings.objects.filter(conference=conference).first()
+    if settings_row is None or not settings_row.speaker_module_enabled:
         return False
+    if settings_row.proposals_open:
+        return True
     return (
-        speaker_module_enabled(conference)
+        user.is_authenticated
         and Invitation.objects.filter(
             conference=conference,
             session__isnull=True,
@@ -920,12 +926,6 @@ def invited_to_propose(conference, user):
             presenter__user=user,
         ).exists()
     )
-
-
-def may_propose(conference, user):
-    """Whether this person can use the proposal form: the edition is taking
-    proposals, or an organizer invited them to send one."""
-    return proposals_open(conference) or invited_to_propose(conference, user)
 
 
 def proposable_types(conference):
