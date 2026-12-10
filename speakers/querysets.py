@@ -168,8 +168,9 @@ class ProposalQuerySet(models.QuerySet):
     def sendable_again_by(self, presenter):
         """Withdrawn proposals this presenter may send again: they hold
         it, they came off it, or they had accepted the invitation to it
-        by the time it was withdrawn. Someone who accepts an invitation
-        afterwards reads it, and does not take it over."""
+        by the time it was withdrawn (with no date for that, they said
+        yes at all). Someone who accepts an invitation afterwards reads
+        it, and does not take it over."""
         from .models import SessionPresenter
 
         mine = SessionPresenter.objects.filter(

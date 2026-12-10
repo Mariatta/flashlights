@@ -1031,7 +1031,8 @@ def _proposers_link(proposal):
 
     None when the session type has no role to give them: its default can
     be cleared, or no longer be one of its roles, after the proposal came
-    in. They then come off without a trace, which beats refusing them.
+    in. Withdrawing, they then come off without a trace, which beats
+    refusing them.
     """
     session = proposal.session
     link = session.session_presenters.filter(presenter=proposal.presenter).first()

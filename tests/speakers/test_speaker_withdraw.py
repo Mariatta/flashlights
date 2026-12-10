@@ -845,6 +845,15 @@ class TestTheOrganizersPages:
         remove_presenter(link, actor=organizer)
         assert "Speaker withdrew" not in client.get(SESSIONS).content.decode()
 
+    def test_a_sole_speakers_emails_say_cancelled(self, conference, enabled):
+        session = published_session(conference, speakers=("Ada",))
+        link = link_of(session, "Ada")
+        withdraw_from_session(link)
+        session.refresh_from_db()
+        assert session.status == "CANCELLED"
+        (line,) = presenter_email_context(link.presenter)["sessions"]
+        assert line["state"] == "cancelled"
+
     def test_a_cancelled_session_shows_only_cancelled(
         self, conference, enabled, organizer, client
     ):

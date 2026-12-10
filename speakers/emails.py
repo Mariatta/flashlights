@@ -504,7 +504,8 @@ def presenter_email_context(presenter):
 
     A session that is not on the program carries a ``state`` word instead
     (waiting for an answer, withdrawn, cancelled), the same words as the
-    speaker's dashboard. A proposal that was not accepted is left out.
+    speaker's dashboard. Someone who is off a session that goes on without
+    them reads that instead. A proposal that was not accepted is left out.
     """
     links = [
         link
@@ -530,10 +531,12 @@ def presenter_email_context(presenter):
                 "role": link.role.name.lower(),
                 "starts": slot.start_utc.astimezone(presenter.tzinfo) if slot else None,
                 "state": (
-                    # Whatever the session is doing with the others still
-                    # on it, what they are told is that they are off it.
+                    # While the session goes on with the others, what they
+                    # are told is that they are off it. Cancelled is said
+                    # of everyone, as on their pages.
                     link.withdrew_email_state
                     if link.has_withdrawn
+                    and link.session.status != SessionStatus.CANCELLED
                     else SPEAKER_EMAIL_STATES.get(link.session.speaker_state)
                 ),
             }
