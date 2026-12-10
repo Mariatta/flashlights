@@ -145,7 +145,9 @@ is emailed and you get an email confirming it; a speaker the proposal
 passes to is emailed too. Anyone who was on the proposal when it was
 withdrawn, or came off it before, can send it again; it goes back with
 only the sender on it. The others get an email saying so, and the team
-puts back anyone who replies that they are still presenting it.
+puts back anyone who replies that they are still presenting it. If you
+withdrew the whole proposal as its last speaker and someone else sends it
+again, you are not emailed: you stay off it, as someone who withdrew.
 
 ## Flow 2: we invite you
 

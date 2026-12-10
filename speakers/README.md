@@ -501,8 +501,9 @@ last speaker wrote kept on it (`Proposal.withdrawal_note`); anyone still on
 it then, having no account, is emailed that it was withdrawn. Any speaker who
 was on a withdrawn proposal can send it again, as its proposer; the
 others are flagged like someone who withdrew, with
-`left_off_on_resend` to word it apart, and are emailed. The
-three-pending cap counts the proposer only.
+`left_off_on_resend` to word it apart, and are emailed. A proposer who
+withdrew it as its last speaker is flagged as having withdrawn, with
+their note, and is not emailed. The three-pending cap counts the proposer only.
 Answers about a speaker are not on these pages, so they stay each speaker's
 own.
 
