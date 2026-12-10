@@ -1451,9 +1451,13 @@ def reject_proposal(proposal, actor=None):
     The rows stay. The proposer can still read what they sent, and the
     organizers have a record of an answer given.
     """
-    if not proposal.is_pending:
-        raise ProposalError("That proposal has already been answered.")
     with transaction.atomic():
+        # Under the lock, as approving is: a speaker coming off it at the
+        # same moment may have handed it to someone else, or withdrawn it.
+        _lock_session(proposal.session)
+        proposal.refresh_from_db()
+        if not proposal.is_pending:
+            raise ProposalError(no_longer_waiting_note(proposal))
         proposal.session.reject()
         proposal.decide(ProposalDecision.REJECTED, actor=actor)
         ActivityLog.record(

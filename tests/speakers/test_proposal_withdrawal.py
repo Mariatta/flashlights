@@ -1032,6 +1032,23 @@ class TestSendingAgain:
         assert link_of(proposal, bea).left_off_on_resend is False
         assert not [m for m in mail.outbox if "Sent again without you" in m.subject]
 
+    def test_declining_reads_the_proposal_again_first(self, proposal, ada, bea):
+        """What the organizer's page loaded may be a moment old."""
+        loaded = Proposal.objects.select_related("presenter").get(pk=proposal.pk)
+        withdraw_from_proposal(proposal, ada)
+        reject_proposal(loaded)
+        assert loaded.presenter == bea
+        entry = ActivityLog.objects.filter(action="proposal.rejected").get()
+        assert entry.data["presenter_id"] == bea.pk
+
+    def test_declining_does_not_overwrite_a_withdrawal(self, proposal):
+        loaded = Proposal.objects.get(pk=proposal.pk)
+        withdraw_proposal_for_everyone(proposal)
+        with pytest.raises(ProposalError, match="already withdrawn"):
+            reject_proposal(loaded)
+        loaded.refresh_from_db()
+        assert loaded.is_withdrawn
+
     def test_put_back_after_approval_they_get_what_the_approval_gave(
         self, client, proposal, ada, bea, organizer
     ):
