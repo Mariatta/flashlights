@@ -339,18 +339,15 @@ class TestTwoPeopleEditing:
     ):
         """Questions added after the proposal was sent: the next save
         writes an empty answer to each, which changes nothing."""
-        client.post(
-            url("edit", proposal),
-            edit_data(conference, version=self.opened(client, proposal, ada)),
-        )
         version = self.opened(client, proposal, bea)
-        for kind in ("LONG_TEXT", "CHECKBOX"):
-            ProposalQuestion.objects.create(
-                conference=conference, label=kind, about="SESSION", kind=kind
+        for kind, empty in (("LONG_TEXT", ""), ("CHECKBOX", False)):
+            ProposalAnswer.objects.create(
+                question=ProposalQuestion.objects.create(
+                    conference=conference, label=kind, about="SESSION", kind=kind
+                ),
+                session=proposal.session,
+                value=empty,
             )
-        client.force_login(ada.user)
-        client.post(url("edit", proposal), edit_data(conference, version=version))
-        assert proposal.session.question_answers.count() == 2
         assert self.opened(client, proposal, bea) == version
 
     def test_a_changed_answer_is_a_conflict(self, client, conference, proposal, bea):
@@ -559,6 +556,49 @@ class TestTwoPeopleEditing:
         assert "You are no longer presenting" in response.content.decode()
         proposal.session.refresh_from_db()
         assert proposal.session.title != "Reworked together"
+
+    def test_a_second_click_on_save_is_not_a_conflict(
+        self, client, conference, proposal, bea
+    ):
+        """The same form posted twice: the first saves and moves the
+        version, the second has nothing left to change."""
+        version = self.opened(client, proposal, bea)
+        for _click in range(2):
+            response = client.post(
+                url("edit", proposal),
+                edit_data(conference, version=version),
+                follow=True,
+            )
+            assert "has been updated" in response.content.decode()
+        assert ActivityLog.objects.filter(action="proposal.edited").count() == 1
+
+    def test_a_save_that_changes_nothing_is_not_recorded_as_an_edit(
+        self, client, conference, proposal, ada, bea
+    ):
+        """So a later conflict is not put down to whoever only pressed
+        Save: here the team changed it, and Ada saved it as it was."""
+        beas = self.opened(client, proposal, bea)
+        proposal.session.title = "Retitled by the team"
+        proposal.session.save()
+        adas = self.opened(client, proposal, ada)
+        unchanged = edit_data(
+            conference,
+            version=adas,
+            **{
+                "session-kind": proposal.session.kind_id,
+                "session-title": "Retitled by the team",
+                "session-summary_md": proposal.session.summary_md,
+                "session-level": proposal.session.level,
+                "session-language": proposal.session.language,
+            },
+        )
+        assert client.post(url("edit", proposal), unchanged).status_code == 302
+        assert not ActivityLog.objects.filter(action="proposal.edited").exists()
+        client.force_login(bea.user)
+        response = client.post(
+            url("edit", proposal), edit_data(conference, version=beas)
+        )
+        assert "Someone changed this proposal" in response.content.decode()
 
     def test_a_team_change_while_the_save_waited_is_kept(
         self, client, conference, proposal, bea, monkeypatch

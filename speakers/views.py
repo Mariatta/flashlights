@@ -4064,6 +4064,11 @@ class ProposalEditView(ProposalActionMixin, TemplateView):
                         version=request.POST.get("version") or version,
                     )
                 )
+            if not (form.has_changed() or answers_form.has_changed()):
+                # Nothing to write, and nothing to record as an edit: a
+                # second click on Save lands here, after the first saved.
+                messages.success(request, f"“{session.title}” has been updated.")
+                return redirect("speakers:my_proposals")
             stale = self.changed_since(current, version)
             if stale:
                 messages.warning(request, stale)
