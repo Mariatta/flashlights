@@ -182,7 +182,8 @@ the proposal again.
 When the last speaker withdraws, the proposal is no longer under
 **Waiting for an answer**: look under **Withdrawn**, the last list on the
 page. It shows the title, the speaker's name and when it was withdrawn, with
-no link to the proposal. The list shows the latest 50, and the number next
+no link to the proposal. One you withdrew for everyone is listed there too,
+marked **Withdrawn by the team**. The list shows the latest 50, and the number next
 to the heading counts them all, and what the last speaker wrote when
 withdrawing is shown under the title. When they send it again, it moves back to
 **Waiting for an answer** and you get the usual notice. A speaker still on it

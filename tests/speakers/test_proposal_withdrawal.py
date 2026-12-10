@@ -654,6 +654,23 @@ class TestOrganizers:
         entry = ActivityLog.objects.filter(action="proposal.withdrawn").get()
         assert entry.data["by_the_team"] is True
 
+    def test_the_queue_says_which_ones_the_team_withdrew(
+        self, client, conference, proposal, ada, organizer
+    ):
+        solo = make_session(conference, title="Solo")
+        add_presenter(solo, ada)
+        withdraw_from_proposal(submit_proposal(ada, solo), ada)
+        client.force_login(organizer)
+        queue = client.get(reverse("speakers:proposal_queue")).content.decode()
+        assert "Withdrawn proposals are listed last." in queue
+        assert "Withdrawn by the team" not in queue
+        withdraw_proposal_for_everyone(proposal)
+        queue = client.get(reverse("speakers:proposal_queue")).content.decode()
+        assert queue.count("Withdrawn by the team") == 1
+        resubmit_proposal(proposal)
+        queue = client.get(reverse("speakers:proposal_queue")).content.decode()
+        assert "Withdrawn by the team" not in queue
+
     def test_it_asks_first_and_says_who_is_emailed(self, client, proposal, organizer):
         client.force_login(organizer)
         page = reverse("speakers:proposal_withdraw_for_everyone", args=[proposal.pk])
