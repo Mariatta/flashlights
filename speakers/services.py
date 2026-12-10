@@ -860,12 +860,17 @@ def undo_withdrawal(link, actor=None):
     again, with their reminders, and the session was never changed. A
     cancelled session is refused, as its page offers no such button: it
     is restored first, also when their withdrawal is what cancelled it.
+
+    Someone who came off a proposal that was approved without them had
+    agreed to it and was never confirmed. Put back, they get what the
+    approval gave the others: confirmed, with their checklist, and
+    emailed that it is in (``confirmed`` on the entry).
     """
     session = link.session
     with transaction.atomic():
         _lock_session(session)
         try:
-            link.refresh_from_db(fields=["withdrew_at"])
+            link.refresh_from_db(fields=["withdrew_at", "agreed_at", "confirmed_at"])
         except SessionPresenter.DoesNotExist:
             raise SessionError("They are no longer on this session.") from None
         if not link.has_withdrawn:
@@ -878,12 +883,35 @@ def undo_withdrawal(link, actor=None):
         link.save(
             update_fields=["withdrew_at", "withdrawal_message", "left_off_on_resend"]
         )
+        approved = Proposal.objects.filter(
+            session=session, decision=ProposalDecision.APPROVED
+        ).first()
+        confirmed = bool(approved and link.agreed_at and not link.confirmed_at)
+        if confirmed:
+            # The acceptance path the approval took for the others, now.
+            now = timezone.now()
+            link.confirm(when=now)
+            invitation_accepted.send(
+                sender=Proposal,
+                invitation=None,
+                presenter=link.presenter,
+                user=link.presenter.user,
+                session_presenters=[link],
+                accepted_at=now,
+            )
+            confirm_session_if_ready(session)
+            transaction.on_commit(
+                lambda: enqueue(
+                    send_proposal_approved_email_task, approved.pk, link.presenter_id
+                )
+            )
         return ActivityLog.record(
             session.conference,
             "session.withdrawal_undone",
             target=session,
             actor=actor,
             presenter_id=link.presenter_id,
+            confirmed=confirmed,
         )
 
 

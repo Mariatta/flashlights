@@ -1129,7 +1129,7 @@ class SessionUndoWithdrawalView(OrganizerSessionActionMixin, View):
             session.session_presenters.select_related("presenter"), pk=link_pk
         )
         try:
-            undo_withdrawal(link, actor=request.user)
+            entry = undo_withdrawal(link, actor=request.user)
         except SessionError as error:
             messages.error(request, str(error))
         else:
@@ -1137,7 +1137,12 @@ class SessionUndoWithdrawalView(OrganizerSessionActionMixin, View):
                 request,
                 f"{link.presenter.display_name} is back on the "
                 f"{'proposal' if session.is_a_proposal else 'session'}. "
-                "They are not emailed about it: let them know.",
+                + (
+                    "They are confirmed, have their checklist and are emailed "
+                    "that it is in."
+                    if entry.data["confirmed"]
+                    else "They are not emailed about it: let them know."
+                ),
             )
         return redirect(session.get_absolute_url())
 

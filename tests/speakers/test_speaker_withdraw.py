@@ -980,7 +980,7 @@ class TestTheOrganizersPages:
         assert mail.outbox == []
         entry = ActivityLog.objects.get(action="session.withdrawal_undone")
         assert entry.actor == organizer
-        assert entry.data == {"presenter_id": link.presenter_id}
+        assert entry.data == {"presenter_id": link.presenter_id, "confirmed": False}
 
     def test_putting_back_someone_who_has_not_withdrawn_is_refused(
         self, conference, enabled, organizer, client

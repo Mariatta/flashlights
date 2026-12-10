@@ -1032,6 +1032,47 @@ class TestSendingAgain:
         assert link_of(proposal, bea).left_off_on_resend is False
         assert not [m for m in mail.outbox if "Sent again without you" in m.subject]
 
+    def test_put_back_after_approval_they_get_what_the_approval_gave(
+        self, client, proposal, ada, bea, organizer
+    ):
+        withdraw_from_proposal(proposal, ada)
+        approve_proposal(proposal)
+        link = link_of(proposal, ada)
+        assert link.confirmed_at is None
+        assert bea.checklist_items.exists() and not ada.checklist_items.exists()
+        client.force_login(organizer)
+        mail.outbox.clear()
+        response = client.post(
+            reverse(
+                "speakers:session_undo_withdrawal",
+                args=[proposal.session.slug, link.pk],
+            ),
+            follow=True,
+        )
+        content = response.content.decode()
+        assert "Ada is back on the session. They are confirmed" in content
+        assert "let them know" not in content
+        link.refresh_from_db()
+        assert link.confirmed_at is not None and link.withdrew_at is None
+        assert ada.checklist_items.count() == bea.checklist_items.count()
+        assert [m.to for m in mail.outbox] == [["ada@example.com"]]
+        entry = ActivityLog.objects.filter(action="session.withdrawal_undone").get()
+        assert entry.data["confirmed"] is True
+
+    def test_put_back_after_withdrawing_from_an_accepted_session_is_as_before(
+        self, proposal, ada, bea, run
+    ):
+        approve_proposal(proposal)
+        link = link_of(proposal, bea)
+        confirmed_at = link.confirmed_at
+        withdraw_from_session(link)
+        mail.outbox.clear()
+        entry = run(undo_withdrawal, link)
+        link.refresh_from_db()
+        assert entry.data["confirmed"] is False
+        assert link.confirmed_at == confirmed_at
+        assert mail.outbox == []
+
     def test_putting_someone_back_or_a_real_withdrawal_clears_the_flag(
         self, proposal, ada, bea
     ):

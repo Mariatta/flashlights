@@ -277,7 +277,10 @@ What it does depends on who else is on the session:
 A speaker cannot take a withdrawal back themselves: they write to you.
 **Put back on session**, on the session's page, undoes it: the badge and
 the notice go, they are a speaker of the session again and their
-reminders resume. They are not emailed about it, so let them know. When
+reminders resume. They are not emailed about it, so let them know. The
+exception is someone who came off a proposal that was then approved
+without them: putting them back confirms them, gives them their checklist
+and emails them that the session is in. When
 their withdrawal cancelled the session, choose **Restore** first, then
 **Put back on session**.
 
