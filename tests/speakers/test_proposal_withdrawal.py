@@ -136,6 +136,12 @@ class TestACoPresenterWithdraws:
         assert "still waiting for an answer, with Ada on it" in note.body
         assert proposal.session.get_absolute_url() in note.body
 
+    def test_their_emails_say_they_withdrew_while_it_waits(self, proposal, bea):
+        withdraw_from_proposal(proposal, bea)
+        assert proposal.is_pending
+        (line,) = presenter_email_context(bea)["sessions"]
+        assert line["state"] == "you withdrew"
+
     def test_approval_leaves_them_out(self, proposal, bea):
         withdraw_from_proposal(proposal, bea)
         approve_proposal(proposal)
@@ -877,6 +883,14 @@ class TestSendingAgain:
         withdraw_proposal_for_everyone(proposal)
         resubmit_proposal(proposal, presenter=bea)
         client.force_login(ada.user)
+
+        def emailed_state():
+            lines = presenter_email_context(ada)["sessions"]
+            return {line["title"]: line["state"] for line in lines}[
+                proposal.session.title
+            ]
+
+        assert emailed_state() == "sent again without you"
         listing = client.get(reverse("speakers:my_sessions")).content.decode()
         assert "Sent again without you; ask the team to be put back" in listing
         assert "You withdrew" not in listing

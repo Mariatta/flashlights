@@ -530,10 +530,11 @@ def presenter_email_context(presenter):
                 "role": link.role.name.lower(),
                 "starts": slot.start_utc.astimezone(presenter.tzinfo) if slot else None,
                 "state": (
-                    SPEAKER_EMAIL_STATES.get(link.session.speaker_state)
-                    # Still on the program, with others: what they are
-                    # told is that they left it.
-                    or (link.withdrew_email_state if link.has_withdrawn else None)
+                    # Whatever the session is doing with the others still
+                    # on it, what they are told is that they are off it.
+                    link.withdrew_email_state
+                    if link.has_withdrawn
+                    else SPEAKER_EMAIL_STATES.get(link.session.speaker_state)
                 ),
             }
         )
