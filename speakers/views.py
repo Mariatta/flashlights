@@ -1,3 +1,6 @@
+import hashlib
+import json
+
 from allauth.account.adapter import get_adapter as get_account_adapter
 from django.conf import settings
 from django.contrib import messages
@@ -3943,40 +3946,59 @@ class ProposalEditView(ProposalActionMixin, TemplateView):
 
     @staticmethod
     def version(proposal):
-        """When the proposed session last changed, as the form carries it:
-        every save here writes the session, and so does an organizer's."""
-        return proposal.session.modified_date.isoformat()
+        """A digest of what this form edits, as the form carries it: the
+        session's proposal fields and its answers. A save that changes
+        anything else on the session, such as its slot, leaves it alone."""
+        session = proposal.session
+        content = [
+            [
+                str(session.serializable_value(name))
+                for name in ProposalSessionForm.Meta.fields
+            ],
+            [
+                [answer.question_id, answer.value]
+                for answer in session.question_answers.select_related(
+                    "question"
+                ).order_by("question_id")
+                if not answer.is_blank
+            ],
+        ]
+        return hashlib.sha256(json.dumps(content).encode()).hexdigest()
 
     def changed_since(self, proposal):
         """The note for a save against a proposal that changed after the
         form was opened, or an empty string when it did not. A form from
         before the field existed carries no version and is let through."""
         opened_on = self.request.POST.get("version", "")
-        if not opened_on or opened_on == self.version(proposal):
+        current = self.version(proposal)
+        if not opened_on or opened_on == current:
             return ""
-        session = proposal.session
         last = (
-            ActivityLog.for_target(session)
-            .filter(
-                action="proposal.edited",
-                # Written right after the save it records: an older entry
-                # is not the change that moved the version.
-                creation_date__gte=session.modified_date,
-            )
-            .exclude(actor=self.request.user)
+            ActivityLog.for_target(proposal.session)
+            .filter(action="proposal.edited")
             .order_by("-creation_date", "-id")
             .first()
         )
-        who = (
-            last
-            and Presenter.objects.filter(pk=last.data.get("presenter_id"))
-            .values_list("display_name", flat=True)
-            .first()
-        ) or "Someone"
+        # Each edit records the version it left. When the last one on
+        # record left today's, it is the change; otherwise the proposal
+        # was changed some other way, and there is nobody to name.
+        if not last or last.data.get("version") != current:
+            who, whose = "Someone", "theirs"
+        elif last.actor_id == self.request.user.pk:
+            who, whose = "You", "that"
+        else:
+            who = (
+                Presenter.objects.filter(pk=last.data.get("presenter_id"))
+                .values_list("display_name", flat=True)
+                .first()
+            ) or "Someone"
+            whose = "theirs"
+        elsewhere = " somewhere else" if who == "You" else ""
         return (
-            f"{who} changed this proposal after you opened it, so it was not "
-            "saved. Your text is still below: open the proposal's page in "
-            "another tab to compare, then save again to replace theirs."
+            f"{who} changed this proposal{elsewhere} after you opened it, so "
+            "it was not saved. Your text is still below: open the proposal's "
+            "page in another tab to compare, then save again to replace "
+            f"{whose}."
         )
 
     def answered(self, proposal):
@@ -4041,6 +4063,7 @@ class ProposalEditView(ProposalActionMixin, TemplateView):
             session.duration_minutes = session.kind.default_duration_minutes
             session.save()
             answers_form.save(session)
+            current.session = session
             ActivityLog.record(
                 self.conference,
                 "proposal.edited",
@@ -4053,6 +4076,8 @@ class ProposalEditView(ProposalActionMixin, TemplateView):
                 .values_list("pk", flat=True)
                 .first(),
                 proposal_id=current.pk,
+                # What this edit left, to tell it from a later change.
+                version=self.version(current),
             )
         messages.success(request, f"“{session.title}” has been updated.")
         return redirect("speakers:my_proposals")

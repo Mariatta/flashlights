@@ -313,10 +313,40 @@ class TestTwoPeopleEditing:
 
     def test_the_form_carries_the_version(self, client, proposal, bea):
         version = self.opened(client, proposal, bea)
-        proposal.session.refresh_from_db()
-        assert version == proposal.session.modified_date.isoformat()
         content = client.get(url("edit", proposal)).content.decode()
         assert f'name="version" value="{version}"' in content
+
+    def test_a_save_that_changes_none_of_it_is_no_conflict(
+        self, client, conference, proposal, bea
+    ):
+        """The team writes a note on the session: nothing this form edits,
+        so the save goes through."""
+        version = self.opened(client, proposal, bea)
+        proposal.session.refresh_from_db()
+        proposal.session.notes_md = "Room with a projector."
+        proposal.session.save()
+        assert self.opened(client, proposal, bea) == version
+        response = client.post(
+            url("edit", proposal), edit_data(conference, version=version)
+        )
+        assert response.status_code == 302
+        proposal.session.refresh_from_db()
+        assert proposal.session.title == "Reworked together"
+
+    def test_a_changed_answer_is_a_conflict(self, client, conference, proposal, bea):
+        question = ProposalQuestion.objects.create(
+            conference=conference, label="Anything you need?", about="SESSION"
+        )
+        version = self.opened(client, proposal, bea)
+        ProposalAnswer.objects.create(
+            question=question, session=proposal.session, value="A whiteboard"
+        )
+        response = client.post(
+            url("edit", proposal), edit_data(conference, version=version)
+        )
+        assert "Someone changed this proposal after you opened it" in (
+            response.content.decode()
+        )
 
     def test_a_save_on_the_current_version_goes_through_and_is_recorded(
         self, client, conference, proposal, bea
@@ -327,9 +357,14 @@ class TestTwoPeopleEditing:
         assert proposal.session.title == "Reworked together"
         entry = ActivityLog.objects.get(action="proposal.edited")
         assert entry.actor == bea.user
-        assert entry.data == {"presenter_id": bea.pk, "proposal_id": proposal.pk}
         # The version moved, so a form opened before this save is stale.
-        assert proposal.session.modified_date.isoformat() != version
+        now = self.opened(client, proposal, bea)
+        assert now != version
+        assert entry.data == {
+            "presenter_id": bea.pk,
+            "proposal_id": proposal.pk,
+            "version": now,
+        }
 
     def test_a_stale_save_is_refused_and_names_who_changed_it(
         self, client, conference, proposal, ada, bea
@@ -419,13 +454,36 @@ class TestTwoPeopleEditing:
         )
         assert "Someone changed this proposal" in response.content.decode()
 
-    def test_their_own_earlier_save_in_another_tab_names_nobody(
+    def test_their_own_earlier_save_in_another_tab_says_so(
         self, client, conference, proposal, bea
     ):
         version = self.opened(client, proposal, bea)
         client.post(url("edit", proposal), edit_data(conference, version=version))
         response = client.post(
-            url("edit", proposal), edit_data(conference, version=version)
+            url("edit", proposal),
+            edit_data(conference, version=version, **{"session-title": "Again"}),
+        )
+        content = response.content.decode()
+        assert "You changed this proposal somewhere else after you opened it" in (
+            content
+        )
+        assert "save again to replace that." in content
+
+    def test_someone_on_it_whose_speaker_record_is_gone_is_not_named(
+        self, client, conference, proposal, ada, bea
+    ):
+        beas = self.opened(client, proposal, bea)
+        client.post(
+            url("edit", proposal),
+            edit_data(conference, version=self.opened(client, proposal, ada)),
+        )
+        ActivityLog.objects.filter(action="proposal.edited").update(
+            data={"version": self.opened(client, proposal, ada)}
+        )
+        client.force_login(bea.user)
+        response = client.post(
+            url("edit", proposal),
+            edit_data(conference, version=beas, **{"session-title": "Bea's"}),
         )
         assert "Someone changed this proposal after you opened it" in (
             response.content.decode()
