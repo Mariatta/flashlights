@@ -185,6 +185,16 @@ class ProposalQuerySet(models.QuerySet):
                     models.Q(agreed_at__lte=models.OuterRef("decided_at"))
                     | models.Q(confirmed_at__lte=models.OuterRef("decided_at"))
                 )
+            )
+            # With no date for the withdrawal nobody can be said to have
+            # come later: everyone who said yes counts, as they do when
+            # it is sent again.
+            | models.Q(decided_at__isnull=True)
+            & models.Exists(
+                mine.filter(
+                    models.Q(agreed_at__isnull=False)
+                    | models.Q(confirmed_at__isnull=False)
+                )
             ),
             decision=ProposalDecision.WITHDRAWN,
         )

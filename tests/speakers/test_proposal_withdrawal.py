@@ -874,6 +874,21 @@ class TestSendingAgain:
         assert "Ada withdrew from this proposal" not in page
         assert "left off" in page
 
+    def test_withdrawn_with_no_date_everyone_who_said_yes_can_send_it(
+        self, conference, proposal, ada, bea
+    ):
+        cy = person(conference, "Cy")
+        add_presenter(proposal.session, cy)
+        withdraw_proposal_for_everyone(proposal)
+        Proposal.objects.filter(pk=proposal.pk).update(decided_at=None)
+        withdrawn = Proposal.objects.filter(pk=proposal.pk)
+        assert withdrawn.sendable_again_by(bea).exists()
+        assert not withdrawn.sendable_again_by(cy).exists()
+        resubmit_proposal(proposal, presenter=bea)
+        proposal.refresh_from_db()
+        assert proposal.presenter == bea
+        assert link_of(proposal, ada).left_off_on_resend
+
     def test_a_proposer_with_no_link_and_no_role_is_still_recorded_and_told(
         self, proposal, ada, bea, run
     ):
