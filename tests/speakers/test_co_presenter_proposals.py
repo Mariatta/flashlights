@@ -15,9 +15,10 @@ from django.urls import reverse
 from django.utils import timezone
 
 from portal.models import Conference
-from speakers.constants import AnswerVisibility, QuestionAbout
+from speakers.constants import AnswerVisibility, ProposalDecision, QuestionAbout
 from speakers.models import (
     ActivityLog,
+    Proposal,
     ProposalAnswer,
     ProposalQuestion,
     SessionPresenter,
@@ -33,6 +34,7 @@ from speakers.services import (
     submit_proposal,
     withdraw_proposal,
 )
+from speakers.views import ProposalEditView
 
 from .factories import (
     add_presenter,
@@ -428,6 +430,32 @@ class TestTwoPeopleEditing:
         assert "Someone changed this proposal after you opened it" in (
             response.content.decode()
         )
+
+    def test_a_proposal_answered_while_the_save_waited_is_not_changed(
+        self, client, conference, proposal, bea, monkeypatch
+    ):
+        """The team's answer lands between the first check and the lock."""
+        version = self.opened(client, proposal, bea)
+        looked_up = ProposalEditView.get_presented_proposal
+
+        def answered_meanwhile(view):
+            found = looked_up(view)
+            Proposal.objects.filter(pk=found.pk).update(
+                decision=ProposalDecision.APPROVED
+            )
+            return found
+
+        monkeypatch.setattr(
+            ProposalEditView, "get_presented_proposal", answered_meanwhile
+        )
+        response = client.post(
+            url("edit", proposal),
+            edit_data(conference, version=version),
+            follow=True,
+        )
+        assert "has been answered" in response.content.decode()
+        proposal.session.refresh_from_db()
+        assert proposal.session.title != "Reworked together"
 
     def test_a_form_without_a_version_is_let_through(
         self, client, conference, proposal, bea

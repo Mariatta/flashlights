@@ -4024,6 +4024,9 @@ class ProposalEditView(ProposalActionMixin, TemplateView):
             session = Session.objects.select_for_update().get(pk=proposal.session_id)
             current = Proposal.objects.select_for_update().get(pk=proposal.pk)
             current.session = session
+            # Answered while this save waited for the lock.
+            if not current.proposer_can_edit:
+                return self.answered(current)
             stale = self.changed_since(current)
             if stale:
                 messages.warning(request, stale)
