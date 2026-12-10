@@ -241,7 +241,7 @@ class TestTheProposerWithdraws:
         # Whoever withdrew it is gone: it is not put down to the team.
         mail.outbox.clear()
         assert send_proposal_withdrawn_by_team_email_task(proposal.pk, eve.pk, 0) == (
-            f"Nobody to email about withdrawn proposal {proposal.pk}"
+            f"Whoever withdrew proposal {proposal.pk} is gone"
         )
         assert mail.outbox == []
 

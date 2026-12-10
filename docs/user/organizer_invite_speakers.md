@@ -185,7 +185,9 @@ page. It shows the title, the speaker's name and when it was withdrawn, with
 no link to the proposal. The list shows the latest 50, and the number next
 to the heading counts them all, and what the last speaker wrote when
 withdrawing is shown under the title. When they send it again, it moves back to
-**Waiting for an answer** and you get the usual notice.
+**Waiting for an answer** and you get the usual notice. A speaker still on it
+who has no account cannot send it again: they are emailed that it was
+withdrawn and asked to reply to you if they still want to present it.
 
 A proposal sent again comes back with only the speaker who sent it. Anyone
 else who was on it is marked **Left off when sent again**, on the proposals

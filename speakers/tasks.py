@@ -504,7 +504,7 @@ def send_proposal_withdrawn_by_team_email_task(
     if by_presenter_id is not None:
         by = Presenter.objects.filter(pk=by_presenter_id).first()
         if by is None:
-            return f"Nobody to email about withdrawn proposal {proposal_id}"
+            return f"Whoever withdrew proposal {proposal_id} is gone"
     if proposal_reply_recorded(
         proposal, PROPOSAL_WITHDRAWN_BY_TEAM_TEMPLATE, presenter
     ):

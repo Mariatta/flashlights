@@ -1163,6 +1163,15 @@ def withdraw_from_proposal(proposal, presenter, actor=None, message=""):
     return entry
 
 
+def emailed_on_withdrawal(proposal):
+    """Whoever is emailed when the team withdraws this proposal: everyone
+    still on it who has an address."""
+    on_it = [proposal.presenter] + [
+        link.presenter for link in proposal_co_presenters(proposal)
+    ]
+    return [presenter for presenter in on_it if presenter.email]
+
+
 def withdraw_proposal_for_everyone(proposal, actor=None):
     """An organizer withdraws a whole proposal, as a speaker who came off
     it may ask in their note. Everyone still on it is emailed, and any of
@@ -1170,9 +1179,7 @@ def withdraw_proposal_for_everyone(proposal, actor=None):
     with transaction.atomic():
         _lock_session(proposal.session)
         proposal.refresh_from_db()
-        told = [proposal.presenter] + [
-            link.presenter for link in proposal_co_presenters(proposal)
-        ]
+        told = emailed_on_withdrawal(proposal)
         withdraw_proposal(proposal, actor=actor, by_the_team=True)
         for presenter in told:
             transaction.on_commit(
@@ -1182,7 +1189,7 @@ def withdraw_proposal_for_everyone(proposal, actor=None):
                     presenter_id,
                 )
             )
-    return [presenter for presenter in told if presenter.email]
+    return told
 
 
 def withdraw_proposal(proposal, actor=None, by_the_team=False):

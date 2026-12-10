@@ -197,6 +197,7 @@ from .services import (
     cancel_session,
     change_presenter_role,
     decline_invitation,
+    emailed_on_withdrawal,
     invitation_edition,
     latest_cancellation,
     may_propose,
@@ -4092,22 +4093,12 @@ class ProposalWithdrawForEveryoneView(
             conference=self.conference,
         )
 
-    @staticmethod
-    def emailed(proposal):
-        """Whoever the email reaches: someone without an address gets none."""
-        return [
-            presenter
-            for presenter in [proposal.presenter]
-            + [link.presenter for link in proposal_co_presenters(proposal)]
-            if presenter.email
-        ]
-
     def get(self, request, pk):
         proposal = self.get_proposal()
         if not proposal.is_pending:
             messages.error(request, no_longer_waiting_note(proposal))
             return redirect(proposal.session.get_absolute_url())
-        speakers = self.emailed(proposal)
+        speakers = emailed_on_withdrawal(proposal)
         return render(
             request,
             self.template_name,
