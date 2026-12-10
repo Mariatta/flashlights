@@ -665,6 +665,28 @@ class TestOrganizers:
         page = reverse("speakers:proposal_withdraw_for_everyone", args=[proposal.pk])
         assert "emailed now: Ada and Bea." in client.get(page).content.decode()
 
+    def test_with_no_address_on_it_nobody_is_said_to_be_told(
+        self, client, conference, organizer, enabled
+    ):
+        session = make_session(conference, title="Nobody to write to")
+        eve = make_presenter(conference, display_name="Eve", email="")
+        add_presenter(session, eve)
+        proposal = Proposal.objects.create(
+            conference=conference, session=session, presenter=eve
+        )
+        client.force_login(organizer)
+        page = reverse("speakers:proposal_withdraw_for_everyone", args=[proposal.pk])
+        content = client.get(page).content.decode()
+        assert "emailed now" not in content
+        assert "Nobody on it has an email address, so nobody is emailed." in content
+        mail.outbox.clear()
+        content = client.post(page, follow=True).content.decode()
+        assert "so nobody was told" in content
+        assert "speakers have been told" not in content
+        assert mail.outbox == []
+        proposal.refresh_from_db()
+        assert proposal.is_withdrawn
+
     def test_the_page_of_an_answered_one_goes_back(self, client, proposal, organizer):
         reject_proposal(proposal)
         client.force_login(organizer)

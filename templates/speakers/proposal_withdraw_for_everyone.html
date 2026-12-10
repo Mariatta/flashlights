@@ -22,7 +22,11 @@
                 {% trans "It leaves the proposals waiting for an answer and is listed under Withdrawn." %}
             </li>
             <li>
-                {% blocktranslate with names=speaker_names %}Everyone still on it is emailed now: {{ names }}.{% endblocktranslate %}
+                {% if speaker_names %}
+                    {% blocktranslate with names=speaker_names %}Everyone still on it is emailed now: {{ names }}.{% endblocktranslate %}
+                {% else %}
+                    {% trans "Nobody on it has an email address, so nobody is emailed." %}
+                {% endif %}
             </li>
             <li>
                 {% trans "You cannot undo this here. Any of its speakers can send it again." %}

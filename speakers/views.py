@@ -4092,18 +4092,22 @@ class ProposalWithdrawForEveryoneView(
             conference=self.conference,
         )
 
-    def get(self, request, pk):
-        proposal = self.get_proposal()
-        if not proposal.is_pending:
-            messages.error(request, no_longer_waiting_note(proposal))
-            return redirect(proposal.session.get_absolute_url())
-        # Whoever the email reaches: someone without an address gets none.
-        speakers = [
+    @staticmethod
+    def emailed(proposal):
+        """Whoever the email reaches: someone without an address gets none."""
+        return [
             presenter
             for presenter in [proposal.presenter]
             + [link.presenter for link in proposal_co_presenters(proposal)]
             if presenter.email
         ]
+
+    def get(self, request, pk):
+        proposal = self.get_proposal()
+        if not proposal.is_pending:
+            messages.error(request, no_longer_waiting_note(proposal))
+            return redirect(proposal.session.get_absolute_url())
+        speakers = self.emailed(proposal)
         return render(
             request,
             self.template_name,
@@ -4120,6 +4124,7 @@ class ProposalWithdrawForEveryoneView(
 
     def post(self, request, pk):
         proposal = self.get_proposal()
+        told = bool(self.emailed(proposal))
         try:
             withdraw_proposal_for_everyone(proposal, actor=request.user)
         except ProposalError as exc:
@@ -4127,8 +4132,12 @@ class ProposalWithdrawForEveryoneView(
         else:
             messages.success(
                 request,
-                f"“{proposal.session.title}” has been withdrawn, and its "
-                "speakers have been told.",
+                f"“{proposal.session.title}” has been withdrawn"
+                + (
+                    ", and its speakers have been told."
+                    if told
+                    else ". Nobody on it has an email address, so nobody was told."
+                ),
             )
         return redirect(proposal.session.get_absolute_url())
 
