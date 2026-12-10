@@ -593,6 +593,18 @@ class SessionWithdrawForm(forms.Form):
     )
 
 
+class ProposalWithdrawForm(forms.Form):
+    """What a speaker may tell the team when coming off a proposal."""
+
+    message = forms.CharField(
+        label="Message to the team",
+        required=False,
+        max_length=2000,
+        widget=forms.Textarea(attrs={"rows": 4}),
+        help_text="Optional. Only the organizing team reads it.",
+    )
+
+
 class SpeakerProfileForm(HandleFieldsMixin, IdentityLockMixin, forms.ModelForm):
     """What a presenter edits about themselves. The handles
     are the person's: the same ones their volunteer profile shows.

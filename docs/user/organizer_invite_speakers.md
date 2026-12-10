@@ -168,13 +168,36 @@ organizers' email address from the same settings. There you can:
   the proposal as "Not accepted". You can still approve it later if a slot
   opens up.
 
-A speaker can withdraw a proposal while nobody has answered it. No email is
-sent about that, so the proposal you were notified about is no longer under
+A speaker can withdraw from a proposal while nobody has answered it, and
+the team is emailed each time, with the speaker's message if they left one.
+While another speaker is on it the proposal keeps waiting: its row gets a
+**Speaker withdrew** badge with the message, and its page shows who
+withdrew, with **Remove from session** and **Put back on proposal**. If the
+proposer is the one who left, the proposal now belongs to the next speaker
+who was added. A speaker may ask in their message for the whole proposal to
+be withdrawn: **Withdraw this proposal** on its page shows who will be
+emailed, then does that. You cannot undo it; any of its speakers can send
+the proposal again.
+
+When the last speaker withdraws, the proposal is no longer under
 **Waiting for an answer**: look under **Withdrawn**, the last list on the
 page. It shows the title, the speaker's name and when it was withdrawn, with
-no link to the proposal. The list shows the latest 50, and the number next
-to the heading counts them all. When they send it again, it moves back to
-**Waiting for an answer** and you get the usual notice.
+no link to the proposal. One you withdrew for everyone is listed there too,
+marked **Withdrawn by the team**. The list shows the latest 50, and the
+number next to the heading counts them all. What the last speaker wrote
+when withdrawing is shown under the title. When they send it again, it
+moves back to **Waiting for an answer** and you get the usual notice. A
+speaker still on it
+who has no account cannot send it again: they are emailed that it was
+withdrawn and asked to reply to you if they still want to present it.
+
+A proposal sent again comes back with only the speaker who sent it. Anyone
+else who was on it is marked **Left off when sent again**, on the proposals
+page and on the proposal's page: they did not withdraw, and they are emailed
+to reply if they are still presenting it. **Put back on proposal** on the
+proposal's page puts them back. The exception is a speaker who withdrew
+the whole proposal as its last speaker: they stay marked **Speaker
+withdrew**, with what they wrote, and are not emailed.
 
 ## Cancelling a session, and bringing it back
 
@@ -258,7 +281,10 @@ What it does depends on who else is on the session:
 A speaker cannot take a withdrawal back themselves: they write to you.
 **Put back on session**, on the session's page, undoes it: the badge and
 the notice go, they are a speaker of the session again and their
-reminders resume. They are not emailed about it, so let them know. When
+reminders resume. They are not emailed about it, so let them know. The
+exception is someone who came off a proposal that was then approved
+without them: putting them back confirms them, gives them their checklist
+and emails them that the session is in. When
 their withdrawal cancelled the session, choose **Restore** first, then
 **Put back on session**.
 

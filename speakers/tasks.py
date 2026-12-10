@@ -19,7 +19,11 @@ from .constants import (
 )
 from .emails import (
     PROPOSAL_APPROVED_TEMPLATE,
+    PROPOSAL_HANDED_OVER_TEMPLATE,
+    PROPOSAL_LEFT_OFF_TEMPLATE,
     PROPOSAL_REJECTED_TEMPLATE,
+    PROPOSAL_WITHDRAWAL_CONFIRMED_TEMPLATE,
+    PROPOSAL_WITHDRAWN_BY_TEAM_TEMPLATE,
     SESSION_CANCELLED_TEMPLATE,
     SESSION_RESTORED_TEMPLATE,
     WITHDRAWAL_CONFIRMED_TEMPLATE,
@@ -34,8 +38,13 @@ from .emails import (
     send_presenter_withdrew_notice,
     send_proposal_agreed_email,
     send_proposal_approved_email,
+    send_proposal_handed_over_email,
+    send_proposal_left_off_email,
+    send_proposal_presenter_withdrew_notice,
     send_proposal_received_email,
     send_proposal_rejected_email,
+    send_proposal_withdrawal_confirmation_email,
+    send_proposal_withdrawn_by_team_email,
     send_schedule_update_email,
     send_session_cancelled_email,
     send_session_restored_email,
@@ -383,6 +392,125 @@ def send_proposal_rejected_email_task(proposal_id):
         return f"Rejection email for proposal {proposal_id} was already sent"
     send_proposal_rejected_email(proposal)
     return f"Sent proposal answer for {proposal_id}"
+
+
+@shared_task
+def send_proposal_presenter_withdrew_notice_task(proposal_id, presenter_id, entry_id):
+    """Tell the team that a speaker came off a proposal."""
+    proposal = _proposal(proposal_id)
+    presenter = Presenter.objects.filter(pk=presenter_id).first()
+    entry = ActivityLog.objects.filter(pk=entry_id).first()
+    if proposal is None or presenter is None or entry is None:
+        return f"Nothing to send for proposal {proposal_id}"
+    # Who was left, and who took it over, when they withdrew: a notice
+    # sent late says what happened then.
+    left = entry.data.get("remaining_presenter_ids", [])
+    by_id = Presenter.objects.in_bulk(left)
+    sent = send_proposal_presenter_withdrew_notice(
+        proposal,
+        presenter,
+        message=entry.message,
+        withdrawn=entry.data.get("withdrawn", False),
+        new_proposer=by_id.get(entry.data.get("new_proposer_id")),
+        remaining=[by_id[pk] for pk in left if pk in by_id],
+    )
+    return f"Sent proposal withdrawal notice to {sent} recipient(s)"
+
+
+def _proposal_notice(proposal_id, presenter_id, entry_id, template):
+    """The proposal, the speaker and the activity entry an email about a
+    withdrawal is for, or None when one is gone, the speaker has no
+    address, or the email already went out."""
+    proposal = _proposal(proposal_id)
+    presenter = Presenter.objects.filter(pk=presenter_id).first()
+    entry = ActivityLog.objects.filter(pk=entry_id).first()
+    if proposal is None or presenter is None or entry is None:
+        return None
+    if not presenter.email or session_notice_recorded(
+        template, entry, presenter, proposal.session
+    ):
+        return None
+    return proposal, presenter, entry
+
+
+@email_task()
+def send_proposal_withdrawal_confirmation_email_task(
+    proposal_id, presenter_id, entry_id
+):
+    """Tell the speaker who came off a proposal that we have it."""
+    found = _proposal_notice(
+        proposal_id, presenter_id, entry_id, PROPOSAL_WITHDRAWAL_CONFIRMED_TEMPLATE
+    )
+    if found is None:
+        return f"Nothing to send for proposal {proposal_id}"
+    proposal, presenter, entry = found
+    left = entry.data.get("remaining_presenter_ids", [])
+    by_id = Presenter.objects.in_bulk(left)
+    send_proposal_withdrawal_confirmation_email(
+        proposal,
+        presenter,
+        withdrawn=entry.data.get("withdrawn", False),
+        remaining=[by_id[pk] for pk in left if pk in by_id],
+    )
+    return f"Sent withdrawal confirmation for proposal {proposal_id}"
+
+
+@email_task()
+def send_proposal_handed_over_email_task(proposal_id, presenter_id, entry_id):
+    """Tell the speaker a proposal passed to that it is theirs now."""
+    found = _proposal_notice(
+        proposal_id, presenter_id, entry_id, PROPOSAL_HANDED_OVER_TEMPLATE
+    )
+    if found is None:
+        return f"Nothing to send for proposal {proposal_id}"
+    proposal, presenter, entry = found
+    leaving = Presenter.objects.filter(pk=entry.data["presenter_id"]).first()
+    if leaving is None:
+        return f"Nothing to send for proposal {proposal_id}"
+    send_proposal_handed_over_email(proposal, presenter, leaving)
+    return f"Sent hand-over email for proposal {proposal_id}"
+
+
+@email_task()
+def send_proposal_left_off_email_task(proposal_id, presenter_id, entry_id):
+    """Tell a speaker a proposal was sent again without them."""
+    found = _proposal_notice(
+        proposal_id, presenter_id, entry_id, PROPOSAL_LEFT_OFF_TEMPLATE
+    )
+    if found is None:
+        return f"Nothing to send for proposal {proposal_id}"
+    proposal, presenter, entry = found
+    sender = Presenter.objects.filter(pk=entry.data["presenter_id"]).first()
+    if sender is None:
+        return f"Nothing to send for proposal {proposal_id}"
+    send_proposal_left_off_email(proposal, presenter, sender)
+    return f"Sent left-off email for proposal {proposal_id}"
+
+
+@email_task()
+def send_proposal_withdrawn_by_team_email_task(
+    proposal_id, presenter_id, by_presenter_id=None
+):
+    """Tell one speaker the proposal they were on was withdrawn: by the
+    team, or by the proposer (``by_presenter_id``) when nobody left on it
+    has an account to hold it with."""
+    proposal = _proposal(proposal_id, decision=ProposalDecision.WITHDRAWN)
+    if proposal is None:
+        return f"Proposal {proposal_id} is not withdrawn"
+    presenter = Presenter.objects.filter(pk=presenter_id).first()
+    if presenter is None or not presenter.email:
+        return f"Nobody to email about withdrawn proposal {proposal_id}"
+    by = None
+    if by_presenter_id is not None:
+        by = Presenter.objects.filter(pk=by_presenter_id).first()
+        if by is None:
+            return f"Whoever withdrew proposal {proposal_id} is gone"
+    if proposal_reply_recorded(
+        proposal, PROPOSAL_WITHDRAWN_BY_TEAM_TEMPLATE, presenter
+    ):
+        return f"Withdrawal email for proposal {proposal_id} was already sent"
+    send_proposal_withdrawn_by_team_email(proposal, presenter, by=by)
+    return f"Sent withdrawal email for proposal {proposal_id}"
 
 
 def _proposal(proposal_id, decision=None):

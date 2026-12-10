@@ -12,6 +12,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.functional import cached_property
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.text import get_text_list
 from django.views import View
 from django.views.generic import DetailView, ListView, TemplateView
 from django.views.generic.edit import CreateView, FormView, UpdateView
@@ -90,6 +91,7 @@ from .forms import (
     ProposalProfileForm,
     ProposalQuestionForm,
     ProposalSessionForm,
+    ProposalWithdrawForm,
     ReadinessGateForm,
     SessionCancelForm,
     SessionForm,
@@ -195,10 +197,14 @@ from .services import (
     cancel_session,
     change_presenter_role,
     decline_invitation,
+    emailed_on_withdrawal,
     invitation_edition,
     latest_cancellation,
     may_propose,
+    next_proposer,
+    no_longer_waiting_note,
     pending_proposals,
+    proposal_co_presenters,
     reject_proposal,
     remaining_speakers,
     remove_presenter,
@@ -209,8 +215,9 @@ from .services import (
     session_speakers,
     submit_proposal,
     undo_withdrawal,
+    withdraw_from_proposal,
     withdraw_from_session,
-    withdraw_proposal,
+    withdraw_proposal_for_everyone,
     withdrawal_refusal,
 )
 from .tables import PresenterDataTable, PresenterTable, SessionTable
@@ -1121,14 +1128,20 @@ class SessionUndoWithdrawalView(OrganizerSessionActionMixin, View):
             session.session_presenters.select_related("presenter"), pk=link_pk
         )
         try:
-            undo_withdrawal(link, actor=request.user)
+            entry = undo_withdrawal(link, actor=request.user)
         except SessionError as error:
             messages.error(request, str(error))
         else:
             messages.success(
                 request,
-                f"{link.presenter.display_name} is back on the session. "
-                "They are not emailed about it: let them know.",
+                f"{link.presenter.display_name} is back on the "
+                f"{'proposal' if session.is_a_proposal else 'session'}. "
+                + (
+                    "They are confirmed, have their checklist and are emailed "
+                    "that it is in."
+                    if entry.data["confirmed"]
+                    else "They are not emailed about it: let them know."
+                ),
             )
         return redirect(session.get_absolute_url())
 
@@ -3734,10 +3747,17 @@ class MyProposalsView(LoginRequiredMixin, ProposalsOpenMixin, TemplateView):
             .select_related("session", "session__kind", "presenter")
             .order_by("-submitted_at", "-id")
         )
+        # Someone who accepted the invitation after it was withdrawn reads
+        # it, and is not offered sending it again.
+        sendable = set(
+            Proposal.objects.filter(conference=self.conference)
+            .sendable_again_by(presenter)
+            .values_list("pk", flat=True)
+        )
         for proposal in proposals:
-            # The row says whose it is, and only the proposer is offered
-            # withdrawing and sending again.
+            # The row says whose it is.
             proposal.sent_by_me = proposal.presenter.user_id == user.pk
+            proposal.can_send_again = proposal.pk in sendable
         context.update(
             {
                 "conference": self.conference,
@@ -3764,21 +3784,11 @@ class ClosedProposal(Http404):
 
 class ProposalActionMixin(LoginRequiredMixin, SpeakerModuleRequiredMixin):
     """One proposal sent to the active edition's call, which this person
-    must be on: as its proposer for withdrawing and sending again
-    (``get_proposal``), as its proposer or a co-presenter who accepted for
-    reading and editing (``get_presented_proposal``)."""
+    must be on, as its proposer or a co-presenter who accepted
+    (``get_presented_proposal``)."""
 
     def get_edition(self):
         return Conference.get_active()
-
-    def get_proposal(self):
-        """The proposal, for the person who sent it; 404 for anyone else."""
-        return get_object_or_404(
-            Proposal.objects.select_related("session", "session__kind", "presenter"),
-            pk=self.kwargs["pk"],
-            conference=self.conference,
-            presenter__user=self.request.user,
-        )
 
     def get_presented_proposal(self):
         """The proposal, for its proposer and for a co-presenter who has
@@ -3828,6 +3838,15 @@ class ProposalActionMixin(LoginRequiredMixin, SpeakerModuleRequiredMixin):
     def is_proposer(self, proposal):
         return proposal.presenter.user_id == self.request.user.pk
 
+    def reader(self, proposal):
+        """This person's presenter row: the proposer, or the co-presenter
+        the proposal is open to."""
+        if self.is_proposer(proposal):
+            return proposal.presenter
+        return Presenter.objects.filter(
+            conference=self.conference, user=self.request.user
+        ).first()
+
 
 class ProposalDetailView(ProposalActionMixin, TemplateView):
     """One proposal as its proposer sent it, and what came of it, for
@@ -3849,18 +3868,15 @@ class ProposalDetailView(ProposalActionMixin, TemplateView):
         is_proposer = self.is_proposer(proposal)
         # The page frame is the reader's, not the proposer's: a co-presenter
         # may be on the program while the proposer is not, or the reverse.
-        reader = (
-            proposal.presenter
-            if is_proposer
-            else Presenter.objects.filter(
-                conference=self.conference, user=self.request.user
-            ).first()
-        )
+        reader = self.reader(proposal)
         context.update(
             {
                 "conference": self.conference,
                 "proposal": proposal,
                 "is_proposer": is_proposer,
+                "can_send_again": Proposal.objects.filter(pk=proposal.pk)
+                .sendable_again_by(reader)
+                .exists(),
                 "session": session,
                 # Whether any part of the description shows, so the page
                 # says there is none only when that is true.
@@ -3961,31 +3977,100 @@ class ProposalEditView(ProposalActionMixin, TemplateView):
 
 
 class ProposalWithdrawView(ProposalActionMixin, View):
-    """Take it back while nobody has answered. It is kept, not deleted."""
+    """Come off a proposal nobody has answered: a page saying what will
+    happen, then the POST. Open to every speaker on it. The proposal stays
+    with whoever else is on it, and is withdrawn, and kept, when nobody is."""
+
+    template_name = "speakers/proposal_withdraw.html"
+
+    def no_longer_waiting(self, proposal):
+        """Back to the proposal's page with why, once it is not waiting
+        for an answer; None while it is. The page describes a withdrawal
+        that can still happen, so neither GET nor POST shows it then."""
+        if proposal.is_pending:
+            return None
+        messages.error(self.request, no_longer_waiting_note(proposal))
+        return redirect("speakers:proposal_detail", pk=proposal.pk)
+
+    def get(self, request, pk):
+        proposal = self.get_presented_proposal()
+        return self.no_longer_waiting(proposal) or self.render(
+            proposal, ProposalWithdrawForm()
+        )
 
     def post(self, request, pk):
-        proposal = self.get_proposal()
+        proposal = self.get_presented_proposal()
+        refused = self.no_longer_waiting(proposal)
+        if refused:
+            return refused
+        form = ProposalWithdrawForm(request.POST)
+        if not form.is_valid():
+            return self.render(proposal, form)
         title = proposal.session.title
         try:
-            withdraw_proposal(proposal, actor=request.user)
+            entry = withdraw_from_proposal(
+                proposal,
+                self.reader(proposal),
+                actor=request.user,
+                message=form.cleaned_data["message"],
+            )
         except ProposalError as exc:
             messages.error(request, str(exc))
             return redirect("speakers:my_proposals")
-        messages.success(
-            request,
-            f"“{title}” has been withdrawn. It is still here: edit it and "
-            "send it again whenever you like.",
-        )
+        if entry.data["withdrawn"]:
+            note = (
+                f"“{title}” has been withdrawn. It is still here: edit it and "
+                "send it again whenever you like."
+            )
+        else:
+            note = (
+                f"You have withdrawn from “{title}”. It stays with "
+                f"{proposal.presenter.display_name}, and the organizing team "
+                "has been told."
+            )
+        messages.success(request, note)
         return redirect("speakers:my_proposals")
+
+    def render(self, proposal, form):
+        reader = self.reader(proposal)
+        is_proposer = self.is_proposer(proposal)
+        staying = [link.presenter for link in proposal_co_presenters(proposal)]
+        if is_proposer:
+            heir = next_proposer(proposal, reader)
+            # Without someone to hold it, the proposal goes with them.
+            staying = staying if heir else []
+        else:
+            heir = None
+            staying = [proposal.presenter] + [p for p in staying if p.pk != reader.pk]
+        return render(
+            self.request,
+            self.template_name,
+            {
+                "conference": self.conference,
+                "proposal": proposal,
+                "session": proposal.session,
+                "form": form,
+                "staying": staying,
+                "staying_names": get_text_list(
+                    [p.display_name for p in staying], "and"
+                ),
+                "heir": heir,
+                "rail_active": "proposals",
+                **_proposals_shell(self.request.user, self.conference, reader),
+            },
+        )
 
 
 class ProposalResubmitView(ProposalActionMixin, View):
-    """Send a withdrawn proposal back for an answer."""
+    """Send a withdrawn proposal back for an answer. Any speaker who was on
+    it can; it comes back with the sender as its proposer."""
 
     def post(self, request, pk):
-        proposal = self.get_proposal()
+        proposal = self.get_presented_proposal()
         try:
-            resubmit_proposal(proposal, actor=request.user)
+            resubmit_proposal(
+                proposal, actor=request.user, presenter=self.reader(proposal)
+            )
         except ProposalError as exc:
             messages.error(request, str(exc))
             return redirect("speakers:my_proposals")
@@ -3994,6 +4079,63 @@ class ProposalResubmitView(ProposalActionMixin, View):
             f"“{proposal.session.title}” is with the team again.",
         )
         return redirect("speakers:my_proposals")
+
+
+class ProposalWithdrawForEveryoneView(
+    LoginRequiredMixin, SpeakerOrganizerRequiredMixin, View
+):
+    """An organizer withdraws a whole proposal, as a speaker who came off
+    it may have asked in their note: a page saying what will happen, then
+    the POST."""
+
+    template_name = "speakers/proposal_withdraw_for_everyone.html"
+
+    def get_proposal(self):
+        return get_object_or_404(
+            Proposal.objects.select_related("session", "session__kind", "presenter"),
+            pk=self.kwargs["pk"],
+            conference=self.conference,
+        )
+
+    def get(self, request, pk):
+        proposal = self.get_proposal()
+        if not proposal.is_pending:
+            messages.error(request, no_longer_waiting_note(proposal))
+            return redirect(proposal.session.get_absolute_url())
+        speakers = emailed_on_withdrawal(proposal)
+        return render(
+            request,
+            self.template_name,
+            {
+                "conference": self.conference,
+                "proposal": proposal,
+                "session": proposal.session,
+                "speaker_names": get_text_list(
+                    [p.display_name for p in speakers], "and"
+                ),
+                "rail_active": "proposals",
+            },
+        )
+
+    def post(self, request, pk):
+        proposal = self.get_proposal()
+        try:
+            told = withdraw_proposal_for_everyone(proposal, actor=request.user)
+        except ProposalError as exc:
+            messages.error(request, str(exc))
+        else:
+            # Who the service emailed, as it found them under its lock.
+            names = get_text_list([p.display_name for p in told], "and")
+            messages.success(
+                request,
+                f"“{proposal.session.title}” has been withdrawn. "
+                + (
+                    f"Told by email: {names}."
+                    if told
+                    else "Nobody on it has an email address, so nobody was told."
+                ),
+            )
+        return redirect(proposal.session.get_absolute_url())
 
 
 class ProposalQueueView(LoginRequiredMixin, ProposalReviewRequiredMixin, TemplateView):
@@ -4013,6 +4155,13 @@ class ProposalQueueView(LoginRequiredMixin, ProposalReviewRequiredMixin, Templat
                 Prefetch("session__question_answers", queryset=answers_queryset()),
                 Prefetch("presenter__question_answers", queryset=answers_queryset()),
                 "presenter__user__affiliations",
+                Prefetch(
+                    "session__session_presenters",
+                    queryset=SessionPresenter.objects.filter(
+                        withdrew_at__isnull=False
+                    ).select_related("presenter"),
+                    to_attr="withdrawn_links",
+                ),
             )
             .order_by("decision", "-submitted_at", "-id")
         )
@@ -4024,12 +4173,15 @@ class ProposalQueueView(LoginRequiredMixin, ProposalReviewRequiredMixin, Templat
                 proposal.presenter, self.request.user
             )
             user = proposal.presenter.user
+            # Who came off it while it waits, with what they wrote: the
+            # note may ask for the whole proposal to be withdrawn.
+            proposal.withdrawn_links = proposal.session.withdrawn_links
             proposal.affiliation_names = (
                 ", ".join(a.name for a in user.affiliations.all()) if user else ""
             )
-        # Taken back before anyone answered. Only the title and the name
-        # are shown, so these rows skip what the review needs. One set in
-        # the admin has no time: it goes last, not first.
+        # Taken back before anyone answered. Only the title, the name and
+        # what they wrote are shown, so these rows skip what the review
+        # needs. One set in the admin has no time: it goes last, not first.
         all_withdrawn = Proposal.objects.filter(
             conference=self.conference, decision=ProposalDecision.WITHDRAWN
         )

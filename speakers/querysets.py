@@ -6,7 +6,7 @@ and export gets the same rows and the same query count.
 
 from django.db import models
 
-from .constants import MANAGE_PROGRAM, VIEW_PROGRAM
+from .constants import MANAGE_PROGRAM, VIEW_PROGRAM, ProposalDecision
 
 
 class SessionQuerySet(models.QuerySet):
@@ -151,6 +151,41 @@ class SessionPresenterQuerySet(models.QuerySet):
 
 
 class ProposalQuerySet(models.QuerySet):
+    def sendable_again_by(self, presenter):
+        """Withdrawn proposals this presenter may send again: they hold
+        it, they came off it, or they had accepted the invitation to it
+        by the time it was withdrawn (with no date for that, they said
+        yes at all). Someone who accepts an invitation afterwards reads
+        it, and does not take it over."""
+        from .models import SessionPresenter
+
+        mine = SessionPresenter.objects.filter(
+            session=models.OuterRef("session"), presenter=presenter
+        )
+        return self.filter(
+            models.Q(presenter=presenter)
+            | models.Exists(mine.filter(withdrew_at__isnull=False))
+            | models.Exists(
+                mine.filter(
+                    # ``confirmed_at`` is the yes of someone who accepted
+                    # before a yes to a proposal was an agreement.
+                    models.Q(agreed_at__lte=models.OuterRef("decided_at"))
+                    | models.Q(confirmed_at__lte=models.OuterRef("decided_at"))
+                )
+            )
+            # With no date for the withdrawal nobody can be said to have
+            # come later: everyone who said yes counts, as they do when
+            # it is sent again.
+            | models.Q(decided_at__isnull=True)
+            & models.Exists(
+                mine.filter(
+                    models.Q(agreed_at__isnull=False)
+                    | models.Q(confirmed_at__isnull=False)
+                )
+            ),
+            decision=ProposalDecision.WITHDRAWN,
+        )
+
     def presented_by(self, user):
         """Proposals this account is a presenter on: the ones they sent, and
         the ones someone else sent that they co-present. A co-presenter is
@@ -160,9 +195,9 @@ class ProposalQuerySet(models.QuerySet):
         said yes. On a proposal that yes is an agreement, not a
         confirmation, which waits for the team's answer.
 
-        Reading and editing a proposal are open to all of them. Withdrawing
-        and sending again stay with the proposer, which is why those two
-        look the proposal up by ``presenter__user`` instead.
+        Reading, editing and withdrawing are open to all of them. A
+        proposal that was withdrawn as a whole is also open to those who
+        came off it before that: any of its speakers can send it again.
 
         The co-presenter side is a subquery rather than a join, so a
         proposal comes back once however many links match, and the lookup
@@ -170,9 +205,14 @@ class ProposalQuerySet(models.QuerySet):
         """
         from .models import SessionPresenter
 
-        co_presenting = SessionPresenter.objects.filter(
+        mine = SessionPresenter.objects.filter(
             session=models.OuterRef("session"), presenter__user=user
-        ).said_yes()
+        )
         return self.filter(
-            models.Q(presenter__user=user) | models.Exists(co_presenting)
+            models.Q(presenter__user=user)
+            | models.Exists(mine.said_yes())
+            | models.Q(
+                models.Exists(mine.filter(withdrew_at__isnull=False)),
+                decision=ProposalDecision.WITHDRAWN,
+            )
         )

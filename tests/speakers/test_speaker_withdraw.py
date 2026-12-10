@@ -845,6 +845,15 @@ class TestTheOrganizersPages:
         remove_presenter(link, actor=organizer)
         assert "Speaker withdrew" not in client.get(SESSIONS).content.decode()
 
+    def test_a_sole_speakers_emails_say_cancelled(self, conference, enabled):
+        session = published_session(conference, speakers=("Ada",))
+        link = link_of(session, "Ada")
+        withdraw_from_session(link)
+        session.refresh_from_db()
+        assert session.status == "CANCELLED"
+        (line,) = presenter_email_context(link.presenter)["sessions"]
+        assert line["state"] == "cancelled"
+
     def test_a_cancelled_session_shows_only_cancelled(
         self, conference, enabled, organizer, client
     ):
@@ -971,7 +980,7 @@ class TestTheOrganizersPages:
         assert mail.outbox == []
         entry = ActivityLog.objects.get(action="session.withdrawal_undone")
         assert entry.actor == organizer
-        assert entry.data == {"presenter_id": link.presenter_id}
+        assert entry.data == {"presenter_id": link.presenter_id, "confirmed": False}
 
     def test_putting_back_someone_who_has_not_withdrawn_is_refused(
         self, conference, enabled, organizer, client

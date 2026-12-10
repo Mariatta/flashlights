@@ -1,0 +1,43 @@
+{% extends "speakers/_organize_shell.html" %}
+{% load i18n %}
+{% block head_title %}
+    {% blocktranslate with title=session.title %}Withdraw {{ title }}{% endblocktranslate %}
+{% endblock head_title %}
+{% block breadcrumb %}
+    {% url 'speakers:proposal_queue' as bc_url %}
+    {% trans "Proposals" as bc_section %}
+    {% trans "Withdraw" as bc_page %}
+    {% include "portal/_breadcrumbs.html" with section=bc_section section_url=bc_url page=bc_page %}
+{% endblock breadcrumb %}
+{% block content %}
+    <h1 class="h3 mb-1">
+        {% trans "Withdraw this proposal?" %}
+    </h1>
+    <p class="text-body-secondary">
+        {{ session.title }} · {{ session.kind.name }}
+    </p>
+    <div class="col-lg-8">
+        <ul id="withdraw-effects">
+            <li>
+                {% trans "It leaves the proposals waiting for an answer and is listed under Withdrawn." %}
+            </li>
+            <li>
+                {% if speaker_names %}
+                    {% blocktranslate with names=speaker_names %}Everyone still on it is emailed now: {{ names }}.{% endblocktranslate %}
+                {% else %}
+                    {% trans "Nobody on it has an email address, so nobody is emailed." %}
+                {% endif %}
+            </li>
+            <li>
+                {% trans "You cannot undo this here. Any of its speakers can send it again." %}
+            </li>
+        </ul>
+        <form method="post">
+            {% csrf_token %}
+            <button class="btn btn-danger" type="submit">
+                {% trans "Withdraw this proposal" %}
+            </button>
+            <a href="{{ session.get_absolute_url }}" class="btn btn-link">{% trans "Keep it" %}</a>
+        </form>
+    </div>
+{% endblock content %}

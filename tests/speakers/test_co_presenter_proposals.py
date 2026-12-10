@@ -1,8 +1,7 @@
 """A co-presenter on a proposal reads and edits it.
 
 An organizer can add a second presenter to a session that is still a
-proposal. Its pages open for them as they do for the proposer; withdrawing
-and sending again stay the proposer's.
+proposal. Its pages open for them as they do for the proposer.
 """
 
 from types import SimpleNamespace
@@ -16,7 +15,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from portal.models import Conference
-from speakers.constants import AnswerVisibility, ProposalDecision, QuestionAbout
+from speakers.constants import AnswerVisibility, QuestionAbout
 from speakers.models import ProposalAnswer, ProposalQuestion, SessionPresenter
 from speakers.program_types import session_type
 from speakers.seeds import seed_checklists
@@ -129,23 +128,20 @@ class TestReading:
         content = response.content.decode()
         assert "Co-presenter" not in content and "sent by Ada" not in content
 
-    def test_they_may_edit_and_not_withdraw(self, client, proposal, bea):
+    def test_they_may_edit_and_withdraw(self, client, proposal, bea):
         client.force_login(bea.user)
         content = client.get(url("detail", proposal)).content.decode()
         assert url("edit", proposal) in content
-        assert url("withdraw", proposal) not in content
+        assert url("withdraw", proposal) in content
         assert url("resubmit", proposal) not in content
 
-    def test_a_withdrawn_one_is_the_proposers_to_send_again(
-        self, client, proposal, bea
-    ):
+    def test_a_withdrawn_one_is_theirs_to_send_again_too(self, client, proposal, bea):
         withdraw_proposal(proposal)
         client.force_login(bea.user)
         for page in (url("detail", proposal), MINE):
             content = client.get(page).content.decode()
-            assert "Ada can send it again" in content
             assert url("edit", proposal) in content
-            assert url("resubmit", proposal) not in content
+            assert url("resubmit", proposal) in content
 
     def test_an_answered_one_is_read_only(self, client, proposal, bea):
         reject_proposal(proposal)
@@ -298,19 +294,6 @@ class TestEditing:
         proposal.session.refresh_from_db()
         assert proposal.session.title == "Pairing on tests"
 
-    def test_withdrawing_stays_with_the_proposer(self, client, proposal, bea):
-        client.force_login(bea.user)
-        assert client.post(url("withdraw", proposal)).status_code == 404
-        proposal.refresh_from_db()
-        assert proposal.decision == ProposalDecision.PENDING
-
-    def test_sending_again_stays_with_the_proposer(self, client, proposal, bea):
-        withdraw_proposal(proposal)
-        client.force_login(bea.user)
-        assert client.post(url("resubmit", proposal)).status_code == 404
-        proposal.refresh_from_db()
-        assert proposal.decision == ProposalDecision.WITHDRAWN
-
 
 @pytest.mark.django_db
 class TestMyProposals:
@@ -326,10 +309,10 @@ class TestMyProposals:
         assert "An idea of her own" in content and "Pairing on tests" in content
         assert "sent by you on" in content and "sent by Ada on" in content
         assert content.count("Co-presenter") == 1
-        # Both can be edited; only her own can be withdrawn.
+        # Both can be edited and withdrawn from.
         assert url("edit", own) in content and url("edit", proposal) in content
         assert url("withdraw", own) in content
-        assert url("withdraw", proposal) not in content
+        assert url("withdraw", proposal) in content
 
     def test_each_is_listed_once_whoever_else_is_on_it(
         self, client, conference, proposal, ada

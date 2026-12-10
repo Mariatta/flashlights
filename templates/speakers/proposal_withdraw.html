@@ -1,0 +1,65 @@
+{% extends shell %}
+{% load i18n %}
+{% load django_bootstrap5 %}
+{% block head_title %}
+    {% blocktranslate with title=session.title %}Withdraw from {{ title }}{% endblocktranslate %}
+{% endblock head_title %}
+{% block breadcrumb %}
+    {% url 'speakers:my_proposals' as bc_url %}
+    {% trans "My proposals" as bc_section %}
+    {% trans "Withdraw" as bc_page %}
+    {% include "portal/_breadcrumbs.html" with section=bc_section section_url=bc_url page=bc_page %}
+{% endblock breadcrumb %}
+{% block sidebar_title %}
+    {% if on_the_program %}
+        {% trans "Speaking" %}
+    {% else %}
+        {% trans "My volunteering" %}
+    {% endif %}
+{% endblock sidebar_title %}
+{% block sidebar %}
+    {% if on_the_program %}
+        {% include "speakers/_speaker_rail.html" with active="proposals" %}
+    {% else %}
+        {% include "volunteer/_volunteer_rail.html" with active="proposals" %}
+    {% endif %}
+{% endblock sidebar %}
+{% block content %}
+    <h1 class="h3 mb-1">
+        {% trans "Withdraw from this proposal?" %}
+    </h1>
+    <p class="text-body-secondary">
+        {{ session.title }} · {{ session.kind.name }}
+    </p>
+    <div class="col-lg-8">
+        <ul id="withdraw-effects">
+            {% if staying %}
+                <li>
+                    {% blocktranslate with names=staying_names %}Only you come off it. The proposal stays with {{ names }}.{% endblocktranslate %}
+                    {% if heir %}
+                        {% blocktranslate with name=heir.display_name %}{{ name }} becomes its proposer.{% endblocktranslate %}
+                    {% endif %}
+                </li>
+                <li>
+                    {% trans "If you want the whole proposal withdrawn, say so in the message below and the organizing team will withdraw it." %}
+                </li>
+            {% else %}
+                <li>
+                    {% trans "The proposal is withdrawn. It is kept under My proposals, where you can edit it and send it again." %}
+                </li>
+            {% endif %}
+            <li>
+                {% trans "The organizing team is emailed." %}
+            </li>
+        </ul>
+        <form method="post">
+            {% csrf_token %}
+            {% bootstrap_form form %}
+            <button class="btn btn-danger" type="submit">
+                <i class="icon-log-out"></i> {% trans "Withdraw" %}
+            </button>
+            <a href="{% url 'speakers:proposal_detail' proposal.pk %}"
+               class="btn btn-link">{% trans "Stay on it" %}</a>
+        </form>
+    </div>
+{% endblock content %}

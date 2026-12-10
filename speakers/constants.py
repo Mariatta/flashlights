@@ -151,6 +151,9 @@ SPEAKER_EMAIL_STATES = {
 # their pages and in the emails' list of sessions, until the team acts.
 SPEAKER_WITHDREW_LABEL = "You withdrew; the team will be in touch"
 SPEAKER_WITHDREW_EMAIL_STATE = "you withdrew"
+# Someone else sent the withdrawn proposal again, which leaves them off it.
+SPEAKER_LEFT_OFF_LABEL = "Sent again without you; ask the team to be put back"
+SPEAKER_LEFT_OFF_EMAIL_STATE = "sent again without you"
 
 
 # Decisions that are the proposer's own to change: they may edit these and

@@ -145,9 +145,33 @@ for community apps is marked **Breaking**.
   the session, cannot open the proposal: a link to it takes them to My
   proposals with a note saying why. The edit page of a proposal that
   has been answered no longer shows its form: it goes back to the
-  proposal with a note. Withdrawing and sending again stay with the
-  proposer, and a co-presenter does not read what another speaker
-  answered about themselves.
+  proposal with a note. A co-presenter does not read what another
+  speaker answered about themselves.
+- **Any speaker can withdraw from a proposal.** Withdraw on a proposal
+  now opens a page that says what will happen, with room for a message
+  to the team. While someone else is on the proposal only that speaker
+  comes off it; when the proposer leaves, the proposal passes to the
+  next speaker added who has an account, who is emailed that it is
+  theirs; the last speaker to leave withdraws it. The team is emailed
+  each time, with the message, and the speaker gets a confirmation. The
+  organizers' proposals page and the proposal's page show who withdrew
+  and what they wrote, and whoever runs the program can withdraw the
+  whole proposal from its page, after a page that says who will be
+  emailed. Any speaker who was on a proposal when it was withdrawn, or
+  came off it before, can send it again; it comes back with only the
+  sender on it. The others are emailed that it went back without them,
+  and the organizers' pages mark them **Left off when sent again**,
+  apart from a speaker who withdrew, with a button to put them back. A
+  speaker who withdrew the whole proposal as its last speaker stays
+  marked as withdrawn, with what they wrote, and is not emailed. The
+  proposals page marks a proposal the team withdrew **Withdrawn by the
+  team**, and the email to a speaker a proposal passes to asks them to
+  check their answers to the questions about them. A
+  proposal's receipt no longer goes to speakers who came off it.
+  Someone put back after the proposal was approved without them is
+  confirmed, gets their checklist and is emailed that it is in.
+  Upgrading runs one migration, `speakers` 0027, which adds three
+  columns.
 
 ## 0.5.1 (2026-11-11)
 

@@ -46,7 +46,10 @@ from .constants import (
     SESSION_LANGUAGE,
     SLUG_BASE_LENGTH,
     SLUG_MAX_LENGTH,
+    SPEAKER_LEFT_OFF_EMAIL_STATE,
+    SPEAKER_LEFT_OFF_LABEL,
     SPEAKER_STATUS_LABELS,
+    SPEAKER_WITHDREW_EMAIL_STATE,
     SPEAKER_WITHDREW_LABEL,
     UNACCEPTED_STATUSES,
     AnswerVisibility,
@@ -1602,6 +1605,15 @@ class Proposal(TimestampedModel):
         blank=True,
         related_name="+",
     )
+    #: While it is withdrawn: what its last speaker wrote to the team, and
+    #: whether the team withdrew it for everyone. Both go when it is sent
+    #: again.
+    withdrawal_note = models.TextField(
+        blank=True, default="", db_default="", editable=False
+    )
+    withdrawn_by_team = models.BooleanField(
+        default=False, db_default=False, editable=False
+    )
 
     objects = ProposalQuerySet.as_manager()
 
@@ -1878,6 +1890,12 @@ class SessionPresenter(TimestampedModel):
         editable=False,
         help_text="What the presenter wrote to the team when withdrawing.",
     )
+    # Someone else sent the withdrawn proposal again, which leaves everyone
+    # but the sender off it. They are flagged like someone who withdrew, and
+    # did not: this is what words it for the organizers.
+    left_off_on_resend = models.BooleanField(
+        default=False, db_default=False, editable=False
+    )
 
     objects = SessionPresenterQuerySet.as_manager()
 
@@ -1926,8 +1944,20 @@ class SessionPresenter(TimestampedModel):
     def has_withdrawn(self):
         return self.withdrew_at is not None
 
-    #: What the speaker's own pages call a link they withdrew from.
-    withdrew_label = SPEAKER_WITHDREW_LABEL
+    @property
+    def withdrew_label(self):
+        """What the speaker's own pages call a link they are off: they
+        withdrew, or the proposal was sent again without them."""
+        if self.left_off_on_resend:
+            return SPEAKER_LEFT_OFF_LABEL
+        return SPEAKER_WITHDREW_LABEL
+
+    @property
+    def withdrew_email_state(self):
+        """The same, as the session lines of their emails put it."""
+        if self.left_off_on_resend:
+            return SPEAKER_LEFT_OFF_EMAIL_STATE
+        return SPEAKER_WITHDREW_EMAIL_STATE
 
     def confirm(self, when=None):
         """Record the presenter's acceptance."""
