@@ -28,6 +28,7 @@ from .constants import (
 )
 from .models import MediaAsset, ProposalAnswer, ScheduleSlot, SpeakerSettings
 from .people import user_label
+from .questions import speaker_questions
 from .rooms import Locations
 
 INVITATION_SALT = "speakers.invitation"
@@ -836,6 +837,13 @@ def send_proposal_handed_over_email(proposal, presenter, leaving):
             "session": proposal.session,
             "leaving": as_written(leaving.display_name),
             "proposals_url": absolute_url(reverse("speakers:my_proposals")),
+            # The team reads the proposer's answers about themselves next
+            # to the proposal. Someone invited to it was never asked.
+            "profile_url": (
+                absolute_url(reverse("speakers:my_profile"))
+                if speaker_questions(proposal.conference).exists()
+                else ""
+            ),
         },
         reply_to=team_reply_to(proposal.conference),
     )

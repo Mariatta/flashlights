@@ -12,9 +12,18 @@ from django.core import mail
 from django.urls import reverse
 from django.utils import timezone
 
-from speakers.constants import MAX_PENDING_PROPOSALS, ProposalDecision
+from speakers.constants import (
+    MAX_PENDING_PROPOSALS,
+    ProposalDecision,
+    QuestionAbout,
+)
 from speakers.emails import presenter_email_context
-from speakers.models import ActivityLog, Proposal, SessionPresenter
+from speakers.models import (
+    ActivityLog,
+    Proposal,
+    ProposalQuestion,
+    SessionPresenter,
+)
 from speakers.seeds import seed_checklists
 from speakers.services import (
     ProposalError,
@@ -259,6 +268,27 @@ class TestTheProposerWithdraws:
         assert proposal.decision == ProposalDecision.WITHDRAWN
         assert proposal.presenter == ada
         assert entry.data["withdrawn"] is True
+
+    def test_the_new_proposer_is_asked_for_the_answers_about_them(
+        self, conference, proposal, ada, bea, run
+    ):
+        """Only when the edition asks its speakers something."""
+        run(withdraw_from_proposal, proposal, ada)
+        (note,) = [m for m in mail.outbox if "now yours" in m.subject]
+        assert "questions about you" not in note.body
+        ProposalQuestion.objects.create(
+            conference=conference,
+            about=QuestionAbout.SPEAKER,
+            label="Have you spoken before?",
+        )
+        cy = person(conference, "Cy")
+        add_presenter(proposal.session, cy, agreed_at=timezone.now())
+        mail.outbox.clear()
+        run(withdraw_from_proposal, proposal, bea)
+        (note,) = [m for m in mail.outbox if "now yours" in m.subject]
+        assert note.to == ["cy@example.com"]
+        assert "your answers to its questions about you" in note.body
+        assert reverse("speakers:my_profile") in note.body
 
     def test_the_new_proposer_may_go_over_the_cap(self, conference, proposal, ada, bea):
         """The cap guards sending, not inheriting."""
