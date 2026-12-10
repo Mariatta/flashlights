@@ -4064,13 +4064,23 @@ class ProposalEditView(ProposalActionMixin, TemplateView):
                         version=request.POST.get("version") or version,
                     )
                 )
-            if not (form.has_changed() or answers_form.has_changed()):
+            # Saved first, to read the version the save leaves: that is
+            # what says whether it changed anything, as stored.
+            before_saving = transaction.savepoint()
+            session = form.save(commit=False)
+            session.duration_minutes = session.kind.default_duration_minutes
+            session.save()
+            answers_form.save(session)
+            left = self.version(current)
+            if left == version:
                 # Nothing to write, and nothing to record as an edit: a
                 # second click on Save lands here, after the first saved.
+                transaction.savepoint_rollback(before_saving)
                 messages.success(request, f"“{session.title}” has been updated.")
                 return redirect("speakers:my_proposals")
             stale = self.changed_since(current, version)
             if stale:
+                transaction.savepoint_rollback(before_saving)
                 messages.warning(request, stale)
                 # Shown again with what they typed and the new version, so
                 # saving once more is a decision to replace.
@@ -4082,10 +4092,6 @@ class ProposalEditView(ProposalActionMixin, TemplateView):
                         version=version,
                     )
                 )
-            session = form.save(commit=False)
-            session.duration_minutes = session.kind.default_duration_minutes
-            session.save()
-            answers_form.save(session)
             ActivityLog.record(
                 self.conference,
                 "proposal.edited",
@@ -4099,7 +4105,7 @@ class ProposalEditView(ProposalActionMixin, TemplateView):
                 .first(),
                 proposal_id=current.pk,
                 # What this edit left, to tell it from a later change.
-                version=self.version(current),
+                version=left,
             )
         messages.success(request, f"“{session.title}” has been updated.")
         return redirect("speakers:my_proposals")

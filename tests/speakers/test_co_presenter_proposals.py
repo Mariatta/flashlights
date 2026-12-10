@@ -562,11 +562,19 @@ class TestTwoPeopleEditing:
     ):
         """The same form posted twice: the first saves and moves the
         version, the second has nothing left to change."""
+        ProposalQuestion.objects.create(
+            conference=conference, label="Links", about="SESSION", kind="LINKS"
+        )
         version = self.opened(client, proposal, bea)
         for _click in range(2):
             response = client.post(
                 url("edit", proposal),
-                edit_data(conference, version=version),
+                # Stored with one space: what counts is what is stored.
+                edit_data(
+                    conference,
+                    version=version,
+                    **{"session-title": "Reworked  together"},
+                ),
                 follow=True,
             )
             assert "has been updated" in response.content.decode()
