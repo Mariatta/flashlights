@@ -1051,32 +1051,6 @@ def next_proposer(proposal, leaving):
     return None
 
 
-def _proposers_link(proposal):
-    """The proposer's link to the proposed session, made when there is
-    none: an organizer can take the proposer off the session and leave
-    them the proposal. Coming off the proposal is recorded on the link,
-    which is what an organizer puts them back from.
-
-    None when the session type has no role to give them: its default can
-    be cleared, or no longer be one of its roles, after the proposal came
-    in. Withdrawing, they then come off without a trace, which beats
-    refusing them.
-    """
-    session = proposal.session
-    link = session.session_presenters.filter(presenter=proposal.presenter).first()
-    if link is not None:
-        return link
-    allowed = list(session.kind.roles.filter(is_active=True))
-    role = session.kind.default_role
-    if role not in allowed:
-        role = allowed[0] if allowed else None
-    if role is None:
-        return None
-    return SessionPresenter.objects.create(
-        session=session, presenter=proposal.presenter, role=role
-    )
-
-
 def no_longer_waiting_note(proposal):
     """Why a proposal that is not waiting for an answer cannot be
     withdrawn, in the words for what happened to it."""
@@ -1122,17 +1096,14 @@ def withdraw_from_proposal(proposal, presenter, actor=None, message=""):
             others.insert(0, proposal.presenter)
         heir = next_proposer(proposal, presenter) if is_proposer else None
         withdrawn = is_proposer and heir is None
-        # Only a proposer gets this far without a link.
-        link = link or _proposers_link(proposal)
         if withdrawn:
-            if link is not None:
-                # Not flagged: the proposal is still theirs. What they
-                # wrote is kept for the organizers' pages, until it is
-                # sent again.
-                link.withdrawal_message = message
-                link.save(update_fields=["withdrawal_message"])
-            withdraw_proposal(proposal, actor=actor)
+            # Their link is not flagged: the proposal is still theirs.
+            # What they wrote is kept on it for the organizers' pages.
+            withdraw_proposal(proposal, actor=actor, note=message)
         else:
+            # Only a proposer gets this far without a link: an organizer
+            # took them off the session and left them the proposal. No
+            # link is made to flag; the activity entry is the record.
             if link is not None:
                 # A proposer never accepted an invitation to their own
                 # proposal. They did say yes to it, which is what an
@@ -1220,7 +1191,7 @@ def withdraw_proposal_for_everyone(proposal, actor=None):
     return told
 
 
-def withdraw_proposal(proposal, actor=None, by_the_team=False):
+def withdraw_proposal(proposal, actor=None, by_the_team=False, note=""):
     """The whole proposal taken back while nobody has answered: by its
     last speaker, or by an organizer for everyone on it.
 
@@ -1235,6 +1206,9 @@ def withdraw_proposal(proposal, actor=None, by_the_team=False):
         raise ProposalError(no_longer_waiting_note(proposal))
     with transaction.atomic():
         proposal.decide(ProposalDecision.WITHDRAWN, actor=actor)
+        proposal.withdrawal_note = note
+        proposal.withdrawn_by_team = by_the_team
+        proposal.save(update_fields=["withdrawal_note", "withdrawn_by_team"])
         ActivityLog.record(
             proposal.conference,
             "proposal.withdrawn",
@@ -1283,12 +1257,20 @@ def resubmit_proposal(proposal, actor=None, presenter=None):
         taken_from = (
             proposal.presenter if proposal.presenter_id != presenter.pk else None
         )
-        # So the proposer it is taken from is flagged below like the rest.
-        # Without a role to give them there is no link to flag: they are
-        # still recorded and told.
-        left_off = (
-            [taken_from.pk] if taken_from and _proposers_link(proposal) is None else []
-        )
+        # Its proposer withdrew it as the last speaker, unless the team
+        # withdrew it for everyone.
+        withdrew_it = None if proposal.withdrawn_by_team else proposal.presenter_id
+        left_off = []
+        if (
+            taken_from
+            and proposal.withdrawn_by_team
+            and not proposal.session.session_presenters.filter(
+                presenter=taken_from
+            ).exists()
+        ):
+            # An organizer took them off the session and left them the
+            # proposal: there is no link to flag, and they are still told.
+            left_off.append(taken_from.pk)
         for link in proposal.session.session_presenters.all():
             said_yes_at = link.agreed_at or link.confirmed_at
             if link.presenter_id == presenter.pk:
@@ -1305,10 +1287,17 @@ def resubmit_proposal(proposal, actor=None, presenter=None):
                 )
             ):
                 link.agreed_at = said_yes_at or proposal.submitted_at
-                if not link.withdrew_at:
+                if link.withdrew_at:
+                    pass
+                elif link.presenter_id == withdrew_it:
+                    # They withdrew, with the whole proposal: now that it
+                    # is someone else's, their link says so, with the note.
+                    link.withdrew_at = proposal.decided_at or now
+                    link.withdrawal_message = proposal.withdrawal_note
+                    link.left_off_on_resend = False
+                else:
                     # They did not withdraw: the flag says who did this,
-                    # and they are told. A note left when withdrawing the
-                    # whole proposal is about a withdrawal that is now over.
+                    # and they are told.
                     link.withdrawal_message = ""
                     link.left_off_on_resend = True
                     link.withdrew_at = now
@@ -1327,6 +1316,8 @@ def resubmit_proposal(proposal, actor=None, presenter=None):
         proposal.decision = ProposalDecision.PENDING
         proposal.decided_at = None
         proposal.decided_by = None
+        proposal.withdrawal_note = ""
+        proposal.withdrawn_by_team = False
         proposal.submitted_at = timezone.now()
         proposal.save(
             update_fields=[
@@ -1334,6 +1325,8 @@ def resubmit_proposal(proposal, actor=None, presenter=None):
                 "decision",
                 "decided_at",
                 "decided_by",
+                "withdrawal_note",
+                "withdrawn_by_team",
                 "submitted_at",
                 "modified_date",
             ]

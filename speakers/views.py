@@ -467,7 +467,6 @@ class SessionDetailView(SessionScopedMixin, DetailView):
         # is the page with the whole thing on it to read.
         context["proposal"] = (
             Proposal.objects.filter(session=self.object)
-            .with_withdrawal_note()
             .select_related("presenter", "decided_by")
             .first()
         )
@@ -4187,11 +4186,9 @@ class ProposalQueueView(LoginRequiredMixin, ProposalReviewRequiredMixin, Templat
             conference=self.conference, decision=ProposalDecision.WITHDRAWN
         )
         withdrawn = list(
-            all_withdrawn.with_withdrawal_note()
-            .select_related("session", "presenter")
-            .order_by(F("decided_at").desc(nulls_last=True), "-id")[
-                :WITHDRAWN_PROPOSALS_SHOWN
-            ]
+            all_withdrawn.select_related("session", "presenter").order_by(
+                F("decided_at").desc(nulls_last=True), "-id"
+            )[:WITHDRAWN_PROPOSALS_SHOWN]
         )
         withdrawn_count = (
             all_withdrawn.count()

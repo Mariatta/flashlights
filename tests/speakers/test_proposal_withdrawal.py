@@ -295,66 +295,29 @@ class TestTheProposerWithdraws:
         with pytest.raises(ProposalError, match="cannot be approved"):
             approve_proposal(stale)
 
-    def test_a_proposer_taken_off_the_session_still_leaves_a_trace(
+    def test_a_proposer_taken_off_the_session_is_not_put_back_on_it(
         self, proposal, ada, bea
     ):
         """An organizer removed Ada from the session and left her the
-        proposal: coming off it makes the link an organizer restores."""
+        proposal: coming off it makes no link, and the entry records it."""
         link_of(proposal, ada).delete()
-        withdraw_from_proposal(proposal, ada, message="Over to Bea.")
-        link = link_of(proposal, ada)
-        assert link.withdrew_at is not None
-        assert link.agreed_at == proposal.submitted_at
-        assert link.withdrawal_message == "Over to Bea."
-        undo_withdrawal(link)
-        assert Proposal.objects.presented_by(ada.user).filter(pk=proposal.pk).exists()
-
-    def test_a_type_with_no_default_role_gives_them_its_first_role(
-        self, proposal, ada, bea
-    ):
-        link_of(proposal, ada).delete()
-        kind = proposal.session.kind
-        kind.default_role = None
-        kind.save()
-        withdraw_from_proposal(proposal, ada)
-        assert link_of(proposal, ada).role in kind.roles.all()
-
-    def test_a_retired_role_is_not_given(self, proposal, ada, bea):
-        link_of(proposal, ada).delete()
-        kind = proposal.session.kind
-        retired = kind.default_role
-        retired.is_active = False
-        retired.save()
-        withdraw_from_proposal(proposal, ada)
-        given = proposal.session.session_presenters.filter(presenter=ada).first()
-        assert given is None or given.role != retired
-
-    def test_a_type_with_no_role_at_all_lets_them_go_without_a_trace(
-        self, proposal, ada, bea
-    ):
-        link_of(proposal, ada).delete()
-        kind = proposal.session.kind
-        kind.default_role = None
-        kind.save()
-        link_of(proposal, bea)  # Bea's link keeps its role.
-        kind.roles.clear()
-        withdraw_from_proposal(proposal, ada)
+        entry = withdraw_from_proposal(proposal, ada, message="Over to Bea.")
         proposal.refresh_from_db()
         assert proposal.presenter == bea
         assert not proposal.session.session_presenters.filter(presenter=ada).exists()
+        assert entry.data["presenter_id"] == ada.pk
+        assert entry.message == "Over to Bea."
 
-    def test_the_last_one_with_no_role_to_take_still_withdraws_it(
+    def test_the_last_one_taken_off_the_session_still_withdraws_it(
         self, proposal, ada, bea
     ):
         withdraw_from_proposal(proposal, bea)
         link_of(proposal, ada).delete()
-        kind = proposal.session.kind
-        kind.default_role = None
-        kind.save()
-        kind.roles.clear()
         withdraw_from_proposal(proposal, ada, message="Not this year.")
         proposal.refresh_from_db()
         assert proposal.is_withdrawn
+        assert proposal.withdrawal_note == "Not this year."
+        assert not proposal.session.session_presenters.filter(presenter=ada).exists()
 
     def test_alone_on_it_withdraws_the_proposal(self, conference, ada, run):
         session = make_session(conference, title="Solo")
@@ -421,12 +384,12 @@ class TestWhatTheSpeakersAreTold:
         assert not [m for m in mail.outbox if "now yours" in m.subject]
 
     def test_what_the_last_one_wrote_is_shown_to_organizers(
-        self, client, conference, proposal, ada, bea, organizer
+        self, client, conference, proposal, ada, bea, organizer, run
     ):
-        """On the queue's withdrawn list and on the proposal's page, until
-        it is sent again."""
+        """On the queue's withdrawn list and on the proposal's page. Sent
+        again by someone else, it is the note of a speaker who withdrew."""
         withdraw_from_proposal(proposal, bea)
-        withdraw_from_proposal(proposal, ada, message="Not this year.")
+        run(withdraw_from_proposal, proposal, ada, message="Not this year.")
         client.force_login(organizer)
         queue = client.get(reverse("speakers:proposal_queue")).content.decode()
         assert "withdrawal-note" in queue and "Not this year." in queue
@@ -434,10 +397,25 @@ class TestWhatTheSpeakersAreTold:
         assert "Ada wrote:" in page and "Not this year." in page
         # Not a speaker who came off a proposal that is still waiting.
         assert link_of(proposal, ada).withdrew_at is None
-        resubmit_proposal(proposal, presenter=bea)
-        assert link_of(proposal, ada).withdrawal_message == ""
+        withdrawn_at = Proposal.objects.get(pk=proposal.pk).decided_at
+        mail.outbox.clear()
+        run(resubmit_proposal, proposal, presenter=bea)
+        link = link_of(proposal, ada)
+        assert link.withdrew_at == withdrawn_at
+        assert link.withdrawal_message == "Not this year."
+        assert link.left_off_on_resend is False
+        assert not [m for m in mail.outbox if "Sent again without you" in m.subject]
+        entry = ActivityLog.objects.get(action="proposal.resubmitted")
+        assert entry.data["left_off_presenter_ids"] == []
+        assert entry.data["previous_presenter_id"] == ada.pk
+        assert Proposal.objects.get(pk=proposal.pk).withdrawal_note == ""
         page = client.get(proposal.session.get_absolute_url()).content.decode()
-        assert "Not this year." not in page
+        assert "Ada withdrew from this proposal" in page
+        assert "Not this year." in page
+        assert "Ada did not withdraw." not in page
+        queue = client.get(reverse("speakers:proposal_queue")).content.decode()
+        assert "Speaker withdrew" in queue
+        assert "Left off when sent again" not in queue
 
     def test_the_last_one_is_told_it_is_withdrawn_and_kept(self, conference, ada, run):
         session = make_session(conference, title="Solo")
@@ -895,13 +873,27 @@ class TestSendingAgain:
         assert proposal.presenter == cy
         assert link_of(proposal, ada).withdrew_at is not None
 
-    def test_a_proposer_with_no_link_is_flagged_when_another_sends_it(
+    def test_a_proposer_taken_off_the_session_gets_no_link_when_another_sends_it(
         self, proposal, ada, bea
     ):
         link_of(proposal, ada).delete()
         withdraw_proposal_for_everyone(proposal)
         resubmit_proposal(proposal, presenter=bea)
-        assert link_of(proposal, ada).withdrew_at is not None
+        assert not proposal.session.session_presenters.filter(presenter=ada).exists()
+
+    def test_one_who_withdrew_it_and_is_off_the_session_is_not_called_left_off(
+        self, proposal, ada, bea, run
+    ):
+        withdraw_from_proposal(proposal, bea)
+        link_of(proposal, ada).delete()
+        withdraw_from_proposal(proposal, ada, message="Not this year.")
+        mail.outbox.clear()
+        run(resubmit_proposal, proposal, presenter=bea)
+        entry = ActivityLog.objects.get(action="proposal.resubmitted")
+        assert entry.data["previous_presenter_id"] == ada.pk
+        assert entry.data["left_off_presenter_ids"] == []
+        assert not [m for m in mail.outbox if "Sent again without you" in m.subject]
+        assert not proposal.session.session_presenters.filter(presenter=ada).exists()
 
     def test_those_left_off_are_told_and_not_called_withdrawn(
         self, client, proposal, ada, bea, organizer, run
@@ -943,15 +935,11 @@ class TestSendingAgain:
         assert proposal.presenter == bea
         assert link_of(proposal, ada).left_off_on_resend
 
-    def test_a_proposer_with_no_link_and_no_role_is_still_recorded_and_told(
+    def test_a_proposer_taken_off_the_session_is_still_recorded_and_told(
         self, proposal, ada, bea, run
     ):
         withdraw_proposal_for_everyone(proposal)
         link_of(proposal, ada).delete()
-        kind = proposal.session.kind
-        kind.default_role = None
-        kind.save()
-        kind.roles.update(is_active=False)
         mail.outbox.clear()
         run(resubmit_proposal, proposal, presenter=bea)
         proposal.refresh_from_db()

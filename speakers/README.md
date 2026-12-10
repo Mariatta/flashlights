@@ -496,7 +496,8 @@ Someone on the session without that is sent to My proposals with a note.
 My proposals lists both kinds and says who sent each. Any speaker on a
 proposal can withdraw from it (`withdraw_from_proposal`): the proposal
 stays with the others, passes to the next person added when the proposer
-leaves, and is withdrawn when nobody is left to hold it; anyone still on
+leaves, and is withdrawn when nobody is left to hold it, with what the
+last speaker wrote kept on it (`Proposal.withdrawal_note`); anyone still on
 it then, having no account, is emailed that it was withdrawn. Any speaker who
 was on a withdrawn proposal can send it again, as its proposer; the
 others are flagged like someone who withdrew, with

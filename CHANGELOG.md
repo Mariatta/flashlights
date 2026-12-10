@@ -165,7 +165,8 @@ for community apps is marked **Breaking**.
   proposal's receipt no longer goes to speakers who came off it.
   Someone put back after the proposal was approved without them is
   confirmed, gets their checklist and is emailed that it is in.
-  Upgrading runs one migration, `speakers` 0027, which adds a column.
+  Upgrading runs one migration, `speakers` 0027, which adds three
+  columns.
 
 ## 0.5.1 (2026-11-11)
 

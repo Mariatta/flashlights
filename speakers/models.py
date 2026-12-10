@@ -1605,6 +1605,15 @@ class Proposal(TimestampedModel):
         blank=True,
         related_name="+",
     )
+    #: While it is withdrawn: what its last speaker wrote to the team, and
+    #: whether the team withdrew it for everyone. Both go when it is sent
+    #: again.
+    withdrawal_note = models.TextField(
+        blank=True, default="", db_default="", editable=False
+    )
+    withdrawn_by_team = models.BooleanField(
+        default=False, db_default=False, editable=False
+    )
 
     objects = ProposalQuerySet.as_manager()
 
