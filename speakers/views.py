@@ -3971,12 +3971,12 @@ class ProposalEditView(ProposalActionMixin, TemplateView):
         ]
         return hashlib.sha256(json.dumps(content).encode()).hexdigest()
 
-    def changed_since(self, proposal):
+    def changed_since(self, proposal, current):
         """The note for a save against a proposal that changed after the
-        form was opened, or an empty string when it did not. A form from
-        before the field existed carries no version and is let through."""
+        form was opened, or an empty string when it did not: ``current``
+        is its version now. A form from before the field existed carries
+        no version and is let through."""
         opened_on = self.request.POST.get("version", "")
-        current = self.version(proposal)
         if not opened_on or opened_on == current:
             return ""
         last = (
@@ -4027,24 +4027,6 @@ class ProposalEditView(ProposalActionMixin, TemplateView):
         proposal = self.get_presented_proposal()
         if not proposal.proposer_can_edit:
             return self.answered(proposal)
-        form = ProposalSessionForm(
-            request.POST,
-            request.FILES,
-            instance=proposal.session,
-            prefix="session",
-            conference=self.conference,
-        )
-        answers_form = self.answers_form(proposal, request.POST)
-        if not (form.is_valid() and answers_form.is_valid()):
-            # With the version the form was opened on, not today's: fixing
-            # a field must not make a stale form a current one.
-            return self.render_to_response(
-                self.get_context_data(
-                    session_form=form,
-                    answers_form=answers_form,
-                    version=request.POST.get("version"),
-                )
-            )
         with transaction.atomic():
             # One save at a time per proposal: the second of two reads the
             # version the first one left. The session's row first, as an
@@ -4055,21 +4037,47 @@ class ProposalEditView(ProposalActionMixin, TemplateView):
             # Answered while this save waited for the lock.
             if not current.proposer_can_edit:
                 return self.answered(current)
-            stale = self.changed_since(current)
+            # Read before the forms are checked: that writes what was
+            # posted onto the row in memory.
+            version = self.version(current)
+            # On the row as locked, so the save writes back nothing older
+            # than what is there, in the columns this form leaves alone.
+            form = ProposalSessionForm(
+                request.POST,
+                request.FILES,
+                instance=session,
+                prefix="session",
+                conference=self.conference,
+            )
+            answers_form = self.answers_form(current, request.POST)
+            if not (form.is_valid() and answers_form.is_valid()):
+                # With the version the form was opened on, not today's:
+                # fixing a field must not make a stale form a current one.
+                return self.render_to_response(
+                    self.get_context_data(
+                        proposal=proposal,
+                        session_form=form,
+                        answers_form=answers_form,
+                        version=request.POST.get("version") or version,
+                    )
+                )
+            stale = self.changed_since(current, version)
             if stale:
                 messages.warning(request, stale)
                 # Shown again with what they typed and the new version, so
                 # saving once more is a decision to replace.
                 return self.render_to_response(
                     self.get_context_data(
-                        proposal=current, session_form=form, answers_form=answers_form
+                        proposal=proposal,
+                        session_form=form,
+                        answers_form=answers_form,
+                        version=version,
                     )
                 )
             session = form.save(commit=False)
             session.duration_minutes = session.kind.default_duration_minutes
             session.save()
             answers_form.save(session)
-            current.session = session
             ActivityLog.record(
                 self.conference,
                 "proposal.edited",

@@ -21,6 +21,7 @@ from speakers.models import (
     Proposal,
     ProposalAnswer,
     ProposalQuestion,
+    Session,
     SessionPresenter,
 )
 from speakers.program_types import session_type
@@ -533,6 +534,27 @@ class TestTwoPeopleEditing:
         assert "has been answered" in response.content.decode()
         proposal.session.refresh_from_db()
         assert proposal.session.title != "Reworked together"
+
+    def test_a_team_change_while_the_save_waited_is_kept(
+        self, client, conference, proposal, bea, monkeypatch
+    ):
+        """To a column this form leaves alone: the save writes the row as
+        it is under the lock, not as it was read before."""
+        version = self.opened(client, proposal, bea)
+        looked_up = ProposalEditView.get_presented_proposal
+
+        def noted_meanwhile(view):
+            found = looked_up(view)
+            Session.objects.filter(pk=found.session_id).update(
+                notes_md="Room with a projector."
+            )
+            return found
+
+        monkeypatch.setattr(ProposalEditView, "get_presented_proposal", noted_meanwhile)
+        client.post(url("edit", proposal), edit_data(conference, version=version))
+        proposal.session.refresh_from_db()
+        assert proposal.session.title == "Reworked together"
+        assert proposal.session.notes_md == "Room with a projector."
 
     def test_a_form_without_a_version_is_let_through(
         self, client, conference, proposal, bea
