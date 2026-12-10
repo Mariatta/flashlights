@@ -14,7 +14,7 @@ from django.utils import timezone
 
 from speakers.constants import MAX_PENDING_PROPOSALS, ProposalDecision
 from speakers.emails import presenter_email_context
-from speakers.models import ActivityLog, Proposal
+from speakers.models import ActivityLog, Proposal, SessionPresenter
 from speakers.seeds import seed_checklists
 from speakers.services import (
     ProposalError,
@@ -192,6 +192,17 @@ class TestTheProposerWithdraws:
         proposal.refresh_from_db()
         assert proposal.presenter == cy
         assert proposal.decision == ProposalDecision.PENDING
+
+    def test_reordering_the_presenters_does_not_change_who_is_next(
+        self, conference, proposal, ada, bea
+    ):
+        cy = person(conference, "Cy")
+        add_presenter(proposal.session, cy, agreed_at=timezone.now())
+        SessionPresenter.objects.filter(pk=link_of(proposal, cy).pk).update(order=0)
+        SessionPresenter.objects.filter(pk=link_of(proposal, bea).pk).update(order=5)
+        withdraw_from_proposal(proposal, ada)
+        proposal.refresh_from_db()
+        assert proposal.presenter == bea
 
     def test_someone_without_an_account_is_skipped(self, conference, ada):
         session = make_session(conference, title="Three of us")

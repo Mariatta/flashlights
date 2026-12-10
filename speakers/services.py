@@ -1008,6 +1008,8 @@ def proposal_co_presenters(proposal):
         proposal.session.session_presenters.said_yes()
         .exclude(presenter_id=proposal.presenter_id)
         .select_related("presenter", "presenter__user")
+        # Not the order an organizer arranged them in for the program.
+        .order_by("id")
     )
 
 
