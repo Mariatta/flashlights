@@ -163,6 +163,8 @@ for community apps is marked **Breaking**.
   and the organizers' pages mark them **Left off when sent again**,
   apart from a speaker who withdrew, with a button to put them back. A
   proposal's receipt no longer goes to speakers who came off it.
+  Someone put back after the proposal was approved without them is
+  confirmed, gets their checklist and is emailed that it is in.
   Upgrading runs one migration, `speakers` 0027, which adds a column.
 
 ## 0.5.1 (2026-11-11)
