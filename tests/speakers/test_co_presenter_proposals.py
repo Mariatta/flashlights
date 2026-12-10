@@ -535,6 +535,31 @@ class TestTwoPeopleEditing:
         proposal.session.refresh_from_db()
         assert proposal.session.title != "Reworked together"
 
+    def test_someone_who_came_off_it_while_the_save_waited_changes_nothing(
+        self, client, conference, proposal, bea, monkeypatch
+    ):
+        version = self.opened(client, proposal, bea)
+        looked_up = ProposalEditView.get_presented_proposal
+
+        def withdrew_meanwhile(view):
+            found = looked_up(view)
+            SessionPresenter.objects.filter(presenter=bea).update(
+                withdrew_at=timezone.now()
+            )
+            return found
+
+        monkeypatch.setattr(
+            ProposalEditView, "get_presented_proposal", withdrew_meanwhile
+        )
+        response = client.post(
+            url("edit", proposal),
+            edit_data(conference, version=version),
+            follow=True,
+        )
+        assert "You are no longer presenting" in response.content.decode()
+        proposal.session.refresh_from_db()
+        assert proposal.session.title != "Reworked together"
+
     def test_a_team_change_while_the_save_waited_is_kept(
         self, client, conference, proposal, bea, monkeypatch
     ):

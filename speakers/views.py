@@ -4032,9 +4032,12 @@ class ProposalEditView(ProposalActionMixin, TemplateView):
             # version the first one left. The session's row first, as an
             # approval or a decline takes them, then the proposal's.
             session = Session.objects.select_for_update().get(pk=proposal.session_id)
-            current = Proposal.objects.select_for_update().get(pk=proposal.pk)
+            Proposal.objects.select_for_update().get(pk=proposal.pk)
+            # Looked up again now that nothing can change under it: this
+            # person came off it, or it was answered, while the save
+            # waited for the lock.
+            current = self.get_presented_proposal()
             current.session = session
-            # Answered while this save waited for the lock.
             if not current.proposer_can_edit:
                 return self.answered(current)
             # Read before the forms are checked: that writes what was
