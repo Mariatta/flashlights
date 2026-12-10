@@ -742,6 +742,16 @@ class TestOrganizers:
         assert result == f"Proposal {proposal.pk} is not withdrawn"
         assert mail.outbox == []
 
+    def test_the_log_says_when_there_is_nobody_to_email(self, proposal, ada, bea):
+        withdraw_proposal_for_everyone(proposal)
+        mail.outbox.clear()
+        nobody = f"Nobody to email about withdrawn proposal {proposal.pk}"
+        bea.email = ""
+        bea.save()
+        assert send_proposal_withdrawn_by_team_email_task(proposal.pk, bea.pk) == nobody
+        assert send_proposal_withdrawn_by_team_email_task(proposal.pk, 0) == nobody
+        assert mail.outbox == []
+
 
 @pytest.mark.django_db
 class TestSendingAgain:

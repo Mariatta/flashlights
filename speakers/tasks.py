@@ -491,9 +491,11 @@ def send_proposal_left_off_email_task(proposal_id, presenter_id, entry_id):
 def send_proposal_withdrawn_by_team_email_task(proposal_id, presenter_id):
     """Tell one speaker the team withdrew the proposal they were on."""
     proposal = _proposal(proposal_id, decision=ProposalDecision.WITHDRAWN)
-    presenter = Presenter.objects.filter(pk=presenter_id).first()
-    if proposal is None or presenter is None or not presenter.email:
+    if proposal is None:
         return f"Proposal {proposal_id} is not withdrawn"
+    presenter = Presenter.objects.filter(pk=presenter_id).first()
+    if presenter is None or not presenter.email:
+        return f"Nobody to email about withdrawn proposal {proposal_id}"
     if proposal_reply_recorded(
         proposal, PROPOSAL_WITHDRAWN_BY_TEAM_TEMPLATE, presenter
     ):
