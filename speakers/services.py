@@ -1165,7 +1165,7 @@ def withdraw_from_proposal(proposal, presenter, actor=None, message=""):
 def withdraw_proposal_for_everyone(proposal, actor=None):
     """An organizer withdraws a whole proposal, as a speaker who came off
     it may ask in their note. Everyone still on it is emailed, and any of
-    them can send it again."""
+    them can send it again. Returns those with an address to email."""
     with transaction.atomic():
         _lock_session(proposal.session)
         proposal.refresh_from_db()
@@ -1181,7 +1181,7 @@ def withdraw_proposal_for_everyone(proposal, actor=None):
                     presenter_id,
                 )
             )
-    return proposal
+    return [presenter for presenter in told if presenter.email]
 
 
 def withdraw_proposal(proposal, actor=None, by_the_team=False):

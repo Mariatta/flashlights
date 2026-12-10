@@ -663,7 +663,7 @@ class TestOrganizers:
             reverse("speakers:proposal_withdraw_for_everyone", args=[proposal.pk]),
             follow=True,
         )
-        assert "has been withdrawn, and its speakers have been told" in (
+        assert "has been withdrawn. Told by email: Ada and Cy." in (
             response.content.decode()
         )
         proposal.refresh_from_db()
@@ -711,7 +711,7 @@ class TestOrganizers:
         mail.outbox.clear()
         content = client.post(page, follow=True).content.decode()
         assert "so nobody was told" in content
-        assert "speakers have been told" not in content
+        assert "Told by email" not in content
         assert mail.outbox == []
         proposal.refresh_from_db()
         assert proposal.is_withdrawn
@@ -772,9 +772,11 @@ class TestOrganizers:
         add_presenter(proposal.session, eve, agreed_at=timezone.now())
         client.force_login(organizer)
         mail.outbox.clear()
-        client.post(
-            reverse("speakers:proposal_withdraw_for_everyone", args=[proposal.pk])
+        response = client.post(
+            reverse("speakers:proposal_withdraw_for_everyone", args=[proposal.pk]),
+            follow=True,
         )
+        assert "Told by email: Ada, Bea and Eve." in response.content.decode()
         by_address = {m.to[0]: m.body for m in mail.outbox}
         assert "My proposals" in by_address["ada@example.com"]
         assert "My proposals" not in by_address["eve@example.com"]

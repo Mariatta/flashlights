@@ -4124,19 +4124,20 @@ class ProposalWithdrawForEveryoneView(
 
     def post(self, request, pk):
         proposal = self.get_proposal()
-        told = bool(self.emailed(proposal))
         try:
-            withdraw_proposal_for_everyone(proposal, actor=request.user)
+            told = withdraw_proposal_for_everyone(proposal, actor=request.user)
         except ProposalError as exc:
             messages.error(request, str(exc))
         else:
+            # Who the service emailed, as it found them under its lock.
+            names = get_text_list([p.display_name for p in told], "and")
             messages.success(
                 request,
-                f"“{proposal.session.title}” has been withdrawn"
+                f"“{proposal.session.title}” has been withdrawn. "
                 + (
-                    ", and its speakers have been told."
+                    f"Told by email: {names}."
                     if told
-                    else ". Nobody on it has an email address, so nobody was told."
+                    else "Nobody on it has an email address, so nobody was told."
                 ),
             )
         return redirect(proposal.session.get_absolute_url())
