@@ -733,6 +733,25 @@ class TestTwoPeopleEditing:
         )
         assert "Someone changed this proposal" in response.content.decode()
 
+    def test_a_proposal_deleted_while_the_save_waited_is_not_found(
+        self, client, conference, proposal, bea, monkeypatch
+    ):
+        version = self.opened(client, proposal, bea)
+        looked_up = ProposalEditView.get_presented_proposal
+
+        def deleted_meanwhile(view):
+            found = looked_up(view)
+            Session.objects.filter(pk=found.session_id).delete()
+            return found
+
+        monkeypatch.setattr(
+            ProposalEditView, "get_presented_proposal", deleted_meanwhile
+        )
+        response = client.post(
+            url("edit", proposal), edit_data(conference, version=version)
+        )
+        assert response.status_code == 404
+
     def test_a_team_change_while_the_save_waited_is_kept(
         self, client, conference, proposal, bea, monkeypatch
     ):

@@ -4045,8 +4045,15 @@ class ProposalEditView(ProposalActionMixin, TemplateView):
             # One save at a time per proposal: the second of two reads the
             # version the first one left. The session's row first, as an
             # approval or a decline takes them, then the proposal's.
-            session = Session.objects.select_for_update().get(pk=proposal.session_id)
-            Proposal.objects.select_for_update().get(pk=proposal.pk)
+            session = (
+                Session.objects.select_for_update()
+                .filter(pk=proposal.session_id)
+                .first()
+            )
+            locked = Proposal.objects.select_for_update().filter(pk=proposal.pk).first()
+            if session is None or locked is None:
+                # Deleted since the lookup above.
+                raise Http404("No such proposal.")
             # Looked up again now that nothing can change under it: this
             # person came off it, or it was answered, while the save
             # waited for the lock.
