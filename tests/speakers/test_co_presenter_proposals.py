@@ -333,6 +333,25 @@ class TestTwoPeopleEditing:
         proposal.session.refresh_from_db()
         assert proposal.session.title == "Reworked together"
 
+    def test_a_save_that_leaves_new_questions_unanswered_is_no_conflict(
+        self, client, conference, proposal, ada, bea
+    ):
+        """Questions added after the proposal was sent: the next save
+        writes an empty answer to each, which changes nothing."""
+        client.post(
+            url("edit", proposal),
+            edit_data(conference, version=self.opened(client, proposal, ada)),
+        )
+        version = self.opened(client, proposal, bea)
+        for kind in ("LONG_TEXT", "CHECKBOX"):
+            ProposalQuestion.objects.create(
+                conference=conference, label=kind, about="SESSION", kind=kind
+            )
+        client.force_login(ada.user)
+        client.post(url("edit", proposal), edit_data(conference, version=version))
+        assert proposal.session.question_answers.count() == 2
+        assert self.opened(client, proposal, bea) == version
+
     def test_a_changed_answer_is_a_conflict(self, client, conference, proposal, bea):
         question = ProposalQuestion.objects.create(
             conference=conference, label="Anything you need?", about="SESSION"

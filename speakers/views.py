@@ -64,6 +64,7 @@ from .constants import (
     ItemStatus,
     MediaKind,
     ProposalDecision,
+    QuestionKind,
     ReadyOverride,
     SessionStatus,
 )
@@ -3960,7 +3961,12 @@ class ProposalEditView(ProposalActionMixin, TemplateView):
                 for answer in session.question_answers.select_related(
                     "question"
                 ).order_by("question_id")
+                # An empty answer, or a box left unticked, is the same as
+                # none: a save writes a row for every question.
                 if not answer.is_blank
+                and not (
+                    answer.question.kind == QuestionKind.CHECKBOX and not answer.value
+                )
             ],
         ]
         return hashlib.sha256(json.dumps(content).encode()).hexdigest()
