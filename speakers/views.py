@@ -3945,22 +3945,26 @@ class ProposalEditView(ProposalActionMixin, TemplateView):
             subject=proposal.session,
         )
 
-    @staticmethod
-    def version(proposal):
+    def version(self, proposal):
         """A digest of what this form edits, as the form carries it: the
-        session's proposal fields and its answers. A save that changes
-        anything else on the session, such as its slot, leaves it alone."""
+        session fields this edition asks for and the answers to its
+        questions. A save that changes anything else on the session, such
+        as its slot or a field the edition switched off, leaves it alone."""
         session = proposal.session
+        unasked = unasked_session_fields(self.conference)
         content = [
             [
                 str(session.serializable_value(name))
                 for name in ProposalSessionForm.Meta.fields
+                if name not in unasked
             ],
             [
                 [answer.question_id, answer.value]
-                for answer in session.question_answers.select_related(
-                    "question"
-                ).order_by("question_id")
+                for answer in session.question_answers.filter(
+                    question__in=session_questions(self.conference)
+                )
+                .select_related("question")
+                .order_by("question_id")
                 # An empty answer, or a box left unticked, is the same as
                 # none: a save writes a row for every question.
                 if not answer.is_blank

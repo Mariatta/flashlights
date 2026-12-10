@@ -350,6 +350,25 @@ class TestTwoPeopleEditing:
             )
         assert self.opened(client, proposal, bea) == version
 
+    def test_a_change_to_what_the_form_does_not_show_is_no_conflict(
+        self, client, conference, proposal, enabled, bea
+    ):
+        """A field the edition switched off, and a question it stopped
+        asking: neither is on the form."""
+        enabled.asks_prerequisites = False
+        enabled.save()
+        retired = ProposalQuestion.objects.create(
+            conference=conference, label="Retired", about="SESSION", is_active=False
+        )
+        version = self.opened(client, proposal, bea)
+        proposal.session.refresh_from_db()
+        proposal.session.prerequisites_md = "Set by the team."
+        proposal.session.save()
+        ProposalAnswer.objects.create(
+            question=retired, session=proposal.session, value="An old answer"
+        )
+        assert self.opened(client, proposal, bea) == version
+
     def test_a_changed_answer_is_a_conflict(self, client, conference, proposal, bea):
         question = ProposalQuestion.objects.create(
             conference=conference, label="Anything you need?", about="SESSION"
