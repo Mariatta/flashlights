@@ -61,6 +61,9 @@ def edit_data(conference, **overrides):
         "session-level": "ALL",
         "session-language": "en",
     }
+    if "version" in overrides:
+        # Opened long ago, unless the test says when.
+        data["opened"] = "2000-01-01T00:00:00+00:00"
     data.update(overrides)
     return data
 
@@ -489,6 +492,72 @@ class TestTwoPeopleEditing:
             url("edit", proposal), edit_data(conference, version=version)
         )
         assert "Someone changed this proposal" in response.content.decode()
+
+    def test_an_edit_that_left_the_same_text_earlier_is_not_blamed(
+        self, client, conference, proposal, ada, bea
+    ):
+        """Ada saved; the team retitled it, Bea opened the form, and the
+        team put Ada's title back. It reads as Ada left it, and she did
+        not change it since."""
+        client.post(
+            url("edit", proposal),
+            edit_data(conference, version=self.opened(client, proposal, ada)),
+        )
+        proposal.session.refresh_from_db()
+        proposal.session.title = "Retitled by the team"
+        proposal.session.save()
+        client.force_login(bea.user)
+        form = client.get(url("edit", proposal)).context
+        proposal.session.title = "Reworked together"
+        proposal.session.save()
+        response = client.post(
+            url("edit", proposal),
+            edit_data(
+                conference,
+                version=form["version"],
+                opened=form["opened"],
+                **{"session-title": "Bea's title"},
+            ),
+        )
+        assert "Someone changed this proposal" in response.content.decode()
+
+    @pytest.mark.parametrize("opened", ["", "yesterday", "2000-01-01T00:00:00"])
+    def test_without_a_time_the_form_was_opened_nobody_is_named(
+        self, client, conference, proposal, ada, bea, opened
+    ):
+        beas = self.opened(client, proposal, bea)
+        client.post(
+            url("edit", proposal),
+            edit_data(conference, version=self.opened(client, proposal, ada)),
+        )
+        client.force_login(bea.user)
+        response = client.post(
+            url("edit", proposal),
+            edit_data(
+                conference,
+                version=beas,
+                opened=opened,
+                **{"session-title": "Bea's title"},
+            ),
+        )
+        assert "Someone changed this proposal" in response.content.decode()
+
+    def test_a_field_error_keeps_when_the_form_was_opened(
+        self, client, conference, proposal, bea
+    ):
+        client.force_login(bea.user)
+        form = client.get(url("edit", proposal)).context
+        invalid = client.post(
+            url("edit", proposal),
+            edit_data(
+                conference,
+                version=form["version"],
+                opened=form["opened"],
+                **{"session-title": ""},
+            ),
+        )
+        assert invalid.context["opened"] == form["opened"]
+        assert f'name="opened" value="{form["opened"]}"' in invalid.content.decode()
 
     def test_their_own_earlier_save_in_another_tab_says_so(
         self, client, conference, proposal, bea

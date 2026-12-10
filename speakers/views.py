@@ -1,5 +1,6 @@
 import hashlib
 import json
+from datetime import datetime
 
 from allauth.account.adapter import get_adapter as get_account_adapter
 from django.conf import settings
@@ -3932,6 +3933,8 @@ class ProposalEditView(ProposalActionMixin, TemplateView):
                 # What the form was opened on: a save against an older one
                 # would undo someone else's changes.
                 "version": kwargs.get("version") or self.version(proposal),
+                # And when, to tell an edit made since from an older one.
+                "opened": kwargs.get("opened") or timezone.now().isoformat(),
                 "rail_active": "proposals",
             }
         )
@@ -3990,9 +3993,16 @@ class ProposalEditView(ProposalActionMixin, TemplateView):
             .first()
         )
         # Each edit records the version it left. When the last one on
-        # record left today's, it is the change; otherwise the proposal
-        # was changed some other way, and there is nobody to name.
-        if not last or last.data.get("version") != current:
+        # record left today's, and was made after the form was opened, it
+        # is the change; otherwise the proposal was changed some other
+        # way, and there is nobody to name.
+        try:
+            opened = datetime.fromisoformat(self.request.POST.get("opened", ""))
+            since = last is not None and last.creation_date > opened
+        except (TypeError, ValueError):
+            # Not a time, or one without a zone: nothing to compare with.
+            since = False
+        if not since or last.data.get("version") != current:
             who, whose = "Someone", "theirs"
         elif last.actor_id == self.request.user.pk:
             who, whose = "You", "that"
@@ -4066,6 +4076,7 @@ class ProposalEditView(ProposalActionMixin, TemplateView):
                         session_form=form,
                         answers_form=answers_form,
                         version=request.POST.get("version") or version,
+                        opened=request.POST.get("opened"),
                     )
                 )
             # Saved first, to read the version the save leaves: that is
