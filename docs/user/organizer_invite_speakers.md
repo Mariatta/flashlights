@@ -165,8 +165,9 @@ organizers' email address from the same settings. There you can:
   confirmed at the same moment and gets the same email and checklist. One who
   has not answered yet is confirmed when they accept.
 - **Not this time**: the proposer gets a short note without a reason, and sees
-  the proposal as "Not accepted". You can still approve it later if a slot
-  opens up.
+  the proposal as "Not accepted". A co-presenter who had accepted the
+  invitation to the proposal gets the same note. You can still approve it
+  later if a slot opens up.
 
 A speaker can withdraw from a proposal while nobody has answered it, and
 the team is emailed each time, with the speaker's message if they left one.

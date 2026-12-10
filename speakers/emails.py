@@ -745,9 +745,10 @@ def send_proposal_approved_email(proposal, presenter=None):
     )
 
 
-def send_proposal_rejected_email(proposal):
-    """No. Short, kind, and without a reason, which is what was asked for."""
-    presenter = proposal.presenter
+def send_proposal_rejected_email(proposal, presenter=None):
+    """No. Short, kind, and without a reason, which is what was asked for.
+    To the proposer, or to the co-presenter given."""
+    presenter = presenter or proposal.presenter
     send_email(
         f"{settings.ACCOUNT_EMAIL_SUBJECT_PREFIX}About your proposal: "
         f"{proposal.session.title}",
@@ -757,6 +758,12 @@ def send_proposal_rejected_email(proposal):
             "presenter": presenter,
             "conference": proposal.conference,
             "session": proposal.session,
+            # Who sent it, for someone presenting it with them.
+            "proposer": (
+                as_written(proposal.presenter.display_name)
+                if presenter != proposal.presenter
+                else ""
+            ),
         },
         reply_to=team_reply_to(proposal.conference),
     )

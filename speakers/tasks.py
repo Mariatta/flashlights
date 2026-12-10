@@ -384,13 +384,26 @@ def send_proposal_agreed_email_task(invitation_id):
 
 
 @email_task()
-def send_proposal_rejected_email_task(proposal_id):
+def send_proposal_rejected_email_task(proposal_id, presenter_id=None):
+    """To the proposer, or with ``presenter_id`` to a co-presenter who
+    agreed to the proposal."""
     proposal = _proposal(proposal_id, decision=ProposalDecision.REJECTED)
     if proposal is None:
         return f"Proposal {proposal_id} is not rejected"
-    if proposal_reply_recorded(proposal, PROPOSAL_REJECTED_TEMPLATE):
+    presenter = proposal.presenter
+    if presenter_id is not None:
+        link = (
+            proposal.session.session_presenters.said_yes()
+            .filter(presenter_id=presenter_id)
+            .select_related("presenter")
+            .first()
+        )
+        if link is None:
+            return f"Presenter {presenter_id} is not on proposal {proposal_id}"
+        presenter = link.presenter
+    if proposal_reply_recorded(proposal, PROPOSAL_REJECTED_TEMPLATE, presenter):
         return f"Rejection email for proposal {proposal_id} was already sent"
-    send_proposal_rejected_email(proposal)
+    send_proposal_rejected_email(proposal, presenter)
     return f"Sent proposal answer for {proposal_id}"
 
 

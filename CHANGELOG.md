@@ -173,6 +173,11 @@ for community apps is marked **Breaking**.
   Upgrading runs one migration, `speakers` 0027, which adds three
   columns.
 
+- **A proposal's "not this time" goes to everyone on it.** The note went
+  to the proposer only. Each co-presenter who accepted the invitation to
+  the proposal, and has not withdrawn from it, now gets it too, as they
+  already get "Your session is in" when it is approved.
+
 - **Two people editing a proposal no longer overwrite each other.** A
   proposal can be edited by its proposer and its co-presenters, and a
   save used to replace whatever anyone else had saved since the form
