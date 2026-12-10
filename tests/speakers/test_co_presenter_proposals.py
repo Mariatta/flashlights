@@ -580,6 +580,43 @@ class TestTwoPeopleEditing:
             assert "has been updated" in response.content.decode()
         assert ActivityLog.objects.filter(action="proposal.edited").count() == 1
 
+    def test_a_save_that_changes_nothing_writes_nothing(
+        self, client, conference, proposal, bea, django_capture_on_commit_callbacks
+    ):
+        """Not the session, not an answer, and nothing queued for the
+        commit, such as clearing the cached public program."""
+        ProposalQuestion.objects.create(
+            conference=conference, label="Links", about="SESSION", kind="LINKS"
+        )
+        version = self.opened(client, proposal, bea)
+        client.post(url("edit", proposal), edit_data(conference, version=version))
+        proposal.session.refresh_from_db()
+        saved_on = proposal.session.modified_date
+        proposal.session.question_answers.all().delete()
+        # As a request starts: nothing left queued by the lines above.
+        connection.run_on_commit.clear()
+        with django_capture_on_commit_callbacks() as queued:
+            client.post(url("edit", proposal), edit_data(conference, version=version))
+        assert queued == []
+        proposal.session.refresh_from_db()
+        assert proposal.session.modified_date == saved_on
+        assert not proposal.session.question_answers.exists()
+
+    def test_a_refused_save_queues_nothing_for_the_commit(
+        self, client, conference, proposal, bea, django_capture_on_commit_callbacks
+    ):
+        version = self.opened(client, proposal, bea)
+        proposal.session.title = "Retitled by the team"
+        proposal.session.save()
+        # As a request starts: nothing left queued by the lines above.
+        connection.run_on_commit.clear()
+        with django_capture_on_commit_callbacks() as queued:
+            response = client.post(
+                url("edit", proposal), edit_data(conference, version=version)
+            )
+        assert "Someone changed this proposal" in response.content.decode()
+        assert queued == []
+
     def test_a_save_that_changes_nothing_is_not_recorded_as_an_edit(
         self, client, conference, proposal, ada, bea
     ):

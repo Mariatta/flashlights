@@ -4066,21 +4066,25 @@ class ProposalEditView(ProposalActionMixin, TemplateView):
                 )
             # Saved first, to read the version the save leaves: that is
             # what says whether it changed anything, as stored.
-            before_saving = transaction.savepoint()
-            session = form.save(commit=False)
-            session.duration_minutes = session.kind.default_duration_minutes
-            session.save()
-            answers_form.save(session)
-            left = self.version(current)
-            if left == version:
+            # In a block of its own, so undoing it also drops what the
+            # save queued for the commit, such as clearing the cached
+            # public program.
+            with transaction.atomic():
+                session = form.save(commit=False)
+                session.duration_minutes = session.kind.default_duration_minutes
+                session.save()
+                answers_form.save(session)
+                left = self.version(current)
+                unchanged = left == version
+                stale = "" if unchanged else self.changed_since(current, version)
+                if unchanged or stale:
+                    transaction.set_rollback(True)
+            if unchanged:
                 # Nothing to write, and nothing to record as an edit: a
                 # second click on Save lands here, after the first saved.
-                transaction.savepoint_rollback(before_saving)
                 messages.success(request, f"“{session.title}” has been updated.")
                 return redirect("speakers:my_proposals")
-            stale = self.changed_since(current, version)
             if stale:
-                transaction.savepoint_rollback(before_saving)
                 messages.warning(request, stale)
                 # Shown again with what they typed and the new version, so
                 # saving once more is a decision to replace.
