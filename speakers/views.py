@@ -1,3 +1,7 @@
+import hashlib
+import json
+from datetime import datetime
+
 from allauth.account.adapter import get_adapter as get_account_adapter
 from django.conf import settings
 from django.contrib import messages
@@ -61,6 +65,7 @@ from .constants import (
     ItemStatus,
     MediaKind,
     ProposalDecision,
+    QuestionKind,
     ReadyOverride,
     SessionStatus,
 )
@@ -3925,6 +3930,11 @@ class ProposalEditView(ProposalActionMixin, TemplateView):
                 ),
                 "answers_form": kwargs.get("answers_form")
                 or self.answers_form(proposal),
+                # What the form was opened on: a save against an older one
+                # would undo someone else's changes.
+                "version": kwargs.get("version") or self.version(proposal),
+                # And when, to tell an edit made since from an older one.
+                "opened": kwargs.get("opened") or timezone.now().isoformat(),
                 "rail_active": "proposals",
             }
         )
@@ -3936,6 +3946,79 @@ class ProposalEditView(ProposalActionMixin, TemplateView):
             data,
             prefix="answers",
             subject=proposal.session,
+        )
+
+    def version(self, proposal):
+        """A digest of what this form edits, as the form carries it: the
+        session fields this edition asks for and the answers to its
+        questions. A save that changes anything else on the session, such
+        as its slot or a field the edition switched off, leaves it alone."""
+        session = proposal.session
+        unasked = unasked_session_fields(self.conference)
+        content = [
+            [
+                str(session.serializable_value(name))
+                for name in ProposalSessionForm.Meta.fields
+                if name not in unasked
+            ],
+            [
+                [answer.question_id, answer.value]
+                for answer in session.question_answers.filter(
+                    question__in=session_questions(self.conference)
+                )
+                .select_related("question")
+                .order_by("question_id")
+                # An empty answer, or a box left unticked, is the same as
+                # none: a save writes a row for every question.
+                if not answer.is_blank
+                and not (
+                    answer.question.kind == QuestionKind.CHECKBOX and not answer.value
+                )
+            ],
+        ]
+        return hashlib.sha256(json.dumps(content).encode()).hexdigest()
+
+    def changed_since(self, proposal, current):
+        """The note for a save against a proposal that changed after the
+        form was opened, or an empty string when it did not: ``current``
+        is its version now. A form from before the field existed carries
+        no version and is let through."""
+        opened_on = self.request.POST.get("version", "")
+        if not opened_on or opened_on == current:
+            return ""
+        last = (
+            ActivityLog.for_target(proposal.session)
+            .filter(action="proposal.edited")
+            .order_by("-creation_date", "-id")
+            .first()
+        )
+        # Each edit records the version it left. When the last one on
+        # record left today's, and was made after the form was opened, it
+        # is the change; otherwise the proposal was changed some other
+        # way, and there is nobody to name.
+        try:
+            opened = datetime.fromisoformat(self.request.POST.get("opened", ""))
+            since = last is not None and last.creation_date > opened
+        except (TypeError, ValueError):
+            # Not a time, or one without a zone: nothing to compare with.
+            since = False
+        if not since or last.data.get("version") != current:
+            who, whose = "Someone", "theirs"
+        elif last.actor_id == self.request.user.pk:
+            who, whose = "You", "that"
+        else:
+            who = (
+                Presenter.objects.filter(pk=last.data.get("presenter_id"))
+                .values_list("display_name", flat=True)
+                .first()
+            ) or "Someone"
+            whose = "theirs"
+        elsewhere = " somewhere else" if who == "You" else ""
+        return (
+            f"{who} changed this proposal{elsewhere} after you opened it, so "
+            "it was not saved. Your text is still below: open the proposal's "
+            "page in another tab to compare, then save again to replace "
+            f"{whose}."
         )
 
     def answered(self, proposal):
@@ -3958,22 +4041,98 @@ class ProposalEditView(ProposalActionMixin, TemplateView):
         proposal = self.get_presented_proposal()
         if not proposal.proposer_can_edit:
             return self.answered(proposal)
-        form = ProposalSessionForm(
-            request.POST,
-            request.FILES,
-            instance=proposal.session,
-            prefix="session",
-            conference=self.conference,
-        )
-        answers_form = self.answers_form(proposal, request.POST)
-        if not (form.is_valid() and answers_form.is_valid()):
-            return self.render_to_response(
-                self.get_context_data(session_form=form, answers_form=answers_form)
+        with transaction.atomic():
+            # One save at a time per proposal: the second of two reads the
+            # version the first one left. The session's row first, as an
+            # approval or a decline takes them, then the proposal's.
+            session = (
+                Session.objects.select_for_update()
+                .filter(pk=proposal.session_id)
+                .first()
             )
-        session = form.save(commit=False)
-        session.duration_minutes = session.kind.default_duration_minutes
-        session.save()
-        answers_form.save(session)
+            locked = Proposal.objects.select_for_update().filter(pk=proposal.pk).first()
+            if session is None or locked is None:
+                # Deleted since the lookup above.
+                raise Http404("No such proposal.")
+            # Looked up again now that nothing can change under it: this
+            # person came off it, or it was answered, while the save
+            # waited for the lock.
+            current = self.get_presented_proposal()
+            current.session = session
+            if not current.proposer_can_edit:
+                return self.answered(current)
+            # Read before the forms are checked: that writes what was
+            # posted onto the row in memory.
+            version = self.version(current)
+            # On the row as locked, so the save writes back nothing older
+            # than what is there, in the columns this form leaves alone.
+            form = ProposalSessionForm(
+                request.POST,
+                request.FILES,
+                instance=session,
+                prefix="session",
+                conference=self.conference,
+            )
+            answers_form = self.answers_form(current, request.POST)
+            if not (form.is_valid() and answers_form.is_valid()):
+                # With the version the form was opened on, not today's:
+                # fixing a field must not make a stale form a current one.
+                return self.render_to_response(
+                    self.get_context_data(
+                        proposal=proposal,
+                        session_form=form,
+                        answers_form=answers_form,
+                        version=request.POST.get("version") or version,
+                        opened=request.POST.get("opened"),
+                    )
+                )
+            # Saved first, to read the version the save leaves: that is
+            # what says whether it changed anything, as stored.
+            # In a block of its own, so undoing it also drops what the
+            # save queued for the commit, such as clearing the cached
+            # public program.
+            with transaction.atomic():
+                session = form.save(commit=False)
+                session.duration_minutes = session.kind.default_duration_minutes
+                session.save()
+                answers_form.save(session)
+                left = self.version(current)
+                unchanged = left == version
+                stale = "" if unchanged else self.changed_since(current, version)
+                if unchanged or stale:
+                    transaction.set_rollback(True)
+            if unchanged:
+                # Nothing to write, and nothing to record as an edit: a
+                # second click on Save lands here, after the first saved.
+                messages.success(request, f"“{session.title}” has been updated.")
+                return redirect("speakers:my_proposals")
+            if stale:
+                messages.warning(request, stale)
+                # Shown again with what they typed and the new version, so
+                # saving once more is a decision to replace.
+                return self.render_to_response(
+                    self.get_context_data(
+                        proposal=proposal,
+                        session_form=form,
+                        answers_form=answers_form,
+                        version=version,
+                    )
+                )
+            ActivityLog.record(
+                self.conference,
+                "proposal.edited",
+                target=session,
+                actor=request.user,
+                message=session.title,
+                presenter_id=Presenter.objects.filter(
+                    conference=self.conference, user=request.user
+                )
+                .values_list("pk", flat=True)
+                .first(),
+                proposal_id=current.pk,
+                # What this edit left, to tell it from a later change.
+                version=left,
+            )
         messages.success(request, f"“{session.title}” has been updated.")
         return redirect("speakers:my_proposals")
 

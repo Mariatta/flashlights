@@ -15,8 +15,15 @@ from django.urls import reverse
 from django.utils import timezone
 
 from portal.models import Conference
-from speakers.constants import AnswerVisibility, QuestionAbout
-from speakers.models import ProposalAnswer, ProposalQuestion, SessionPresenter
+from speakers.constants import AnswerVisibility, ProposalDecision, QuestionAbout
+from speakers.models import (
+    ActivityLog,
+    Proposal,
+    ProposalAnswer,
+    ProposalQuestion,
+    Session,
+    SessionPresenter,
+)
 from speakers.program_types import session_type
 from speakers.seeds import seed_checklists
 from speakers.services import (
@@ -28,6 +35,7 @@ from speakers.services import (
     submit_proposal,
     withdraw_proposal,
 )
+from speakers.views import ProposalEditView
 
 from .factories import (
     add_presenter,
@@ -53,6 +61,9 @@ def edit_data(conference, **overrides):
         "session-level": "ALL",
         "session-language": "en",
     }
+    if "version" in overrides:
+        # Opened long ago, unless the test says when.
+        data["opened"] = "2000-01-01T00:00:00+00:00"
     data.update(overrides)
     return data
 
@@ -293,6 +304,482 @@ class TestEditing:
             )
         proposal.session.refresh_from_db()
         assert proposal.session.title == "Pairing on tests"
+
+
+@pytest.mark.django_db
+class TestTwoPeopleEditing:
+    """A save against a proposal someone changed since the form was opened
+    is refused, with what was typed kept."""
+
+    def opened(self, client, proposal, who):
+        client.force_login(who.user)
+        return client.get(url("edit", proposal)).context["version"]
+
+    def test_the_form_carries_the_version(self, client, proposal, bea):
+        version = self.opened(client, proposal, bea)
+        content = client.get(url("edit", proposal)).content.decode()
+        assert f'name="version" value="{version}"' in content
+
+    def test_a_save_that_changes_none_of_it_is_no_conflict(
+        self, client, conference, proposal, bea
+    ):
+        """The team writes a note on the session: nothing this form edits,
+        so the save goes through."""
+        version = self.opened(client, proposal, bea)
+        proposal.session.refresh_from_db()
+        proposal.session.notes_md = "Room with a projector."
+        proposal.session.save()
+        assert self.opened(client, proposal, bea) == version
+        response = client.post(
+            url("edit", proposal), edit_data(conference, version=version)
+        )
+        assert response.status_code == 302
+        proposal.session.refresh_from_db()
+        assert proposal.session.title == "Reworked together"
+
+    def test_a_save_that_leaves_new_questions_unanswered_is_no_conflict(
+        self, client, conference, proposal, ada, bea
+    ):
+        """Questions added after the proposal was sent: the next save
+        writes an empty answer to each, which changes nothing."""
+        version = self.opened(client, proposal, bea)
+        for kind, empty in (("LONG_TEXT", ""), ("CHECKBOX", False)):
+            ProposalAnswer.objects.create(
+                question=ProposalQuestion.objects.create(
+                    conference=conference, label=kind, about="SESSION", kind=kind
+                ),
+                session=proposal.session,
+                value=empty,
+            )
+        assert self.opened(client, proposal, bea) == version
+
+    def test_a_change_to_what_the_form_does_not_show_is_no_conflict(
+        self, client, conference, proposal, enabled, bea
+    ):
+        """A field the edition switched off, and a question it stopped
+        asking: neither is on the form."""
+        enabled.asks_prerequisites = False
+        enabled.save()
+        retired = ProposalQuestion.objects.create(
+            conference=conference, label="Retired", about="SESSION", is_active=False
+        )
+        version = self.opened(client, proposal, bea)
+        proposal.session.refresh_from_db()
+        proposal.session.prerequisites_md = "Set by the team."
+        proposal.session.save()
+        ProposalAnswer.objects.create(
+            question=retired, session=proposal.session, value="An old answer"
+        )
+        assert self.opened(client, proposal, bea) == version
+
+    def test_a_changed_answer_is_a_conflict(self, client, conference, proposal, bea):
+        question = ProposalQuestion.objects.create(
+            conference=conference, label="Anything you need?", about="SESSION"
+        )
+        version = self.opened(client, proposal, bea)
+        ProposalAnswer.objects.create(
+            question=question, session=proposal.session, value="A whiteboard"
+        )
+        response = client.post(
+            url("edit", proposal), edit_data(conference, version=version)
+        )
+        assert "Someone changed this proposal after you opened it" in (
+            response.content.decode()
+        )
+
+    def test_a_save_on_the_current_version_goes_through_and_is_recorded(
+        self, client, conference, proposal, bea
+    ):
+        version = self.opened(client, proposal, bea)
+        client.post(url("edit", proposal), edit_data(conference, version=version))
+        proposal.session.refresh_from_db()
+        assert proposal.session.title == "Reworked together"
+        entry = ActivityLog.objects.get(action="proposal.edited")
+        assert entry.actor == bea.user
+        # The version moved, so a form opened before this save is stale.
+        now = self.opened(client, proposal, bea)
+        assert now != version
+        assert entry.data == {
+            "presenter_id": bea.pk,
+            "proposal_id": proposal.pk,
+            "version": now,
+        }
+
+    def test_a_stale_save_is_refused_and_names_who_changed_it(
+        self, client, conference, proposal, ada, bea
+    ):
+        beas = self.opened(client, proposal, bea)
+        adas = self.opened(client, proposal, ada)
+        client.post(
+            url("edit", proposal),
+            edit_data(conference, version=adas, **{"session-title": "Ada's title"}),
+        )
+        client.force_login(bea.user)
+        response = client.post(
+            url("edit", proposal),
+            edit_data(conference, version=beas, **{"session-title": "Bea's title"}),
+        )
+        assert response.status_code == 200
+        content = response.content.decode()
+        # By the name the proposal's pages use, never the account's.
+        assert "Ada changed this proposal after you opened it" in content
+        # Her text is still in the form, and nothing was saved.
+        assert 'value="Bea&#x27;s title"' in content
+        proposal.session.refresh_from_db()
+        assert proposal.session.title == "Ada's title"
+        # The form now carries the current version: saving again replaces.
+        again = response.context["version"]
+        assert again != beas
+        client.post(
+            url("edit", proposal),
+            edit_data(conference, version=again, **{"session-title": "Bea's title"}),
+        )
+        proposal.session.refresh_from_db()
+        assert proposal.session.title == "Bea's title"
+
+    def test_a_change_that_was_not_an_edit_names_nobody(
+        self, client, conference, proposal, bea
+    ):
+        """An organizer's change to the session: the version moved, and
+        no speaker's edit is on record to name."""
+        version = self.opened(client, proposal, bea)
+        proposal.session.title = "Retitled by the team"
+        proposal.session.save()
+        response = client.post(
+            url("edit", proposal), edit_data(conference, version=version)
+        )
+        assert "Someone changed this proposal after you opened it" in (
+            response.content.decode()
+        )
+
+    def test_fixing_a_field_does_not_make_a_stale_form_current(
+        self, client, conference, proposal, ada, bea
+    ):
+        """An invalid save is shown again with the version it came with."""
+        beas = self.opened(client, proposal, bea)
+        adas = self.opened(client, proposal, ada)
+        client.post(
+            url("edit", proposal),
+            edit_data(conference, version=adas, **{"session-title": "Ada's title"}),
+        )
+        client.force_login(bea.user)
+        invalid = client.post(
+            url("edit", proposal),
+            edit_data(conference, version=beas, **{"session-title": ""}),
+        )
+        assert invalid.context["version"] == beas
+        response = client.post(
+            url("edit", proposal),
+            edit_data(conference, version=beas, **{"session-title": "Bea's title"}),
+        )
+        assert "Ada changed this proposal" in response.content.decode()
+        proposal.session.refresh_from_db()
+        assert proposal.session.title == "Ada's title"
+
+    def test_an_edit_from_before_the_form_was_opened_is_not_blamed(
+        self, client, conference, proposal, ada, bea
+    ):
+        """Ada saved, Bea opened the form, then the team retitled it."""
+        client.post(
+            url("edit", proposal),
+            edit_data(conference, version=self.opened(client, proposal, ada)),
+        )
+        version = self.opened(client, proposal, bea)
+        proposal.session.refresh_from_db()
+        proposal.session.title = "Retitled by the team"
+        proposal.session.save()
+        response = client.post(
+            url("edit", proposal), edit_data(conference, version=version)
+        )
+        assert "Someone changed this proposal" in response.content.decode()
+
+    def test_an_edit_that_left_the_same_text_earlier_is_not_blamed(
+        self, client, conference, proposal, ada, bea
+    ):
+        """Ada saved; the team retitled it, Bea opened the form, and the
+        team put Ada's title back. It reads as Ada left it, and she did
+        not change it since."""
+        client.post(
+            url("edit", proposal),
+            edit_data(conference, version=self.opened(client, proposal, ada)),
+        )
+        proposal.session.refresh_from_db()
+        proposal.session.title = "Retitled by the team"
+        proposal.session.save()
+        client.force_login(bea.user)
+        form = client.get(url("edit", proposal)).context
+        proposal.session.title = "Reworked together"
+        proposal.session.save()
+        response = client.post(
+            url("edit", proposal),
+            edit_data(
+                conference,
+                version=form["version"],
+                opened=form["opened"],
+                **{"session-title": "Bea's title"},
+            ),
+        )
+        assert "Someone changed this proposal" in response.content.decode()
+
+    @pytest.mark.parametrize("opened", ["", "yesterday", "2000-01-01T00:00:00"])
+    def test_without_a_time_the_form_was_opened_nobody_is_named(
+        self, client, conference, proposal, ada, bea, opened
+    ):
+        beas = self.opened(client, proposal, bea)
+        client.post(
+            url("edit", proposal),
+            edit_data(conference, version=self.opened(client, proposal, ada)),
+        )
+        client.force_login(bea.user)
+        response = client.post(
+            url("edit", proposal),
+            edit_data(
+                conference,
+                version=beas,
+                opened=opened,
+                **{"session-title": "Bea's title"},
+            ),
+        )
+        assert "Someone changed this proposal" in response.content.decode()
+
+    def test_a_field_error_keeps_when_the_form_was_opened(
+        self, client, conference, proposal, bea
+    ):
+        client.force_login(bea.user)
+        form = client.get(url("edit", proposal)).context
+        invalid = client.post(
+            url("edit", proposal),
+            edit_data(
+                conference,
+                version=form["version"],
+                opened=form["opened"],
+                **{"session-title": ""},
+            ),
+        )
+        assert invalid.context["opened"] == form["opened"]
+        assert f'name="opened" value="{form["opened"]}"' in invalid.content.decode()
+
+    def test_their_own_earlier_save_in_another_tab_says_so(
+        self, client, conference, proposal, bea
+    ):
+        version = self.opened(client, proposal, bea)
+        client.post(url("edit", proposal), edit_data(conference, version=version))
+        response = client.post(
+            url("edit", proposal),
+            edit_data(conference, version=version, **{"session-title": "Again"}),
+        )
+        content = response.content.decode()
+        assert "You changed this proposal somewhere else after you opened it" in (
+            content
+        )
+        assert "save again to replace that." in content
+
+    def test_someone_on_it_whose_speaker_record_is_gone_is_not_named(
+        self, client, conference, proposal, ada, bea
+    ):
+        beas = self.opened(client, proposal, bea)
+        client.post(
+            url("edit", proposal),
+            edit_data(conference, version=self.opened(client, proposal, ada)),
+        )
+        ActivityLog.objects.filter(action="proposal.edited").update(
+            data={"version": self.opened(client, proposal, ada)}
+        )
+        client.force_login(bea.user)
+        response = client.post(
+            url("edit", proposal),
+            edit_data(conference, version=beas, **{"session-title": "Bea's"}),
+        )
+        assert "Someone changed this proposal after you opened it" in (
+            response.content.decode()
+        )
+
+    def test_a_proposal_answered_while_the_save_waited_is_not_changed(
+        self, client, conference, proposal, bea, monkeypatch
+    ):
+        """The team's answer lands between the first check and the lock."""
+        version = self.opened(client, proposal, bea)
+        looked_up = ProposalEditView.get_presented_proposal
+
+        def answered_meanwhile(view):
+            found = looked_up(view)
+            Proposal.objects.filter(pk=found.pk).update(
+                decision=ProposalDecision.APPROVED
+            )
+            return found
+
+        monkeypatch.setattr(
+            ProposalEditView, "get_presented_proposal", answered_meanwhile
+        )
+        response = client.post(
+            url("edit", proposal),
+            edit_data(conference, version=version),
+            follow=True,
+        )
+        assert "has been answered" in response.content.decode()
+        proposal.session.refresh_from_db()
+        assert proposal.session.title != "Reworked together"
+
+    def test_someone_who_came_off_it_while_the_save_waited_changes_nothing(
+        self, client, conference, proposal, bea, monkeypatch
+    ):
+        version = self.opened(client, proposal, bea)
+        looked_up = ProposalEditView.get_presented_proposal
+
+        def withdrew_meanwhile(view):
+            found = looked_up(view)
+            SessionPresenter.objects.filter(presenter=bea).update(
+                withdrew_at=timezone.now()
+            )
+            return found
+
+        monkeypatch.setattr(
+            ProposalEditView, "get_presented_proposal", withdrew_meanwhile
+        )
+        response = client.post(
+            url("edit", proposal),
+            edit_data(conference, version=version),
+            follow=True,
+        )
+        assert "You are no longer presenting" in response.content.decode()
+        proposal.session.refresh_from_db()
+        assert proposal.session.title != "Reworked together"
+
+    def test_a_second_click_on_save_is_not_a_conflict(
+        self, client, conference, proposal, bea
+    ):
+        """The same form posted twice: the first saves and moves the
+        version, the second has nothing left to change."""
+        ProposalQuestion.objects.create(
+            conference=conference, label="Links", about="SESSION", kind="LINKS"
+        )
+        version = self.opened(client, proposal, bea)
+        for _click in range(2):
+            response = client.post(
+                url("edit", proposal),
+                # Stored with one space: what counts is what is stored.
+                edit_data(
+                    conference,
+                    version=version,
+                    **{"session-title": "Reworked  together"},
+                ),
+                follow=True,
+            )
+            assert "has been updated" in response.content.decode()
+        assert ActivityLog.objects.filter(action="proposal.edited").count() == 1
+
+    def test_a_save_that_changes_nothing_writes_nothing(
+        self, client, conference, proposal, bea, django_capture_on_commit_callbacks
+    ):
+        """Not the session, not an answer, and nothing queued for the
+        commit, such as clearing the cached public program."""
+        ProposalQuestion.objects.create(
+            conference=conference, label="Links", about="SESSION", kind="LINKS"
+        )
+        version = self.opened(client, proposal, bea)
+        client.post(url("edit", proposal), edit_data(conference, version=version))
+        proposal.session.refresh_from_db()
+        saved_on = proposal.session.modified_date
+        proposal.session.question_answers.all().delete()
+        # As a request starts: nothing left queued by the lines above.
+        connection.run_on_commit.clear()
+        with django_capture_on_commit_callbacks() as queued:
+            client.post(url("edit", proposal), edit_data(conference, version=version))
+        assert queued == []
+        proposal.session.refresh_from_db()
+        assert proposal.session.modified_date == saved_on
+        assert not proposal.session.question_answers.exists()
+
+    def test_a_refused_save_queues_nothing_for_the_commit(
+        self, client, conference, proposal, bea, django_capture_on_commit_callbacks
+    ):
+        version = self.opened(client, proposal, bea)
+        proposal.session.title = "Retitled by the team"
+        proposal.session.save()
+        # As a request starts: nothing left queued by the lines above.
+        connection.run_on_commit.clear()
+        with django_capture_on_commit_callbacks() as queued:
+            response = client.post(
+                url("edit", proposal), edit_data(conference, version=version)
+            )
+        assert "Someone changed this proposal" in response.content.decode()
+        assert queued == []
+
+    def test_a_save_that_changes_nothing_is_not_recorded_as_an_edit(
+        self, client, conference, proposal, ada, bea
+    ):
+        """So a later conflict is not put down to whoever only pressed
+        Save: here the team changed it, and Ada saved it as it was."""
+        beas = self.opened(client, proposal, bea)
+        proposal.session.title = "Retitled by the team"
+        proposal.session.save()
+        adas = self.opened(client, proposal, ada)
+        unchanged = edit_data(
+            conference,
+            version=adas,
+            **{
+                "session-kind": proposal.session.kind_id,
+                "session-title": "Retitled by the team",
+                "session-summary_md": proposal.session.summary_md,
+                "session-level": proposal.session.level,
+                "session-language": proposal.session.language,
+            },
+        )
+        assert client.post(url("edit", proposal), unchanged).status_code == 302
+        assert not ActivityLog.objects.filter(action="proposal.edited").exists()
+        client.force_login(bea.user)
+        response = client.post(
+            url("edit", proposal), edit_data(conference, version=beas)
+        )
+        assert "Someone changed this proposal" in response.content.decode()
+
+    def test_a_proposal_deleted_while_the_save_waited_is_not_found(
+        self, client, conference, proposal, bea, monkeypatch
+    ):
+        version = self.opened(client, proposal, bea)
+        looked_up = ProposalEditView.get_presented_proposal
+
+        def deleted_meanwhile(view):
+            found = looked_up(view)
+            Session.objects.filter(pk=found.session_id).delete()
+            return found
+
+        monkeypatch.setattr(
+            ProposalEditView, "get_presented_proposal", deleted_meanwhile
+        )
+        response = client.post(
+            url("edit", proposal), edit_data(conference, version=version)
+        )
+        assert response.status_code == 404
+
+    def test_a_team_change_while_the_save_waited_is_kept(
+        self, client, conference, proposal, bea, monkeypatch
+    ):
+        """To a column this form leaves alone: the save writes the row as
+        it is under the lock, not as it was read before."""
+        version = self.opened(client, proposal, bea)
+        looked_up = ProposalEditView.get_presented_proposal
+
+        def noted_meanwhile(view):
+            found = looked_up(view)
+            Session.objects.filter(pk=found.session_id).update(
+                notes_md="Room with a projector."
+            )
+            return found
+
+        monkeypatch.setattr(ProposalEditView, "get_presented_proposal", noted_meanwhile)
+        client.post(url("edit", proposal), edit_data(conference, version=version))
+        proposal.session.refresh_from_db()
+        assert proposal.session.title == "Reworked together"
+        assert proposal.session.notes_md == "Room with a projector."
+
+    def test_a_form_without_a_version_is_let_through(
+        self, client, conference, proposal, bea
+    ):
+        """A form that was open when the field arrived."""
+        client.force_login(bea.user)
+        response = client.post(url("edit", proposal), edit_data(conference))
+        assert response.status_code == 302
 
 
 @pytest.mark.django_db
