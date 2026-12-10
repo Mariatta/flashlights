@@ -874,6 +874,34 @@ class TestSendingAgain:
         assert "Ada withdrew from this proposal" not in page
         assert "left off" in page
 
+    def test_a_proposer_with_no_link_and_no_role_is_still_recorded_and_told(
+        self, proposal, ada, bea, run
+    ):
+        withdraw_proposal_for_everyone(proposal)
+        link_of(proposal, ada).delete()
+        kind = proposal.session.kind
+        kind.default_role = None
+        kind.save()
+        kind.roles.update(is_active=False)
+        mail.outbox.clear()
+        run(resubmit_proposal, proposal, presenter=bea)
+        proposal.refresh_from_db()
+        assert proposal.presenter == bea
+        assert not proposal.session.session_presenters.filter(presenter=ada).exists()
+        entry = ActivityLog.objects.filter(action="proposal.resubmitted").get()
+        assert entry.data["previous_presenter_id"] == ada.pk
+        assert entry.data["left_off_presenter_ids"] == [ada.pk]
+        (note,) = [m for m in mail.outbox if "Sent again without you" in m.subject]
+        assert note.to == ["ada@example.com"]
+
+    def test_the_proposer_sending_their_own_again_takes_it_from_nobody(
+        self, proposal, ada
+    ):
+        withdraw_proposal_for_everyone(proposal)
+        resubmit_proposal(proposal)
+        entry = ActivityLog.objects.filter(action="proposal.resubmitted").get()
+        assert entry.data["previous_presenter_id"] is None
+
     def test_their_own_pages_and_emails_do_not_say_they_withdrew(
         self, client, conference, proposal, ada, bea
     ):

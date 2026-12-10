@@ -1232,10 +1232,15 @@ def resubmit_proposal(proposal, actor=None, presenter=None):
             )
         _refuse_when_full(presenter, "Withdraw one to send this again.")
         now = timezone.now()
-        if proposal.presenter_id != presenter.pk:
-            # So the proposer it is taken from is flagged below like the rest.
-            _proposers_link(proposal)
-        left_off = []
+        taken_from = (
+            proposal.presenter if proposal.presenter_id != presenter.pk else None
+        )
+        # So the proposer it is taken from is flagged below like the rest.
+        # Without a role to give them there is no link to flag: they are
+        # still recorded and told.
+        left_off = (
+            [taken_from.pk] if taken_from and _proposers_link(proposal) is None else []
+        )
         for link in proposal.session.session_presenters.all():
             said_yes_at = link.agreed_at or link.confirmed_at
             if link.presenter_id == presenter.pk:
@@ -1293,6 +1298,7 @@ def resubmit_proposal(proposal, actor=None, presenter=None):
             message=proposal.session.title,
             presenter_id=presenter.pk,
             proposal_id=proposal.pk,
+            previous_presenter_id=taken_from.pk if taken_from else None,
             left_off_presenter_ids=left_off,
         )
         transaction.on_commit(
