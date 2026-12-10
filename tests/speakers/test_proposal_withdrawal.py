@@ -222,6 +222,29 @@ class TestTheProposerWithdraws:
         proposal.refresh_from_db()
         assert proposal.presenter == cy
 
+    def test_those_without_an_account_are_told_it_was_withdrawn(
+        self, conference, ada, enabled, run
+    ):
+        session = make_session(conference, title="Two of us")
+        add_presenter(session, ada)
+        eve = make_presenter(conference, display_name="Eve", email="eve@example.com")
+        add_presenter(session, eve, agreed_at=timezone.now())
+        proposal = submit_proposal(ada, session)
+        mail.outbox.clear()
+        run(withdraw_from_proposal, proposal, ada)
+        proposal.refresh_from_db()
+        assert proposal.is_withdrawn
+        (note,) = [m for m in mail.outbox if m.to == ["eve@example.com"]]
+        assert "Ada has withdrawn the proposal" in note.body
+        assert "organizing team has withdrawn" not in note.body
+        assert "My proposals" not in note.body
+        # Whoever withdrew it is gone: it is not put down to the team.
+        mail.outbox.clear()
+        assert send_proposal_withdrawn_by_team_email_task(proposal.pk, eve.pk, 0) == (
+            f"Nobody to email about withdrawn proposal {proposal.pk}"
+        )
+        assert mail.outbox == []
+
     def test_with_only_people_without_an_account_it_is_withdrawn(self, conference, ada):
         session = make_session(conference, title="Two of us")
         add_presenter(session, ada)
@@ -741,6 +764,25 @@ class TestOrganizers:
         result = send_proposal_withdrawn_by_team_email_task(proposal.pk, ada.pk)
         assert result == f"Proposal {proposal.pk} is not withdrawn"
         assert mail.outbox == []
+
+    def test_someone_without_an_account_is_not_sent_to_my_proposals(
+        self, client, conference, proposal, organizer
+    ):
+        eve = make_presenter(conference, display_name="Eve", email="eve@example.com")
+        add_presenter(proposal.session, eve, agreed_at=timezone.now())
+        client.force_login(organizer)
+        mail.outbox.clear()
+        client.post(
+            reverse("speakers:proposal_withdraw_for_everyone", args=[proposal.pk])
+        )
+        by_address = {m.to[0]: m.body for m in mail.outbox}
+        assert "My proposals" in by_address["ada@example.com"]
+        assert "My proposals" not in by_address["eve@example.com"]
+        assert "The organizing team has withdrawn" in by_address["eve@example.com"]
+        assert (
+            "It is kept. If you still want to present it, just reply"
+            in by_address["eve@example.com"]
+        )
 
     def test_the_log_says_when_there_is_nobody_to_email(self, proposal, ada, bea):
         withdraw_proposal_for_everyone(proposal)

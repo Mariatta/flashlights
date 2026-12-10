@@ -4,10 +4,10 @@
 
 Hi {{ presenter.display_name }},
 
-The organizing team has withdrawn the proposal **{{ session.title }}** for {{ conference.name }}.
+{% if by %}{{ by }} has{% else %}The organizing team has{% endif %} withdrawn the proposal **{{ session.title }}** for {{ conference.name }}.
 
-It is kept under My proposals, where you can send it again: <{{ proposals_url }}>
+{% if proposals_url %}It is kept under My proposals, where you can send it again: <{{ proposals_url }}>
 
-If this was a mistake, just reply to this email.
+If this was a mistake, just reply to this email.{% else %}It is kept. If you still want to present it, just reply to this email.{% endif %}
 
 {% endblock content %}

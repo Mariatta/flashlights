@@ -855,8 +855,10 @@ def send_proposal_left_off_email(proposal, presenter, sender):
     )
 
 
-def send_proposal_withdrawn_by_team_email(proposal, presenter):
-    """To one speaker on a proposal the team withdrew for everyone."""
+def send_proposal_withdrawn_by_team_email(proposal, presenter, by=None):
+    """To one speaker on a proposal withdrawn for everyone: by the team,
+    or by its proposer (``by``). Only someone with an account is pointed
+    at My proposals."""
     send_email(
         f"{settings.ACCOUNT_EMAIL_SUBJECT_PREFIX}Your proposal was withdrawn: "
         f"{proposal.session.title}",
@@ -866,7 +868,12 @@ def send_proposal_withdrawn_by_team_email(proposal, presenter):
             "presenter": presenter,
             "conference": proposal.conference,
             "session": proposal.session,
-            "proposals_url": absolute_url(reverse("speakers:my_proposals")),
+            "by": as_written(by.display_name) if by else "",
+            "proposals_url": (
+                absolute_url(reverse("speakers:my_proposals"))
+                if presenter.user_id
+                else ""
+            ),
         },
         reply_to=team_reply_to(proposal.conference),
     )

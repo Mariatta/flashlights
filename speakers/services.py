@@ -1147,6 +1147,18 @@ def withdraw_from_proposal(proposal, presenter, actor=None, message=""):
                     task, proposal.pk, presenter_id, entry.pk
                 )
             )
+        if withdrawn:
+            # Whoever is still on it has no account to hold it with, and
+            # would otherwise never hear that it is no longer waiting.
+            for other in others:
+                transaction.on_commit(
+                    lambda presenter_id=other.pk: enqueue(
+                        send_proposal_withdrawn_by_team_email_task,
+                        proposal.pk,
+                        presenter_id,
+                        presenter.pk,
+                    )
+                )
     return entry
 
 
