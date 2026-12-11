@@ -603,6 +603,7 @@ class TestTheProposalForm:
             "Visit Evil.COM now",
             "Evil.Com",
             "Prize at t.me/evil",
+            "Evil.Example/claim",
             "x.com",
             "bea.ortiz",
             "dr.anita sharma",
