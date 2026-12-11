@@ -35,6 +35,7 @@ from speakers.services import (
 from speakers.tasks import (
     send_proposal_agreed_email_task,
     send_proposal_approved_email_task,
+    send_proposal_rejected_email_task,
 )
 
 from .factories import (
@@ -245,6 +246,73 @@ class TestApprovalConfirmsThoseWhoAgreed:
 
 
 @pytest.mark.django_db
+class TestANoGoesToEveryoneWhoAgreed:
+    def reject(self, proposal, capture):
+        mail.outbox.clear()
+        with capture(execute=True):
+            reject_proposal(proposal)
+        proposal.refresh_from_db()
+
+    def test_an_agreed_co_presenter_is_told_too(
+        self, proposal, invited, django_capture_on_commit_callbacks
+    ):
+        accept_invitation(invited)
+        self.reject(proposal, django_capture_on_commit_callbacks)
+        body = {m.to[0]: m.body for m in mail.outbox}
+        assert sorted(body) == ["ada@example.com", "bea@example.com"]
+        assert all("About your proposal" in m.subject for m in mail.outbox)
+        # Each reads as theirs: the co-presenter's says whose it was.
+        assert "Thank you for proposing Pairing on tests with Ada for" in (
+            body["bea@example.com"]
+        )
+        assert "with Ada" not in body["ada@example.com"]
+        assert "with Bea" not in body["ada@example.com"]
+
+    def test_each_of_two_co_presenters_gets_their_own(
+        self, conference, proposal, invited, django_capture_on_commit_callbacks
+    ):
+        accept_invitation(invited)
+        cy = make_presenter(conference, display_name="Cy", email="cy@example.com")
+        add_presenter(proposal.session, cy, agreed_at=timezone.now())
+        self.reject(proposal, django_capture_on_commit_callbacks)
+        assert sorted(m.to[0] for m in mail.outbox) == [
+            "ada@example.com",
+            "bea@example.com",
+            "cy@example.com",
+        ]
+        greeted = {m.to[0]: m.body.split(",")[0].strip() for m in mail.outbox}
+        assert greeted == {
+            "ada@example.com": "Hi Ada",
+            "bea@example.com": "Hi Bea",
+            "cy@example.com": "Hi Cy",
+        }
+
+    def test_one_who_has_not_answered_is_not_told(
+        self, proposal, invited, django_capture_on_commit_callbacks
+    ):
+        self.reject(proposal, django_capture_on_commit_callbacks)
+        assert [m.to for m in mail.outbox] == [["ada@example.com"]]
+
+    def test_one_who_withdrew_is_not_told(
+        self, proposal, bea, invited, django_capture_on_commit_callbacks
+    ):
+        accept_invitation(invited)
+        link = link_of(proposal, bea)
+        link.withdrew_at = link.agreed_at
+        link.save()
+        self.reject(proposal, django_capture_on_commit_callbacks)
+        assert [m.to for m in mail.outbox] == [["ada@example.com"]]
+
+    def test_one_with_no_address_is_skipped(
+        self, conference, proposal, django_capture_on_commit_callbacks
+    ):
+        nobody = make_presenter(conference, display_name="Cy", email="")
+        add_presenter(proposal.session, nobody, agreed_at=timezone.now())
+        self.reject(proposal, django_capture_on_commit_callbacks)
+        assert [m.to for m in mail.outbox] == [["ada@example.com"]]
+
+
+@pytest.mark.django_db
 class TestTheirChecklistStartsAtTheApproval:
     """The general checklist is for speakers, and its dates count from the
     day someone became one."""
@@ -299,6 +367,30 @@ class TestTheEmailsGoOutOnce:
         assert "already sent" in again and len(mail.outbox) == 1
         # The proposer's own is a separate record.
         assert "Sent" in send_proposal_approved_email_task(proposal.pk)
+
+    def test_the_no_to_a_co_presenter(self, proposal, bea, invited):
+        accept_invitation(invited)
+        reject_proposal(proposal)
+        mail.outbox.clear()
+        sent = send_proposal_rejected_email_task(proposal.pk, bea.pk)
+        assert sent == f"Sent proposal answer for {proposal.pk}"
+        assert [m.to for m in mail.outbox] == [["bea@example.com"]]
+        again = send_proposal_rejected_email_task(proposal.pk, bea.pk)
+        assert "already sent" in again and len(mail.outbox) == 1
+        # The proposer's own is a separate record.
+        assert "Sent" in send_proposal_rejected_email_task(proposal.pk)
+
+    def test_no_answer_for_someone_who_did_not_agree_to_it(
+        self, conference, proposal, bea
+    ):
+        reject_proposal(proposal)
+        mail.outbox.clear()
+        for presenter in (bea, make_presenter(conference)):
+            result = send_proposal_rejected_email_task(proposal.pk, presenter.pk)
+            assert result == (
+                f"Presenter {presenter.pk} is not on proposal {proposal.pk}"
+            )
+        assert mail.outbox == []
 
     def test_no_approval_for_someone_who_is_not_speaking_on_it(
         self, conference, proposal, bea

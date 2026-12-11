@@ -1439,7 +1439,8 @@ def approve_proposal(proposal, actor=None):
 
 
 def reject_proposal(proposal, actor=None):
-    """No, kindly and without a reason: the answer the user asked for.
+    """No, kindly and without a reason: the answer the user asked for,
+    emailed to the proposer and to each co-presenter on it.
 
     The rows stay. The proposer can still read what they sent, and the
     organizers have a record of an answer given.
@@ -1465,4 +1466,12 @@ def reject_proposal(proposal, actor=None):
         transaction.on_commit(
             lambda: enqueue(send_proposal_rejected_email_task, proposal.pk)
         )
+        # And everyone presenting it with them, one email each.
+        for link in proposal_co_presenters(proposal):
+            if link.presenter.email:
+                transaction.on_commit(
+                    lambda presenter_id=link.presenter_id: enqueue(
+                        send_proposal_rejected_email_task, proposal.pk, presenter_id
+                    )
+                )
     return proposal
