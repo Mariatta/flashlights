@@ -1409,9 +1409,28 @@ class ProposalProfileForm(HandleFieldsMixin, forms.ModelForm):
 
 
 # What a mail client would turn into a link on its own: a scheme, "www.",
-# or two words joined by a dot ("example.com").
-WEB_ADDRESS = re.compile(r"://|www\.|[a-z0-9-]{2,}\.[a-z]{2,}", re.IGNORECASE)
-NOT_A_NAME = "Write the person's name here, not a web address."
+# or words joined by a dot where the last one reads as a domain ending
+# ("example.com", "t.me/x"). A capitalised word after the dot is a name
+# typed without a space ("Dr.Anita", "MD.RAHMAN") unless it is one of the
+# endings everyone knows.
+WEB_PREFIX = re.compile(r"://|www\.", re.IGNORECASE)
+DOTTED_WORD = re.compile(r"(?<=[a-z0-9-])\.([a-z]{2,})(?![a-z])(/?)", re.IGNORECASE)
+KNOWN_ENDINGS = frozenset(
+    "com org net io me co info biz xyz link site online top".split()
+)
+NOT_A_NAME = (
+    "Write the person's name here, not a web address. " "Put a space after a full stop."
+)
+
+
+def reads_as_web_address(text):
+    """Whether a mail client would make some of ``text`` a link."""
+    if WEB_PREFIX.search(text):
+        return True
+    return any(
+        slash or ending.islower() or ending.lower() in KNOWN_ENDINGS
+        for ending, slash in DOTTED_WORD.findall(text)
+    )
 
 
 class CoPresenterForm(forms.Form):
@@ -1432,7 +1451,7 @@ class CoPresenterForm(forms.Form):
         refused here.
         """
         name = one_line(self.cleaned_data["name"])
-        if WEB_ADDRESS.search(name):
+        if reads_as_web_address(name):
             raise ValidationError(NOT_A_NAME)
         return name
 

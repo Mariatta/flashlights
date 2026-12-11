@@ -597,7 +597,16 @@ class TestTheProposalForm:
 
     @pytest.mark.parametrize(
         "name",
-        ["https://evil.example/claim", "www.evil.example", "Visit Evil.COM now"],
+        [
+            "https://evil.example/claim",
+            "www.evil.example",
+            "Visit Evil.COM now",
+            "Evil.Com",
+            "Prize at t.me/evil",
+            "x.com",
+            "bea.ortiz",
+            "dr.anita sharma",
+        ],
     )
     def test_a_web_address_is_not_a_name(self, client, conference, enabled, sam, name):
         client.force_login(sam)
@@ -609,7 +618,19 @@ class TestTheProposalForm:
         assert not Proposal.objects.exists() and not mail.outbox
 
     @pytest.mark.parametrize(
-        "name", ["Mary J. Blige", "J.R.R. Tolkien", "Bea Ortiz, Ph.D", "Dr. Cy"]
+        "name",
+        [
+            "Mary J. Blige",
+            "J.R.R. Tolkien",
+            "Bea Ortiz, Ph.D",
+            "Dr. Cy",
+            "Dr.Anita Sharma",
+            "MD.RAHMAN",
+            "St.John Smith",
+            "Prof.Dr. Hans Meier",
+            "Dipl.Ing. Hans",
+            "Bea Ortiz B.Sc.Eng",
+        ],
     )
     def test_a_name_with_dots_is_a_name(self, name):
         form = CoPresenterForm({"name": name, "email": "bea@example.com"})
