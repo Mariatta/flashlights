@@ -1,3 +1,4 @@
+import re
 import zoneinfo
 
 from django import forms
@@ -1407,6 +1408,12 @@ class ProposalProfileForm(HandleFieldsMixin, forms.ModelForm):
         self.init_handles(user)
 
 
+# What a mail client would turn into a link on its own: a scheme, "www.",
+# or two words joined by a dot ("example.com").
+WEB_ADDRESS = re.compile(r"://|www\.|[a-z0-9-]{2,}\.[a-z]{2,}", re.IGNORECASE)
+NOT_A_NAME = "Write the person's name here, not a web address."
+
+
 class CoPresenterForm(forms.Form):
     """Someone a proposal's speaker presents with: a name and where to
     write to them, as an organizer adding a presenter gives. Nothing here
@@ -1417,8 +1424,17 @@ class CoPresenterForm(forms.Form):
     email = forms.EmailField(label="Email address")
 
     def clean_name(self):
-        """A name reaches email headers too; see ``one_line``."""
-        return one_line(self.cleaned_data["name"])
+        """A name reaches email headers too; see ``one_line``.
+
+        It also opens an email to someone who did not ask for it, under the
+        event's name. Markup in it is escaped there, but a bare web address
+        needs none: mail clients make it a link themselves, so it is
+        refused here.
+        """
+        name = one_line(self.cleaned_data["name"])
+        if WEB_ADDRESS.search(name):
+            raise ValidationError(NOT_A_NAME)
+        return name
 
     def clean_email(self):
         return self.cleaned_data["email"].strip().lower()

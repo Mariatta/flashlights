@@ -80,6 +80,7 @@ from .emails import render_invitation_preview
 from .feeds import presenter_feed_token, subscribe_links
 from .filters import PresenterFilter, SessionFilter
 from .forms import (
+    NOT_A_NAME,
     AdhocItemForm,
     AssignItemForm,
     BuiltInFieldsForm,
@@ -4231,8 +4232,16 @@ class ProposalCoPresenterInviteView(ProposalActionMixin, View):
         proposal = self.get_presented_proposal()
         form = CoPresenterForm(request.POST, prefix="with")
         if not form.is_valid():
+            # A name that is a web address has its own message; anything
+            # else is a missing name or a bad address.
+            refused = form.errors.get("name", [])
             messages.error(
-                request, "Give the co-presenter's name and a valid email address."
+                request,
+                (
+                    NOT_A_NAME
+                    if NOT_A_NAME in refused
+                    else "Give the co-presenter's name and a valid email address."
+                ),
             )
             return redirect("speakers:proposal_edit", pk=proposal.pk)
         try:

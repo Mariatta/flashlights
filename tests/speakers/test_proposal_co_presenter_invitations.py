@@ -18,7 +18,7 @@ from django.urls import reverse
 
 from speakers.constants import CO_PRESENTER_SENDS_PER_PLACE, MAX_PENDING_PROPOSALS
 from speakers.emails import signed_invitation_token
-from speakers.forms import co_presenter_formset
+from speakers.forms import NOT_A_NAME, CoPresenterForm, co_presenter_formset
 from speakers.models import (
     ActivityLog,
     Invitation,
@@ -595,6 +595,26 @@ class TestTheProposalForm:
         ]
         assert not Proposal.objects.exists()
 
+    @pytest.mark.parametrize(
+        "name",
+        ["https://evil.example/claim", "www.evil.example", "Visit Evil.COM now"],
+    )
+    def test_a_web_address_is_not_a_name(self, client, conference, enabled, sam, name):
+        client.force_login(sam)
+        response = client.post(
+            PROPOSE, form_data(conference, [(name, "bea@example.com")])
+        )
+        formset = response.context["co_presenter_formset"]
+        assert formset.forms[0].errors["name"] == [NOT_A_NAME]
+        assert not Proposal.objects.exists() and not mail.outbox
+
+    @pytest.mark.parametrize(
+        "name", ["Mary J. Blige", "J.R.R. Tolkien", "Bea Ortiz, Ph.D", "Dr. Cy"]
+    )
+    def test_a_name_with_dots_is_a_name(self, name):
+        form = CoPresenterForm({"name": name, "email": "bea@example.com"})
+        assert form.is_valid() and form.cleaned_data["name"] == name
+
     def test_more_rows_than_the_limit_are_refused(
         self, client, conference, enabled, sam
     ):
@@ -684,6 +704,16 @@ class TestTheEditPage:
         client.force_login(ada.user)
         content = client.get(url("edit", proposal)).content.decode()
         assert 'id="co-presenters"' not in content
+
+    def test_a_web_address_as_the_name_is_refused(self, client, proposal, ada):
+        client.force_login(ada.user)
+        response = client.post(
+            url("co_presenter_invite", proposal),
+            {"with-name": "www.evil.example", "with-email": "bea@example.com"},
+            follow=True,
+        )
+        assert [str(m) for m in response.context["messages"]] == [NOT_A_NAME]
+        assert not mail.outbox
 
     def test_a_withdrawn_proposal_does_not_offer_it(self, client, proposal, ada):
         withdraw_proposal(proposal)
