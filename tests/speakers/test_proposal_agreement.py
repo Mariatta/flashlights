@@ -268,6 +268,25 @@ class TestANoGoesToEveryoneWhoAgreed:
         assert "with Ada" not in body["ada@example.com"]
         assert "with Bea" not in body["ada@example.com"]
 
+    def test_each_of_two_co_presenters_gets_their_own(
+        self, conference, proposal, invited, django_capture_on_commit_callbacks
+    ):
+        accept_invitation(invited)
+        cy = make_presenter(conference, display_name="Cy", email="cy@example.com")
+        add_presenter(proposal.session, cy, agreed_at=timezone.now())
+        self.reject(proposal, django_capture_on_commit_callbacks)
+        assert sorted(m.to[0] for m in mail.outbox) == [
+            "ada@example.com",
+            "bea@example.com",
+            "cy@example.com",
+        ]
+        greeted = {m.to[0]: m.body.split(",")[0].strip() for m in mail.outbox}
+        assert greeted == {
+            "ada@example.com": "Hi Ada",
+            "bea@example.com": "Hi Bea",
+            "cy@example.com": "Hi Cy",
+        }
+
     def test_one_who_has_not_answered_is_not_told(
         self, proposal, invited, django_capture_on_commit_callbacks
     ):
