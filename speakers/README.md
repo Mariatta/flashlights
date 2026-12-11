@@ -503,9 +503,27 @@ was on a withdrawn proposal can send it again, as its proposer; the
 others are flagged like someone who withdrew, with
 `left_off_on_resend` to word it apart, and are emailed. A proposer who
 withdrew it as its last speaker is flagged as having withdrawn, with
-their note, and is not emailed. The three-pending cap counts the proposer only.
+their note, and is not emailed. The three-pending cap counts the proposals
+someone holds and the ones they co-present, having accepted and not
+withdrawn (`pending_proposals`); it is checked when they send one, not when
+they accept an invitation.
 Answers about a speaker are not on these pages, so they stay each speaker's
 own.
+
+A proposal's speakers name their own co-presenters (`name_co_presenter`): a
+name and an address on the proposal form, sent once the proposal is, or on
+its edit page while it waits for an answer. The presenter row is the one
+the edition already has for that address, or for a verified address of its
+account, and a new one otherwise; the link is not required, so nothing waits
+for the answer; and the invitation is the ordinary one to a session, with
+`Invitation.named_by` set, which adds a line to the email saying who named
+them. The form never looks an address up, so it says nothing about who has
+an account. `SpeakerSettings.max_co_presenter_invitations` is how many such
+invitations a proposal can hold at once (4 by default); organizers adding or
+inviting are not counted. One that was not accepted can be taken back
+(`take_back_co_presenter`), which frees its place, and a proposal's
+speakers get `CO_PRESENTER_SENDS_PER_PLACE` sends per place in all, since
+each one emails an address a speaker typed.
 
 A speaker already on the program sends a proposal too: one door, whoever is
 knocking. They are spared the "About you" half, which they filled in at

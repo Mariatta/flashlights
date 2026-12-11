@@ -134,6 +134,7 @@ class SpeakerSettingsAdmin(admin.ModelAdmin):
                 "fields": (
                     "proposals_open",
                     "proposals_intro_md",
+                    "max_co_presenter_invitations",
                     "asks_prerequisites",
                     "asks_language",
                 ),

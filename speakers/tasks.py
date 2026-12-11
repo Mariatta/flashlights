@@ -92,7 +92,7 @@ def send_invitation_email_task(self, invitation_id):
     task_id = self.request.id
     invitation = (
         Invitation.objects.filter(pk=invitation_id)
-        .select_related("presenter", "session", "conference")
+        .select_related("presenter", "session", "conference", "named_by")
         .first()
     )
     if invitation is None:

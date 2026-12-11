@@ -52,8 +52,12 @@ volunteered with us in a previous year.
 - Proposals are only open during the edition's proposal window. If the
   "Propose a session" button is missing from the portal home page, we have not
   opened proposals yet.
-- You can propose up to **3 sessions** that are waiting for an answer at the
-  same time.
+- You can be on up to **3 proposals** that are waiting for an answer at the
+  same time. One you co-present, having accepted the invitation to it,
+  counts like one you sent.
+- Presenting with someone? Name them in the **Co-presenters** part of the
+  form, or later from the proposal's **Edit** page: see
+  [Co-presenters on your proposal](#co-presenters-on-your-proposal).
 - A title and two sentences is enough to start. You can edit your proposal
   afterwards.
 
@@ -152,6 +156,24 @@ only the sender on it. The others get an email saying so, and the team
 puts back anyone who replies that they are still presenting it. If you
 withdrew the whole proposal as its last speaker and someone else sends it
 again, you are not emailed: you stay off it, as someone who withdrew.
+
+### Co-presenters on your proposal
+
+If you present with someone, give their **name** and **email address** in the
+**Co-presenters** part of the proposal form. We write to them when you send
+the proposal, saying you named them. Your proposal goes to the team straight
+away: it does not wait for their answer. They show as **Invited** on the
+proposal's page and join it once they accept, after which they can read and
+edit it like you.
+
+You can also invite someone later: open the proposal, choose **Edit**, and
+use **Co-presenters** below the form. That works while the proposal is
+waiting for an answer, for you and for any co-presenter who has accepted.
+**Take back** beside an invitation nobody has accepted cancels it: its link
+stops working and the place is free for someone else.
+
+Each edition sets how many co-presenters a proposal's speakers can invite.
+If you need more, ask the organizers, who can add people without a limit.
 
 ## Flow 2: we invite you
 

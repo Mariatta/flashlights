@@ -1,0 +1,23 @@
+{% load i18n %}
+{% comment %}
+Who presents a proposal with its proposer, for its speakers: `co_presenters`
+from `named_co_presenters`, and `proposal`. With `manage`, an invitation a
+speaker sent that nobody accepted can be taken back.
+{% endcomment %}
+<ul class="list-group mb-3">
+    {% for link in co_presenters %}
+        <li class="list-group-item d-flex flex-wrap align-items-center gap-2">
+            <span class="flex-grow-1">{{ link.presenter.display_name }}</span>
+            <span class="badge {% if link.can_take_back %}text-bg-light border{% else %}text-bg-success{% endif %}">{{ link.state }}</span>
+            {% if manage and link.can_take_back %}
+                <form method="post"
+                      action="{% url 'speakers:proposal_co_presenter_take_back' proposal.pk link.pk %}">
+                    {% csrf_token %}
+                    <button class="btn btn-sm btn-outline-secondary" type="submit">
+                        {% trans "Take back" %}
+                    </button>
+                </form>
+            {% endif %}
+        </li>
+    {% endfor %}
+</ul>

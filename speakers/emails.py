@@ -97,10 +97,18 @@ def invitation_subject(invitation, conference):
 
 
 def invitation_context(invitation, *, conference, accept_url, expires_at):
+    session, named_by = invitation.session, invitation.named_by
+    # When a speaker named them as a co-presenter, that speaker typed the
+    # names and the title, to someone who did not ask for the email: they
+    # are shown as words (``as_written``), so none of it can be a link.
+    shown = as_written if named_by is not None else str
     return {
         "invitation": invitation,
         "presenter": invitation.presenter,
-        "session": invitation.session,
+        "recipient_name": shown(invitation.presenter.display_name),
+        "session": session,
+        "session_title": shown(session.title) if session is not None else "",
+        "named_by_name": shown(named_by.display_name) if named_by is not None else "",
         "conference": conference,
         "accept_url": accept_url,
         "expires_at": expires_at,

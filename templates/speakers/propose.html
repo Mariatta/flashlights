@@ -39,7 +39,7 @@ portal already knows.
                 </div>
             {% elif pending_count >= max_pending %}
                 <div class="alert alert-warning" role="alert">
-                    {% blocktranslate count counter=max_pending %}You already have {{ counter }} proposal waiting for an answer.{% plural %}You already have {{ counter }} proposals waiting for an answer.{% endblocktranslate %}
+                    {% blocktranslate count counter=max_pending %}You are already on {{ counter }} proposal waiting for an answer.{% plural %}You are already on {{ counter }} proposals waiting for an answer.{% endblocktranslate %}
                     <a href="{% url 'speakers:my_proposals' %}">{% trans "Withdraw one" %}</a>
                     {% trans "to send another." %}
                 </div>
@@ -52,7 +52,7 @@ portal already knows.
                 {% endcomment %}
                 <form method="post" enctype="multipart/form-data">
                     {% csrf_token %}
-                    {% if about_errors or session_errors %}
+                    {% if about_errors or session_errors or co_presenter_errors %}
                         {% comment %}
                         A section can be folded away, so the errors inside one
                         can be off screen entirely. This says so at the top and
@@ -72,6 +72,12 @@ portal already knows.
                                 {% endif %}
                                 {% if session_errors %}
                                     <a class="alert-link" href="#propose-your-session">{% blocktranslate count counter=session_errors %}{{ counter }} in "Your session"{% plural %}{{ counter }} in "Your session"{% endblocktranslate %}</a>
+                                {% endif %}
+                                {% if co_presenter_errors %}
+                                    {% if about_errors or session_errors %}
+                                        ,
+                                    {% endif %}
+                                    <a class="alert-link" href="#propose-co-presenters">{% blocktranslate count counter=co_presenter_errors %}{{ counter }} in "Co-presenters"{% plural %}{{ counter }} in "Co-presenters"{% endblocktranslate %}</a>
                                 {% endif %}
                             </p>
                         </div>
@@ -137,12 +143,60 @@ portal already knows.
                                 </div>
                             </div>
                         </div>
+                        {% if co_presenter_formset %}
+                            <div class="accordion-item">
+                                <h2 class="accordion-header">
+                                    <button class="accordion-button"
+                                            type="button"
+                                            data-bs-toggle="collapse"
+                                            data-bs-target="#propose-co-presenters"
+                                            aria-expanded="true"
+                                            aria-controls="propose-co-presenters">
+                                        {% trans "Co-presenters" %}
+                                        {% if co_presenter_errors %}
+                                            <span class="badge text-bg-danger ms-2">
+                                                {% blocktranslate count counter=co_presenter_errors %}{{ counter }} to fix{% plural %}{{ counter }} to fix{% endblocktranslate %}
+                                            </span>
+                                        {% endif %}
+                                    </button>
+                                </h2>
+                                <div id="propose-co-presenters"
+                                     class="accordion-collapse collapse show"
+                                     data-co-presenters>
+                                    <div class="accordion-body">
+                                        <p class="text-secondary small">
+                                            {% blocktranslate count counter=co_presenter_formset.max_num %}Presenting with someone? Give their name and email address, or leave this empty. We write to them when you send the proposal, and they join it once they accept. You can invite {{ counter }} person, now or later from the proposal's edit page.{% plural %}Presenting with someone? Give their name and email address, or leave this empty. We write to them when you send the proposal, and they join it once they accept. You can invite up to {{ counter }} people, now or later from the proposal's edit page.{% endblocktranslate %}
+                                        </p>
+                                        {{ co_presenter_formset.management_form }}
+                                        {% if co_presenter_formset.non_form_errors %}
+                                            <div class="alert alert-danger">
+                                                {{ co_presenter_formset.non_form_errors }}
+                                            </div>
+                                        {% endif %}
+                                        <div data-co-presenter-rows>
+                                            {% for row in co_presenter_formset %}
+                                                {% include "speakers/_co_presenter_row.html" with row=row %}
+                                            {% endfor %}
+                                        </div>
+                                        <template data-co-presenter-empty>
+                                            {% include "speakers/_co_presenter_row.html" with row=co_presenter_formset.empty_form %}
+                                        </template>
+                                        <button type="button"
+                                                class="btn btn-outline-secondary btn-sm"
+                                                data-co-presenter-add>
+                                            <i class="icon-plus"></i> {% trans "Add another" %}
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        {% endif %}
                     </div>
                     <button class="btn btn-primary" type="submit">
                         {% trans "Send the proposal" %}
                     </button>
                 </form>
                 <script src="{% static 'affiliations/formset.js' %}" defer></script>
+                <script src="{% static 'js/co-presenter-rows.js' %}" defer></script>
             {% endif %}
         {% endif %}
     </div>

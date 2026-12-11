@@ -1407,6 +1407,63 @@ class ProposalProfileForm(HandleFieldsMixin, forms.ModelForm):
         self.init_handles(user)
 
 
+class CoPresenterForm(forms.Form):
+    """Someone a proposal's speaker presents with: a name and where to
+    write to them, as an organizer adding a presenter gives. Nothing here
+    looks the address up, so the form says nothing about who has an
+    account."""
+
+    name = forms.CharField(max_length=200)
+    email = forms.EmailField(label="Email address")
+
+    def clean_name(self):
+        """A name reaches email headers too; see ``one_line``."""
+        return one_line(self.cleaned_data["name"])
+
+    def clean_email(self):
+        return self.cleaned_data["email"].strip().lower()
+
+
+class BaseCoPresenterFormSet(forms.BaseFormSet):
+    """The co-presenter rows of the proposal form. A row left empty is no
+    co-presenter; ``own_emails`` are the sender's addresses, which would
+    invite them to their own proposal."""
+
+    def __init__(self, *args, own_emails=(), **kwargs):
+        super().__init__(*args, **kwargs)
+        self.own_emails = {email.strip().lower() for email in own_emails if email}
+
+    @property
+    def named(self):
+        """The rows someone filled in, once the formset is valid."""
+        return [form.cleaned_data for form in self.forms if form.cleaned_data]
+
+    def clean(self):
+        seen = set()
+        for form in self.forms:
+            email = form.cleaned_data.get("email") if form.is_valid() else None
+            if not email:
+                continue
+            if email in self.own_emails:
+                form.add_error("email", "That is your own address.")
+            elif email in seen:
+                form.add_error("email", "You have already named this address.")
+            seen.add(email)
+
+
+def co_presenter_formset(limit):
+    """The formset class for an edition that lets speakers invite
+    ``limit`` co-presenters: one row to start with, no more than the
+    limit."""
+    return forms.formset_factory(
+        CoPresenterForm,
+        formset=BaseCoPresenterFormSet,
+        extra=1,
+        max_num=limit,
+        validate_max=True,
+    )
+
+
 class SpeakerSettingsForm(forms.ModelForm):
     """The edition's speaker settings, in the portal rather than the Django
     admin: session proposals, where replies and reminders go, the
@@ -1425,6 +1482,7 @@ class SpeakerSettingsForm(forms.ModelForm):
         fields = [
             "proposals_open",
             "proposals_intro_md",
+            "max_co_presenter_invitations",
             "organizers_email",
             "conference_timezone",
             "schedule_step_minutes",

@@ -2,9 +2,11 @@
 {% load i18n %}
 {% block content %}
 
-Hi {{ presenter.display_name }},
+Hi {{ recipient_name }},
 
-{% if session %}We would love for you to be part of **{{ conference.name }}** with **{{ session.title }}** ({{ session.kind.name }}).{% else %}We would love for you to propose a session for **{{ conference.name }}**.{% endif %}
+{% if named_by_name %}{{ named_by_name }} named you as a co-presenter on **{{ session_title }}**.
+
+{% endif %}{% if session %}We would love for you to be part of **{{ conference.name }}** with **{{ session_title }}** ({{ session.kind.name }}).{% else %}We would love for you to propose a session for **{{ conference.name }}**.{% endif %}
 
 {% if invitation.message_md %}
 Below is a message from {% firstof sender "the organizing team" %}:

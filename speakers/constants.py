@@ -166,9 +166,28 @@ PROPOSER_CAN_EDIT = frozenset({ProposalDecision.PENDING, ProposalDecision.WITHDR
 CAN_BE_APPROVED = frozenset({ProposalDecision.PENDING, ProposalDecision.REJECTED})
 
 
-# Per presenter per edition: how many proposals may be waiting at once.
+# Per presenter per edition: how many proposals they may be on that are
+# waiting at once, as the proposer or as a co-presenter who accepted.
 # Everyone proposes, whether or not they are already on the program.
 MAX_PENDING_PROPOSALS = 3
+
+# How many co-presenters a proposal's speakers may invite to it, until an
+# edition's speaker settings say otherwise.
+DEFAULT_CO_PRESENTER_INVITATIONS = 4
+
+# An invitation taken back frees its place for someone else. Each one sent
+# an email to an address a speaker typed, so a proposal's speakers get this
+# many sends per place and no more.
+CO_PRESENTER_SENDS_PER_PLACE = 3
+
+# Where an unanswered invitation to co-present stands, as the proposal's
+# speakers read it. Keyed by ``InvitationStatus`` value.
+CO_PRESENTER_INVITATION_STATES = {
+    "SENT": "Invited",
+    "OPENED": "Invited",
+    "DECLINED": "Declined",
+    "EXPIRED": "Invitation expired",
+}
 
 # Withdrawn proposals do not count towards that cap, so their list on the
 # organizers' Proposals page could grow without end: it shows the latest.
