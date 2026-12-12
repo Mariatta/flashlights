@@ -709,10 +709,13 @@ class TestTheProposalForm:
         client.post(PROPOSE, form_data(conference, **{"you-display_name": "Bea"}))
         assert Presenter.objects.get(user=bea).slug == slug
 
-    def test_a_row_on_the_schedule_keeps_its_address(self, client, conference, enabled):
-        """The schedule and its links carry it, whatever name comes in."""
+    def test_a_row_on_the_schedule_keeps_its_name_and_address(
+        self, client, conference, enabled
+    ):
+        """The schedule and its links carry both, so the form does not
+        ask for the name."""
         row = make_presenter(
-            conference, display_name="Dr Bea", email="bea@example.com", slug="keynote"
+            conference, display_name="Dr Bea", email="bea@example.com", slug="dr-bea"
         )
         session = make_session(conference, kind="TALK", title="Opening")
         add_presenter(session, row)
@@ -721,8 +724,22 @@ class TestTheProposalForm:
         bea = User.objects.create_user(username="bea", email="bea@example.com")
         EmailAddress.objects.create(user=bea, email="bea@example.com", verified=True)
         client.force_login(bea)
+        assert 'name="you-display_name"' not in client.get(PROPOSE).content.decode()
         client.post(PROPOSE, form_data(conference, **{"you-display_name": "Bea"}))
-        assert Presenter.objects.get(user=bea).slug == "keynote"
+        row = Presenter.objects.get(user=bea)
+        assert (row.display_name, row.slug) == ("Dr Bea", "dr-bea")
+        assert row.bio_md == "I write tests."
+
+    def test_an_address_somebody_typed_is_kept(self, client, conference, enabled):
+        make_presenter(
+            conference, display_name="Dr Bea", email="bea@example.com", slug="keynote"
+        )
+        bea = User.objects.create_user(username="bea", email="bea@example.com")
+        EmailAddress.objects.create(user=bea, email="bea@example.com", verified=True)
+        client.force_login(bea)
+        client.post(PROPOSE, form_data(conference, **{"you-display_name": "Bea"}))
+        row = Presenter.objects.get(user=bea)
+        assert (row.display_name, row.slug) == ("Bea", "keynote")
 
     def test_the_row_at_the_accounts_own_address_is_taken_first(
         self, client, conference, enabled

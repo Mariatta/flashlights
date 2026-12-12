@@ -6,6 +6,7 @@ new Conference row with the same code. See ``speakers/README.md``.
 """
 
 import mimetypes
+import re
 import secrets
 import zoneinfo
 from datetime import timedelta
@@ -127,6 +128,12 @@ def validate_timezone(value):
         raise ValidationError(f"{value!r} is not a known IANA timezone.")
 
 
+def _slug_base(model, text):
+    """What ``text`` derives to as an address, before any number is added
+    to keep it unique."""
+    return slugify(unidecode(text))[:SLUG_BASE_LENGTH] or model._meta.model_name
+
+
 def _unique_slug(model, conference, base, exclude_pk=None):
     """Return ``base`` or ``base-2``, ``base-3``... unused within ``conference``.
 
@@ -138,7 +145,7 @@ def _unique_slug(model, conference, base, exclude_pk=None):
     ``new-2`` instead of shadowing the create route. A title with no letters
     at all falls back to the model's name ("session", "presenter").
     """
-    base = slugify(unidecode(base))[:SLUG_BASE_LENGTH] or model._meta.model_name
+    base = _slug_base(model, base)
     candidate = base
     counter = 2
     queryset = model.objects.filter(conference=conference)
@@ -847,6 +854,12 @@ class Presenter(TimestampedModel):
 
     def get_absolute_url(self):
         return reverse("speakers:presenter_detail", kwargs={"slug": self.slug})
+
+    def slug_came_from(self, name):
+        """Whether the web address is the one ``name`` derives to (numbered
+        or not), as opposed to one somebody typed."""
+        base = re.escape(_slug_base(Presenter, name))
+        return re.fullmatch(rf"{base}(-\d+)?", self.slug) is not None
 
     @property
     def identity_locked(self):

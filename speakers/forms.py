@@ -1405,6 +1405,10 @@ class ProposalProfileForm(HandleFieldsMixin, forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields["display_name"].required = True
         self.fields["bio_md"].required = True
+        if self.instance.pk is not None and self.instance.identity_locked:
+            # A row taken over whose session is on the schedule: the name
+            # is frozen there, as it is on the speaker profile.
+            del self.fields["display_name"]
         drop_discord_without_chat(self, conference)
         drop_timezone_in_person(self, conference)
         self.init_handles(user)
