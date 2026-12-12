@@ -215,8 +215,16 @@ class TestNaming:
         assert message.to == ["bea@example.com"]
         assert "Pairing on tests" in message.subject
         # The text part; the HTML one has the title in bold.
-        assert "Ada named you as a co-presenter on Pairing on tests." in message.body
-        assert message.body.index("Ada named you") < message.body.index("We would love")
+        assert message.subject.endswith(
+            "You were invited to collaborate on a proposal for "
+            f"{conference.name}: Pairing on tests"
+        )
+        assert (
+            "You were invited to collaborate on the proposal Pairing on tests "
+            f"(Talk) for {conference.name} by Ada." in message.body
+        )
+        # It is a speaker's proposal, not the event's own invitation.
+        assert "We would love" not in message.body
         entry = ActivityLog.objects.get(action="proposal.co_presenter_named")
         assert entry.message == "Ada invited Bea  Tester as a co-presenter"
         assert entry.data["presenter_id"] == bea.pk
@@ -240,6 +248,11 @@ class TestNaming:
         html = message.alternatives[0][0]
         assert "bad.example" in html and 'href="https://bad.example' not in html
 
+    def test_the_accept_page_says_it_is_a_proposal(self, client, proposal, ada, name):
+        content = client.get(accept_page(name(proposal, ada))).content.decode()
+        assert "You were invited to collaborate on a proposal for" in content
+        assert "You&#x27;re invited to" not in content
+
     def test_an_organizers_invitation_names_nobody(
         self, conference, proposal, send, organizer
     ):
@@ -247,7 +260,8 @@ class TestNaming:
         add_presenter(proposal.session, cy)
         send(make_invitation(cy, proposal.session, invited_by=organizer))
         (message,) = [m for m in mail.outbox if m.to == ["cy@example.com"]]
-        assert "We would love" in message.body and "named you" not in message.body
+        assert "We would love" in message.body
+        assert "collaborate" not in message.body + message.subject
 
     def test_a_presenter_the_edition_knows_is_not_made_twice(
         self, conference, proposal, ada
@@ -527,12 +541,12 @@ class TestTheProposalForm:
             "cy@example.com",
         }
         assert all(i.named_by == proposal.presenter for i in invitations)
-        to_them = [m for m in mail.outbox if "named you" in m.body]
+        to_them = [m for m in mail.outbox if "to collaborate" in m.body]
         assert sorted(m.to[0] for m in to_them) == [
             "bea@example.com",
             "cy@example.com",
         ]
-        assert "Sam Newcomer named you as a co-presenter" in to_them[0].body
+        assert "by Sam Newcomer." in to_them[0].body
         # They show as invited on the proposal's page.
         content = client.get(url("detail", proposal)).content.decode()
         assert "Co-presenters" in content and "Invited" in content
@@ -730,7 +744,7 @@ class TestTheEditPage:
         assert response.redirect_chain[-1][0] == url("edit", proposal)
         assert "We have invited Bea." in response.content.decode()
         (message,) = [m for m in mail.outbox if m.to == ["bea@example.com"]]
-        assert "Ada named you as a co-presenter" in message.body
+        assert "by Ada." in message.body
 
     def test_a_name_and_an_address_are_both_needed(self, client, proposal, ada):
         client.force_login(ada.user)
@@ -797,4 +811,4 @@ def test_an_organizer_resending_keeps_who_named_them(proposal, ada, send):
     invitation = name_co_presenter(proposal, ada, "Bea", "bea@example.com")
     mail.outbox.clear()
     send(Invitation.objects.get(pk=invitation.pk))
-    assert "Ada named you as a co-presenter" in mail.outbox[0].body
+    assert "by Ada." in mail.outbox[0].body

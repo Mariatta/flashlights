@@ -516,8 +516,8 @@ its edit page while it waits for an answer. The presenter row is the one
 the edition already has for that address, or for a verified address of its
 account, and a new one otherwise; the link is not required, so nothing waits
 for the answer; and the invitation is the ordinary one to a session, with
-`Invitation.named_by` set, which adds a line to the email saying who named
-them. The form never looks an address up, so it says nothing about who has
+`Invitation.named_by` set, which makes the email and the accept page say
+they were invited to collaborate on a proposal, and by whom. The form never looks an address up, so it says nothing about who has
 an account. `SpeakerSettings.max_co_presenter_invitations` is how many such
 invitations a proposal can hold at once (4 by default); organizers adding or
 inviting are not counted. One that was not accepted can be taken back

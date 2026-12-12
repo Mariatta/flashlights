@@ -88,9 +88,18 @@ def invitation_url(invitation):
 
 
 def invitation_subject(invitation, conference):
-    subject = (
-        f"{settings.ACCOUNT_EMAIL_SUBJECT_PREFIX}You're invited to {conference.name}"
-    )
+    if invitation.named_by_id is not None:
+        # From a speaker, about a proposal the team has not answered: it
+        # must not read as the event's own invitation.
+        subject = (
+            f"{settings.ACCOUNT_EMAIL_SUBJECT_PREFIX}You were invited to "
+            f"collaborate on a proposal for {conference.name}"
+        )
+    else:
+        subject = (
+            f"{settings.ACCOUNT_EMAIL_SUBJECT_PREFIX}You're invited to "
+            f"{conference.name}"
+        )
     if invitation.session is not None:
         subject += f": {invitation.session.title}"
     return subject

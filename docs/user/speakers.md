@@ -161,8 +161,8 @@ again, you are not emailed: you stay off it, as someone who withdrew.
 
 If you present with someone, give their **name** and **email address** in the
 **Co-presenters** part of the proposal form. We write to them when you send
-the proposal, saying you named them. Your proposal goes to the team straight
-away: it does not wait for their answer. They show as **Invited** on the
+the proposal, saying you invited them to collaborate on it. Your proposal goes
+to the team straight away: it does not wait for their answer. They show as **Invited** on the
 proposal's page and join it once they accept, after which they can read and
 edit it like you.
 
