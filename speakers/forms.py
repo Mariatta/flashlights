@@ -1356,7 +1356,10 @@ class ProposalSessionForm(forms.ModelForm):
 
 
 class ProposalProfileForm(HandleFieldsMixin, forms.ModelForm):
-    """The "about you" half, for someone the portal has never met.
+    """The "about you" half, for someone with no presenter row on their
+    account: someone new, or someone a row was made for (named or added
+    by their address) who has not accepted, in which case it opens on
+    that row.
 
     A speaker who already has a presenter row does not see this: they
     filled it in when they accepted. The handles come from the person's

@@ -637,6 +637,33 @@ class TestTheProposalForm:
         client.force_login(eve)
         assert 'value="B. Ortiz"' not in client.get(PROPOSE).content.decode()
 
+    def test_an_account_that_never_confirmed_the_address_is_told(
+        self, client, conference, proposal, ada, name
+    ):
+        """An account made outside sign-up can hold an address it never
+        confirmed: it does not take the row over, and is told what to do."""
+        name(proposal, ada, "B. Ortiz", "bea@example.com")
+        bea = User.objects.create_user(username="bea", email="Bea@example.com")
+        client.force_login(bea)
+        response = client.post(PROPOSE, form_data(conference), follow=True)
+        assert "We already have a speaker with your email address." in (
+            response.content.decode()
+        )
+        assert not Presenter.objects.filter(user=bea).exists()
+        assert Proposal.objects.count() == 1
+
+    def test_the_row_at_the_accounts_own_address_is_taken_first(
+        self, client, conference, enabled
+    ):
+        zed = User.objects.create_user(username="zed", email="z@example.com")
+        for address in ("a@example.com", "z@example.com"):
+            EmailAddress.objects.create(user=zed, email=address, verified=True)
+        make_presenter(conference, display_name="Aaa", email="a@example.com")
+        own = make_presenter(conference, display_name="Zed", email="z@example.com")
+        client.force_login(zed)
+        client.post(PROPOSE, form_data(conference))
+        assert Presenter.objects.get(user=zed).pk == own.pk
+
     def test_more_rows_than_the_limit_are_refused(
         self, client, conference, enabled, sam
     ):

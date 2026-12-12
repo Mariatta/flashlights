@@ -3574,8 +3574,9 @@ class ProposeSessionView(ProposalsOpenMixin, AffiliationFormsetMixin, TemplateVi
 
     Signed out it is an invitation to sign in, because the account is what
     carries the verified email address we would write to; signed in it is
-    one page of two halves, "about you" and "your session". Someone the
-    portal already knows is not asked their details again; "about you"
+    one page of two halves, "about you" and "your session". Someone who
+    already has a presenter row on their account is not asked their
+    details again; "about you"
     then holds only their affiliations and the edition's questions about
     the speaker. The edition's questions about the session close the
     second half.
@@ -3599,12 +3600,15 @@ class ProposeSessionView(ProposalsOpenMixin, AffiliationFormsetMixin, TemplateVi
         if not user.is_authenticated:
             return None
         verified = user.emailaddress_set.filter(verified=True)
-        return Presenter.objects.filter(
+        rows = Presenter.objects.filter(
             conference=self.conference,
             user=None,
             # A presenter's address is stored in lower case.
             email__in=[address.email.lower() for address in verified],
-        ).first()
+        )
+        # The row at the account's own address before one at another of
+        # its addresses.
+        return min(rows, key=lambda row: row.email != user.email.lower(), default=None)
 
     def forms(self, data=None, files=None):
         presenter = self.get_presenter()
@@ -3766,6 +3770,20 @@ class ProposeSessionView(ProposalsOpenMixin, AffiliationFormsetMixin, TemplateVi
             presenter.user = self.request.user
             # A row taken over keeps the address it was reached at.
             presenter.email = presenter.email or self.request.user.email
+            if (
+                presenter.pk is None
+                and Presenter.objects.filter(
+                    conference=self.conference, email=presenter.email.strip().lower()
+                ).exists()
+            ):
+                # The edition has a row at this address that was not taken
+                # over, because the account has not confirmed the address.
+                # A second row would be refused by the database.
+                raise ProposalError(
+                    "We already have a speaker with your email address. "
+                    "Confirm that address on your account, or accept the "
+                    "invitation sent to it, then send your proposal again."
+                )
             presenter.save()
             profile_form.write_handles(self.request.user)
         speaker_form.save(presenter)
