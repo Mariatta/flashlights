@@ -3806,10 +3806,15 @@ class ProposeSessionView(ProposalsOpenMixin, AffiliationFormsetMixin, TemplateVi
                 # The page refuses this before the form is shown; this is
                 # for a row made while they were filling it in.
                 raise ProposalError(self.ADDRESS_HELD)
-            if "display_name" in profile_form.changed_data:
+            if (
+                "display_name" in profile_form.changed_data
+                and presenter.pk is not None
+                and not presenter.identity_locked
+            ):
                 # A row taken over was named by whoever made it, and its
                 # web address came from that name. It follows the name the
-                # person gives themselves. (A new row has none yet.)
+                # person gives themselves, unless a session of theirs is
+                # scheduled: the schedule and its links carry the address.
                 presenter.slug = ""
             presenter.save()
             profile_form.write_handles(self.request.user)

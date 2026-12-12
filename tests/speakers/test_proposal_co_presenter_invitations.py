@@ -16,7 +16,11 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
-from speakers.constants import CO_PRESENTER_SENDS_PER_PLACE, MAX_PENDING_PROPOSALS
+from speakers.constants import (
+    CO_PRESENTER_SENDS_PER_PLACE,
+    MAX_PENDING_PROPOSALS,
+    SessionStatus,
+)
 from speakers.emails import signed_invitation_token
 from speakers.forms import co_presenter_formset
 from speakers.models import (
@@ -704,6 +708,21 @@ class TestTheProposalForm:
         client.force_login(bea)
         client.post(PROPOSE, form_data(conference, **{"you-display_name": "Bea"}))
         assert Presenter.objects.get(user=bea).slug == slug
+
+    def test_a_row_on_the_schedule_keeps_its_address(self, client, conference, enabled):
+        """The schedule and its links carry it, whatever name comes in."""
+        row = make_presenter(
+            conference, display_name="Dr Bea", email="bea@example.com", slug="keynote"
+        )
+        session = make_session(conference, kind="TALK", title="Opening")
+        add_presenter(session, row)
+        session.status = SessionStatus.SCHEDULED
+        session.save()
+        bea = User.objects.create_user(username="bea", email="bea@example.com")
+        EmailAddress.objects.create(user=bea, email="bea@example.com", verified=True)
+        client.force_login(bea)
+        client.post(PROPOSE, form_data(conference, **{"you-display_name": "Bea"}))
+        assert Presenter.objects.get(user=bea).slug == "keynote"
 
     def test_the_row_at_the_accounts_own_address_is_taken_first(
         self, client, conference, enabled
