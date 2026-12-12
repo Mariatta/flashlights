@@ -40,6 +40,7 @@ from speakers.services import (
     name_co_presenter,
     named_co_presenters,
     pending_proposals,
+    reject_proposal,
     resolve_invitation,
     submit_proposal,
     take_back_co_presenter,
@@ -305,6 +306,39 @@ class TestNaming:
         # The proposal is theirs to read and edit now.
         assert client.get(url("detail", proposal)).status_code == 200
         assert list(Proposal.objects.presented_by(user)) == [proposal]
+
+    @pytest.mark.parametrize(
+        "answer, standing, on_the_page",
+        [
+            (reject_proposal, "It was not accepted for this edition.", "Not accepted"),
+            (withdraw_proposal, "It has since been withdrawn.", "Withdrawn, and kept"),
+        ],
+    )
+    def test_the_link_still_lets_them_in_after_the_answer(
+        self,
+        client,
+        proposal,
+        ada,
+        name,
+        django_capture_on_commit_callbacks,
+        answer,
+        standing,
+        on_the_page,
+    ):
+        """They join, and are told where it stands: on the way in, on the
+        proposal's page and in the email."""
+        invitation = name(proposal, ada)
+        answer(proposal)
+        mail.outbox.clear()
+        with django_capture_on_commit_callbacks(execute=True):
+            response = client.post(
+                accept_page(invitation), {"action": "accept"}, follow=True
+            )
+        content = response.content.decode()
+        assert standing in content and on_the_page in content
+        (message,) = [m for m in mail.outbox if m.to == ["bea@example.com"]]
+        assert standing in message.body
+        assert "yet to decide" not in message.body
 
     def test_someone_new_gets_an_account_on_accepting(
         self, client, proposal, ada, name

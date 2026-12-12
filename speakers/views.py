@@ -76,7 +76,7 @@ from .editions import (
     speaker_edition,
     working_edition,
 )
-from .emails import render_invitation_preview
+from .emails import proposal_standing_note, render_invitation_preview
 from .feeds import presenter_feed_token, subscribe_links
 from .filters import PresenterFilter, SessionFilter
 from .forms import (
@@ -315,13 +315,16 @@ class InvitationView(SpeakerModuleRequiredMixin, View):
         # home instead.
         planned_ahead = invitation.conference != Conference.get_active()
         if invitation.session is not None and invitation.session.is_a_proposal:
-            messages.success(
-                request,
+            proposal = getattr(invitation.session, "proposal", None)
+            note = (
                 f"Thanks for accepting, {invitation.presenter.display_name}. "
                 f"You are on the proposal “{invitation.session.title}”, and "
-                "you are signed in.",
+                "you are signed in."
             )
-            proposal = getattr(invitation.session, "proposal", None)
+            if proposal is not None and not proposal.is_pending:
+                # The link works after the answer; they are let in and told.
+                note += f" {proposal_standing_note(proposal)}"
+            messages.success(request, note)
             if proposal is None or planned_ahead:
                 return redirect("index")
             # A new account is stopped at the agreements first.

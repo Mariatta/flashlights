@@ -718,9 +718,21 @@ def send_proposal_received_email(proposal):
     return len(recipients) + len(presenters)
 
 
+def proposal_standing_note(proposal):
+    """Where a proposal stands, for someone who has just joined it: an
+    invitation to it still works after it was answered or withdrawn, and
+    they are told which on the way in."""
+    if proposal is not None and proposal.is_withdrawn:
+        return "It has since been withdrawn."
+    if proposal is not None and proposal.is_rejected:
+        return "It was not accepted for this edition."
+    return "The team has yet to decide on it."
+
+
 def send_proposal_agreed_email(invitation):
     """After saying yes to a session that is still a proposal: they are on
-    it, how to sign in again, and that the team has not answered yet."""
+    it, how to sign in again, and where it stands (not answered yet, or
+    since turned down or withdrawn)."""
     presenter, session = invitation.presenter, invitation.session
     proposal = getattr(session, "proposal", None)
     send_email(
@@ -734,6 +746,7 @@ def send_proposal_agreed_email(invitation):
             "conference": invitation.conference,
             "session": session,
             "proposer": proposal.presenter if proposal is not None else None,
+            "standing": proposal_standing_note(proposal),
             "login_url": absolute_url(reverse("account_login")),
         },
         reply_to=team_reply_to(invitation.conference),
