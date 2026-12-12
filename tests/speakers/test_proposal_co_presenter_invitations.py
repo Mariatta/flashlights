@@ -679,6 +679,12 @@ class TestTheProposalForm:
         name(proposal, ada, "B. Ortiz", "bea@example.com")
         bea = User.objects.create_user(username="bea", email="Bea@example.com")
         client.force_login(bea)
+        # Before the form, so nothing they typed is lost.
+        response = client.get(PROPOSE, follow=True)
+        assert response.redirect_chain[-1][0] == MINE
+        assert "We already have a speaker with your email address." in (
+            response.content.decode()
+        )
         response = client.post(PROPOSE, form_data(conference), follow=True)
         assert "We already have a speaker with your email address." in (
             response.content.decode()

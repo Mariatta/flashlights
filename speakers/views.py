@@ -3613,6 +3613,35 @@ class ProposeSessionView(ProposalsOpenMixin, AffiliationFormsetMixin, TemplateVi
         # its addresses.
         return min(rows, key=lambda row: row.email != user.email.lower(), default=None)
 
+    ADDRESS_HELD = (
+        "We already have a speaker with your email address. Confirm that "
+        "address on your account, or accept the invitation sent to it, then "
+        "send your proposal."
+    )
+
+    @cached_property
+    def address_is_held(self):
+        """Whether the edition has a row at this account's address that
+        the account cannot take over, because it has not confirmed the
+        address. A second row there would be refused by the database."""
+        user = self.request.user
+        if self.get_presenter() or self.get_unclaimed_presenter():
+            return False
+        return Presenter.objects.filter(
+            conference=self.conference, email=user.email.strip().lower()
+        ).exists()
+
+    def get(self, request, *args, **kwargs):
+        """Told before the form, not after filling it in."""
+        if (
+            request.user.is_authenticated
+            and self.open_for_proposals
+            and self.address_is_held
+        ):
+            messages.error(request, self.ADDRESS_HELD)
+            return redirect("speakers:my_proposals")
+        return super().get(request, *args, **kwargs)
+
     def forms(self, data=None, files=None):
         presenter = self.get_presenter()
         user = self.request.user
@@ -3773,20 +3802,10 @@ class ProposeSessionView(ProposalsOpenMixin, AffiliationFormsetMixin, TemplateVi
             presenter.user = self.request.user
             # A row taken over keeps the address it was reached at.
             presenter.email = presenter.email or self.request.user.email
-            if (
-                presenter.pk is None
-                and Presenter.objects.filter(
-                    conference=self.conference, email=presenter.email.strip().lower()
-                ).exists()
-            ):
-                # The edition has a row at this address that was not taken
-                # over, because the account has not confirmed the address.
-                # A second row would be refused by the database.
-                raise ProposalError(
-                    "We already have a speaker with your email address. "
-                    "Confirm that address on your account, or accept the "
-                    "invitation sent to it, then send your proposal again."
-                )
+            if presenter.pk is None and self.address_is_held:
+                # The page refuses this before the form is shown; this is
+                # for a row made while they were filling it in.
+                raise ProposalError(self.ADDRESS_HELD)
             presenter.save()
             profile_form.write_handles(self.request.user)
         speaker_form.save(presenter)
