@@ -1,4 +1,3 @@
-import re
 import zoneinfo
 
 from django import forms
@@ -1408,31 +1407,6 @@ class ProposalProfileForm(HandleFieldsMixin, forms.ModelForm):
         self.init_handles(user)
 
 
-# What a mail client would turn into a link on its own: a scheme, "www.",
-# or words joined by a dot where the last one reads as a domain ending
-# ("example.com", "t.me/x"). A capitalised word after the dot is a name
-# typed without a space ("Dr.Anita", "MD.RAHMAN") unless it is one of the
-# endings everyone knows.
-WEB_PREFIX = re.compile(r"://|www\.", re.IGNORECASE)
-DOTTED_WORD = re.compile(r"(?<=[a-z0-9-])\.([a-z]{2,})(?![a-z])(/?)", re.IGNORECASE)
-KNOWN_ENDINGS = frozenset(
-    "com org net io me co info biz xyz link site online top".split()
-)
-NOT_A_NAME = (
-    "Write the person's name here, not a web address. " "Put a space after a full stop."
-)
-
-
-def reads_as_web_address(text):
-    """Whether a mail client would make some of ``text`` a link."""
-    if WEB_PREFIX.search(text):
-        return True
-    return any(
-        slash or ending.islower() or ending.lower() in KNOWN_ENDINGS
-        for ending, slash in DOTTED_WORD.findall(text)
-    )
-
-
 class CoPresenterForm(forms.Form):
     """Someone a proposal's speaker presents with: a name and where to
     write to them, as an organizer adding a presenter gives. Nothing here
@@ -1443,17 +1417,8 @@ class CoPresenterForm(forms.Form):
     email = forms.EmailField(label="Email address")
 
     def clean_name(self):
-        """A name reaches email headers too; see ``one_line``.
-
-        It also opens an email to someone who did not ask for it, under the
-        event's name. Markup in it is escaped there, but a bare web address
-        needs none: mail clients make it a link themselves, so it is
-        refused here.
-        """
-        name = one_line(self.cleaned_data["name"])
-        if reads_as_web_address(name):
-            raise ValidationError(NOT_A_NAME)
-        return name
+        """A name reaches email headers too; see ``one_line``."""
+        return one_line(self.cleaned_data["name"])
 
     def clean_email(self):
         return self.cleaned_data["email"].strip().lower()

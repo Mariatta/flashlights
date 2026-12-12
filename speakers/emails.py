@@ -101,8 +101,7 @@ def invitation_context(invitation, *, conference, accept_url, expires_at):
     # When a speaker named them as a co-presenter, that speaker typed the
     # names and the title, to someone who did not ask for the email: they
     # are shown as words (``as_written``), so no markup of theirs becomes a
-    # link. A bare web address needs no markup: the form refuses one as the
-    # co-presenter's name only, not in the title or the speaker's own name.
+    # link. What they typed is not checked beyond that.
     shown = as_written if named_by is not None else str
     return {
         "invitation": invitation,
