@@ -917,6 +917,22 @@ class TestTheEditPage:
         assert counts[0] == counts[2] and counts[1] == counts[3]
 
 
+@pytest.mark.parametrize(
+    "name, slug, derived",
+    [
+        ("Dr Bea", "dr-bea", True),
+        ("Dr Bea", "dr-bea-2", True),
+        ("New", "new-2", True),
+        ("!!!", "presenter", True),
+        ("Dr Bea", "keynote", False),
+        ("Dr Bea", "dr-bea-keynote", False),
+        ("Dr Bea", "dr-bea-2026", False),
+    ],
+)
+def test_a_web_address_made_from_the_name_is_told_from_a_typed_one(name, slug, derived):
+    assert Presenter(display_name=name, slug=slug).slug_came_from(name) is derived
+
+
 def test_the_formset_offers_one_row_and_no_more_than_the_limit():
     formset = co_presenter_formset(3)(prefix="with")
     assert len(formset.forms) == 1 and formset.max_num == 3

@@ -857,9 +857,15 @@ class Presenter(TimestampedModel):
 
     def slug_came_from(self, name):
         """Whether the web address is the one ``name`` derives to (numbered
-        or not), as opposed to one somebody typed."""
+        or not), as opposed to one somebody typed.
+
+        Where an address came from is not stored, so this is a reading of
+        it: one typed to be exactly what the name derives to cannot be told
+        apart. The number that keeps an address unique is short, so a year
+        on the end ("ada-lovelace-2026") reads as typed.
+        """
         base = re.escape(_slug_base(Presenter, name))
-        return re.fullmatch(rf"{base}(-\d+)?", self.slug) is not None
+        return re.fullmatch(rf"{base}(-\d{{1,2}})?", self.slug) is not None
 
     @property
     def identity_locked(self):
