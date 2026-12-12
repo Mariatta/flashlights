@@ -921,11 +921,11 @@ class TestTheEditPage:
     "name, slug, derived",
     [
         ("Dr Bea", "dr-bea", True),
-        ("Dr Bea", "dr-bea-2", True),
-        ("New", "new-2", True),
         ("!!!", "presenter", True),
         ("Dr Bea", "keynote", False),
         ("Dr Bea", "dr-bea-keynote", False),
+        # A number on the end is somebody's to choose, so it is kept.
+        ("Dr Bea", "dr-bea-7", False),
         ("Dr Bea", "dr-bea-2026", False),
     ],
 )
