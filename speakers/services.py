@@ -1154,9 +1154,11 @@ def _presenter_to_invite(conference, name, email):
             user__emailaddress__email__iexact=email,
             user__emailaddress__verified=True,
         ).first()
-        or Presenter.objects.create(
-            conference=conference, display_name=name, email=email
-        )
+        # Two speakers naming the same new address at once: the second
+        # gets the row the first made.
+        or Presenter.objects.get_or_create(
+            conference=conference, email=email, defaults={"display_name": name}
+        )[0]
     )
 
 

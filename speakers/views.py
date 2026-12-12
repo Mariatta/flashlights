@@ -3590,6 +3590,22 @@ class ProposeSessionView(ProposalsOpenMixin, AffiliationFormsetMixin, TemplateVi
             conference=self.conference, user=self.request.user
         ).first()
 
+    def get_unclaimed_presenter(self):
+        """The edition's row for this person that no account holds yet:
+        someone named or added them by an address they have verified, and
+        they have not accepted. Proposing takes that row over, since the
+        edition keeps one row per address and a second would be refused."""
+        user = self.request.user
+        if not user.is_authenticated:
+            return None
+        verified = user.emailaddress_set.filter(verified=True)
+        return Presenter.objects.filter(
+            conference=self.conference,
+            user=None,
+            # A presenter's address is stored in lower case.
+            email__in=[address.email.lower() for address in verified],
+        ).first()
+
     def forms(self, data=None, files=None):
         presenter = self.get_presenter()
         user = self.request.user
@@ -3599,6 +3615,7 @@ class ProposeSessionView(ProposalsOpenMixin, AffiliationFormsetMixin, TemplateVi
             else ProposalProfileForm(
                 data,
                 files,
+                instance=self.get_unclaimed_presenter(),
                 prefix="you",
                 user=user if user.is_authenticated else None,
                 conference=self.conference,
@@ -3747,7 +3764,8 @@ class ProposeSessionView(ProposalsOpenMixin, AffiliationFormsetMixin, TemplateVi
             presenter = profile_form.save(commit=False)
             presenter.conference = self.conference
             presenter.user = self.request.user
-            presenter.email = self.request.user.email
+            # A row taken over keeps the address it was reached at.
+            presenter.email = presenter.email or self.request.user.email
             presenter.save()
             profile_form.write_handles(self.request.user)
         speaker_form.save(presenter)

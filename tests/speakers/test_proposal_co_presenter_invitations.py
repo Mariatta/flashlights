@@ -595,6 +595,34 @@ class TestTheProposalForm:
         ]
         assert not Proposal.objects.exists()
 
+    def test_someone_named_who_never_accepted_can_propose(
+        self, client, conference, proposal, ada, name
+    ):
+        """The edition keeps one row per address: theirs is the one they
+        were named on, taken over, not a second one."""
+        invitation = name(proposal, ada, "B. Ortiz", "bea@example.com")
+        bea = User.objects.create_user(username="bea", email="Bea@example.com")
+        EmailAddress.objects.create(user=bea, email="Bea@example.com", verified=True)
+        client.force_login(bea)
+        assert 'value="B. Ortiz"' in client.get(PROPOSE).content.decode()
+        response = client.post(
+            PROPOSE, form_data(conference, **{"you-display_name": "Bea Ortiz"})
+        )
+        assert response.status_code == 302
+        row = Presenter.objects.get(conference=conference, user=bea)
+        assert row.pk == invitation.presenter.pk
+        assert (row.display_name, row.email) == ("Bea Ortiz", "bea@example.com")
+        assert Proposal.objects.filter(presenter=row).exists()
+
+    def test_an_address_not_verified_takes_no_row_over(
+        self, client, conference, proposal, ada, name
+    ):
+        name(proposal, ada, "B. Ortiz", "bea@example.com")
+        eve = User.objects.create_user(username="eve", email="eve@example.com")
+        EmailAddress.objects.create(user=eve, email="bea@example.com", verified=False)
+        client.force_login(eve)
+        assert 'value="B. Ortiz"' not in client.get(PROPOSE).content.decode()
+
     def test_more_rows_than_the_limit_are_refused(
         self, client, conference, enabled, sam
     ):
