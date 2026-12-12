@@ -3806,6 +3806,11 @@ class ProposeSessionView(ProposalsOpenMixin, AffiliationFormsetMixin, TemplateVi
                 # The page refuses this before the form is shown; this is
                 # for a row made while they were filling it in.
                 raise ProposalError(self.ADDRESS_HELD)
+            if "display_name" in profile_form.changed_data:
+                # A row taken over was named by whoever made it, and its
+                # web address came from that name. It follows the name the
+                # person gives themselves. (A new row has none yet.)
+                presenter.slug = ""
             presenter.save()
             profile_form.write_handles(self.request.user)
         speaker_form.save(presenter)

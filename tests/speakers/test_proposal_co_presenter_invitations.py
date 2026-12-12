@@ -660,6 +660,8 @@ class TestTheProposalForm:
         row = Presenter.objects.get(conference=conference, user=bea)
         assert row.pk == invitation.presenter.pk
         assert (row.display_name, row.email) == ("Bea Ortiz", "bea@example.com")
+        # Its web address follows the name they gave, not the one typed.
+        assert row.slug == "bea-ortiz"
         assert Proposal.objects.filter(presenter=row).exists()
 
     def test_an_address_not_verified_takes_no_row_over(
@@ -691,6 +693,17 @@ class TestTheProposalForm:
         )
         assert not Presenter.objects.filter(user=bea).exists()
         assert Proposal.objects.count() == 1
+
+    def test_a_row_taken_over_under_the_same_name_keeps_its_address(
+        self, client, conference, proposal, ada, name
+    ):
+        invitation = name(proposal, ada, "Bea", "bea@example.com")
+        slug = invitation.presenter.slug
+        bea = User.objects.create_user(username="bea", email="bea@example.com")
+        EmailAddress.objects.create(user=bea, email="bea@example.com", verified=True)
+        client.force_login(bea)
+        client.post(PROPOSE, form_data(conference, **{"you-display_name": "Bea"}))
+        assert Presenter.objects.get(user=bea).slug == slug
 
     def test_the_row_at_the_accounts_own_address_is_taken_first(
         self, client, conference, enabled
