@@ -517,8 +517,11 @@ the edition already has for that address, or for a verified address of its
 account, and a new one otherwise; the link is not required, so nothing waits
 for the answer; and the invitation is the ordinary one to a session, with
 `Invitation.named_by` set, which makes the email and the accept page say
-they were invited to collaborate on a proposal, and by whom. The form never looks an address up, so it says nothing about who has
-an account. `SpeakerSettings.max_co_presenter_invitations` is how many such
+they were invited to collaborate on a proposal, and by whom. The form never
+looks an address up, so it says nothing about who has an account. Someone
+named who sends a proposal of their own before accepting takes that row
+over, when the address is one their account has verified.
+`SpeakerSettings.max_co_presenter_invitations` is how many such
 invitations a proposal can hold at once (4 by default); organizers adding or
 inviting are not counted. One that was not accepted can be taken back
 (`take_back_co_presenter`), which frees its place, and a proposal's
