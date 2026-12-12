@@ -4338,8 +4338,7 @@ class ProposalCoPresenterTakeBackView(ProposalActionMixin, View):
         else:
             messages.success(
                 request,
-                f"The invitation to {taken_off.display_name} has been taken "
-                "back. Its link no longer works.",
+                f"The invitation to {taken_off.display_name} has been cancelled.",
             )
         return redirect("speakers:proposal_edit", pk=proposal.pk)
 

@@ -2,7 +2,7 @@
 {% comment %}
 Who presents a proposal with its proposer, for its speakers: `co_presenters`
 from `named_co_presenters`, and `proposal`. With `manage`, an invitation a
-speaker sent that nobody accepted can be taken back.
+speaker sent that nobody accepted can be cancelled.
 {% endcomment %}
 <ul class="list-group mb-3">
     {% for link in co_presenters %}
@@ -13,8 +13,10 @@ speaker sent that nobody accepted can be taken back.
                 <form method="post"
                       action="{% url 'speakers:proposal_co_presenter_take_back' proposal.pk link.pk %}">
                     {% csrf_token %}
-                    <button class="btn btn-sm btn-outline-secondary" type="submit">
-                        {% trans "Take back" %}
+                    <button class="btn btn-sm btn-outline-secondary"
+                            type="submit"
+                            aria-label="{% blocktranslate with name=link.presenter.display_name %}Cancel the invitation to {{ name }}{% endblocktranslate %}">
+                        {% trans "Cancel" %}
                     </button>
                 </form>
             {% endif %}

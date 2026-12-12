@@ -523,7 +523,7 @@ named who sends a proposal of their own before accepting takes that row
 over, when the address is one their account has verified.
 `SpeakerSettings.max_co_presenter_invitations` is how many such
 invitations a proposal can hold at once (4 by default); organizers adding or
-inviting are not counted. One that was not accepted can be taken back
+inviting are not counted. One that was not accepted can be cancelled
 (`take_back_co_presenter`), which frees its place, and a proposal's
 speakers get `CO_PRESENTER_SENDS_PER_PLACE` sends per place in all, since
 each one emails an address a speaker typed.

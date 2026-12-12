@@ -1245,7 +1245,7 @@ def take_back_co_presenter(proposal, link_pk, presenter, actor=None):
         )
         if row is None or not row.can_take_back:
             raise ProposalError(
-                "That invitation has been accepted, or is not one to take back."
+                "That invitation has been accepted, or is not one to cancel."
             )
         # Declined and expired ones too, so none of them holds a place
         # should an organizer add the person later.

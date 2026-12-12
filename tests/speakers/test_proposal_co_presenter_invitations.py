@@ -468,7 +468,7 @@ class TestTakingBack:
 
     def test_the_proposers_own_link_is_not_one(self, proposal, ada):
         link = proposal.session.session_presenters.get(presenter=ada)
-        with pytest.raises(ProposalError, match="not one to take back"):
+        with pytest.raises(ProposalError, match="not one to cancel"):
             take_back_co_presenter(proposal, link.pk, ada)
 
     def test_only_by_someone_on_it(self, conference, proposal, ada):
@@ -588,7 +588,7 @@ class TestTheProposalForm:
         # They show as invited on the proposal's page.
         content = client.get(url("detail", proposal)).content.decode()
         assert "Co-presenters" in content and "Invited" in content
-        assert "Take back" not in content
+        assert "Cancel the invitation to" not in content
 
     def test_nothing_is_sent_while_the_form_has_errors(
         self, client, conference, enabled, sam
@@ -822,6 +822,7 @@ class TestTheEditPage:
         content = client.get(url("edit", proposal)).content.decode()
         assert "Bea" in content and "Invited" in content
         assert url("co_presenter_take_back", proposal, link.pk) in content
+        assert 'aria-label="Cancel the invitation to Bea"' in content
         assert url("co_presenter_invite", proposal) in content
         assert 'name="with-email"' in content
 
@@ -894,13 +895,13 @@ class TestTheEditPage:
         client.force_login(ada.user)
         take_back = url("co_presenter_take_back", proposal, link.pk)
         response = client.post(take_back, follow=True)
-        assert "The invitation to Bea has been taken back." in (
+        assert "The invitation to Bea has been cancelled." in (
             response.content.decode()
         )
         assert not SessionPresenter.objects.filter(pk=link.pk).exists()
         # A second click finds nothing to take back.
         response = client.post(take_back, follow=True)
-        assert "not one to take back" in response.content.decode()
+        assert "not one to cancel" in response.content.decode()
 
     def test_the_page_costs_the_same_however_many_are_named(
         self, client, proposal, ada

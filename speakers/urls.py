@@ -280,7 +280,7 @@ urlpatterns = [
         name="proposal_co_presenter_invite",
     ),
     path(
-        "proposals/<int:pk>/co-presenters/<int:link_pk>/take-back/",
+        "proposals/<int:pk>/co-presenters/<int:link_pk>/cancel/",
         views.ProposalCoPresenterTakeBackView.as_view(),
         name="proposal_co_presenter_take_back",
     ),

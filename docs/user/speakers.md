@@ -169,8 +169,8 @@ edit it like you.
 You can also invite someone later: open the proposal, choose **Edit**, and
 use **Co-presenters** below the form. That works while the proposal is
 waiting for an answer, for you and for any co-presenter who has accepted.
-**Take back** beside an invitation nobody has accepted cancels it: its link
-stops working and the place is free for someone else.
+**Cancel** beside an invitation nobody has accepted cancels it, and the place
+is free for someone else.
 
 Each edition sets how many co-presenters a proposal's speakers can invite.
 If you need more, ask the organizers, who can add people without a limit.
