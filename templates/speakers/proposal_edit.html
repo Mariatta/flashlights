@@ -35,4 +35,32 @@
         </button>
         <a class="btn btn-link" href="{% url 'speakers:my_proposals' %}">{% trans "Cancel" %}</a>
     </form>
+    {% if co_presenters or co_presenter_limit %}
+        {% comment %}Outside the form above: each of these is a form of its own, and only while the proposal waits for an answer.{% endcomment %}
+        <section class="mt-5" id="co-presenters">
+            <h2 class="h5">
+                {% trans "Co-presenters" %}
+            </h2>
+            {% if co_presenters %}
+                {% include "speakers/_proposal_co_presenters.html" with manage=True %}
+            {% endif %}
+            {% if co_presenter_places %}
+                <p class="text-secondary small">
+                    {% trans "Presenting with someone? Give their name and email address. We write to them straight away, and they join the proposal once they accept. Save your changes above first: inviting someone reloads this page." %}
+                </p>
+                <form method="post"
+                      action="{% url 'speakers:proposal_co_presenter_invite' proposal.pk %}">
+                    {% csrf_token %}
+                    {% include "speakers/_co_presenter_row.html" with row=co_presenter_form %}
+                    <button class="btn btn-outline-primary" type="submit">
+                        {% trans "Send the invitation" %}
+                    </button>
+                </form>
+            {% elif co_presenter_limit %}
+                <p class="text-secondary small">
+                    {% blocktranslate count counter=co_presenter_limit %}A proposal's speakers can invite {{ counter }} co-presenter, and you have. Ask the organizers if you need to add someone else.{% plural %}A proposal's speakers can invite {{ counter }} co-presenters, and you have. Ask the organizers if you need to add someone else.{% endblocktranslate %}
+                </p>
+            {% endif %}
+        </section>
+    {% endif %}
 {% endblock content %}

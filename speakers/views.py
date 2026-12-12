@@ -76,7 +76,7 @@ from .editions import (
     speaker_edition,
     working_edition,
 )
-from .emails import render_invitation_preview
+from .emails import proposal_standing_note, render_invitation_preview
 from .feeds import presenter_feed_token, subscribe_links
 from .filters import PresenterFilter, SessionFilter
 from .forms import (
@@ -85,6 +85,7 @@ from .forms import (
     BuiltInFieldsForm,
     ChecklistTemplateForm,
     ChecklistTemplateItemForm,
+    CoPresenterForm,
     CopyQuestionsForm,
     HandbookForm,
     InviteForm,
@@ -110,6 +111,7 @@ from .forms import (
     SpeakerSessionForm,
     SpeakerSettingsForm,
     SuggestCoPresenterForm,
+    co_presenter_formset,
     owner_choices,
 )
 from .lifecycle import waiting_on_labels
@@ -201,11 +203,15 @@ from .services import (
     cancel_refusal,
     cancel_session,
     change_presenter_role,
+    co_presenter_limit,
+    co_presenter_places,
     decline_invitation,
     emailed_on_withdrawal,
     invitation_edition,
     latest_cancellation,
     may_propose,
+    name_co_presenter,
+    named_co_presenters,
     next_proposer,
     no_longer_waiting_note,
     pending_proposals,
@@ -219,6 +225,7 @@ from .services import (
     send_invitation,
     session_speakers,
     submit_proposal,
+    take_back_co_presenter,
     undo_withdrawal,
     withdraw_from_proposal,
     withdraw_from_session,
@@ -308,13 +315,16 @@ class InvitationView(SpeakerModuleRequiredMixin, View):
         # home instead.
         planned_ahead = invitation.conference != Conference.get_active()
         if invitation.session is not None and invitation.session.is_a_proposal:
-            messages.success(
-                request,
+            proposal = getattr(invitation.session, "proposal", None)
+            note = (
                 f"Thanks for accepting, {invitation.presenter.display_name}. "
                 f"You are on the proposal “{invitation.session.title}”, and "
-                "you are signed in.",
+                "you are signed in."
             )
-            proposal = getattr(invitation.session, "proposal", None)
+            if proposal is not None and not proposal.is_pending:
+                # The link works after the answer; they are let in and told.
+                note += f" {proposal_standing_note(proposal)}"
+            messages.success(request, note)
             if proposal is None or planned_ahead:
                 return redirect("index")
             # A new account is stopped at the agreements first.
@@ -3567,8 +3577,9 @@ class ProposeSessionView(ProposalsOpenMixin, AffiliationFormsetMixin, TemplateVi
 
     Signed out it is an invitation to sign in, because the account is what
     carries the verified email address we would write to; signed in it is
-    one page of two halves, "about you" and "your session". Someone the
-    portal already knows is not asked their details again; "about you"
+    one page of two halves, "about you" and "your session". Someone who
+    already has a presenter row on their account is not asked their
+    details again; "about you"
     then holds only their affiliations and the edition's questions about
     the speaker. The edition's questions about the session close the
     second half.
@@ -3583,6 +3594,54 @@ class ProposeSessionView(ProposalsOpenMixin, AffiliationFormsetMixin, TemplateVi
             conference=self.conference, user=self.request.user
         ).first()
 
+    def get_unclaimed_presenter(self):
+        """The edition's row for this person that no account holds yet:
+        someone named or added them by an address they have verified, and
+        they have not accepted. Proposing takes that row over, since the
+        edition keeps one row per address and a second would be refused."""
+        user = self.request.user
+        if not user.is_authenticated:
+            return None
+        verified = user.emailaddress_set.filter(verified=True)
+        rows = Presenter.objects.filter(
+            conference=self.conference,
+            user=None,
+            # A presenter's address is stored in lower case.
+            email__in=[address.email.lower() for address in verified],
+        )
+        # The row at the account's own address before one at another of
+        # its addresses.
+        return min(rows, key=lambda row: row.email != user.email.lower(), default=None)
+
+    ADDRESS_HELD = (
+        "We already have a speaker with your email address. Confirm that "
+        "address on your account, or accept the invitation sent to it, then "
+        "send your proposal."
+    )
+
+    @cached_property
+    def address_is_held(self):
+        """Whether the edition has a row at this account's address that
+        the account cannot take over, because it has not confirmed the
+        address. A second row there would be refused by the database."""
+        user = self.request.user
+        if self.get_presenter() or self.get_unclaimed_presenter():
+            return False
+        return Presenter.objects.filter(
+            conference=self.conference, email=user.email.strip().lower()
+        ).exists()
+
+    def get(self, request, *args, **kwargs):
+        """Told before the form, not after filling it in."""
+        if (
+            request.user.is_authenticated
+            and self.open_for_proposals
+            and self.address_is_held
+        ):
+            messages.error(request, self.ADDRESS_HELD)
+            return redirect("speakers:my_proposals")
+        return super().get(request, *args, **kwargs)
+
     def forms(self, data=None, files=None):
         presenter = self.get_presenter()
         user = self.request.user
@@ -3592,6 +3651,7 @@ class ProposeSessionView(ProposalsOpenMixin, AffiliationFormsetMixin, TemplateVi
             else ProposalProfileForm(
                 data,
                 files,
+                instance=self.get_unclaimed_presenter(),
                 prefix="you",
                 user=user if user.is_authenticated else None,
                 conference=self.conference,
@@ -3613,6 +3673,27 @@ class ProposeSessionView(ProposalsOpenMixin, AffiliationFormsetMixin, TemplateVi
             ),
         )
 
+    def co_presenters(self, data=None):
+        """The co-presenter rows, or None when this edition's speakers
+        cannot invite any or nobody is signed in to send them."""
+        user = self.request.user
+        limit = co_presenter_limit(self.conference)
+        if not limit or not user.is_authenticated:
+            return None
+        if data is not None and "with-TOTAL_FORMS" not in data:
+            # A page opened before the section existed posts none.
+            return None
+        presenter = self.get_presenter()
+        return co_presenter_formset(limit)(
+            data,
+            prefix="with",
+            own_emails=[
+                user.email,
+                presenter.email if presenter else "",
+                *user.emailaddress_set.values_list("email", flat=True),
+            ],
+        )
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         settings_row = SpeakerSettings.objects.filter(
@@ -3622,6 +3703,7 @@ class ProposeSessionView(ProposalsOpenMixin, AffiliationFormsetMixin, TemplateVi
         profile_form, session_form, speaker_form, answers_form = (
             kwargs.get("forms") or self.forms()
         )
+        co_presenters = kwargs.get("co_presenters") or self.co_presenters()
         formset = context.get("affiliation_formset")
         # The sections fold, so the alert at the top counts the errors in
         # each one, whichever forms they come from.
@@ -3642,6 +3724,12 @@ class ProposeSessionView(ProposalsOpenMixin, AffiliationFormsetMixin, TemplateVi
                 "answers_form": answers_form,
                 "about_errors": about_errors,
                 "session_errors": len(session_form.errors) + len(answers_form.errors),
+                "co_presenter_formset": co_presenters,
+                "co_presenter_errors": (
+                    co_presenters.total_error_count()
+                    if co_presenters is not None and co_presenters.is_bound
+                    else 0
+                ),
                 "pending_count": (
                     pending_proposals(presenter).count() if presenter else 0
                 ),
@@ -3658,6 +3746,7 @@ class ProposeSessionView(ProposalsOpenMixin, AffiliationFormsetMixin, TemplateVi
         forms = self.forms(request.POST, request.FILES)
         profile_form, session_form, speaker_form, answers_form = forms
         formset = self.get_affiliation_formset()
+        co_presenters = self.co_presenters(request.POST)
         # Every form is validated, not just up to the first bad one, so the
         # page shows everything there is to fix at once.
         checks = [
@@ -3666,31 +3755,68 @@ class ProposeSessionView(ProposalsOpenMixin, AffiliationFormsetMixin, TemplateVi
             speaker_form.is_valid(),
             answers_form.is_valid(),
             not formset.is_bound or formset.is_valid(),
+            co_presenters is None or co_presenters.is_valid(),
         ]
         if not all(checks):
-            return self.render_to_response(self.get_context_data(forms=forms))
+            return self.render_to_response(
+                self.get_context_data(forms=forms, co_presenters=co_presenters)
+            )
         try:
-            proposal = self.create(*forms, formset)
+            proposal, invited, refused = self.create(*forms, formset, co_presenters)
         except ProposalError as exc:
             messages.error(request, str(exc))
             return redirect("speakers:my_proposals")
-        messages.success(
-            request,
+        note = (
             f"Thank you. We have “{proposal.session.title}” and will write to "
-            "you either way.",
+            "you either way."
         )
+        if invited:
+            note += f" We have invited {get_text_list(invited, 'and')} to present it with you."
+        messages.success(request, note)
+        for name, reason in refused:
+            messages.warning(
+                request,
+                f"{name} was not invited. {reason} You can invite them from "
+                "the proposal's edit page.",
+            )
         return redirect("speakers:my_proposals")
 
     @transaction.atomic
-    def create(self, profile_form, session_form, speaker_form, answers_form, formset):
+    def create(
+        self,
+        profile_form,
+        session_form,
+        speaker_form,
+        answers_form,
+        formset,
+        co_presenters=None,
+    ):
         """The presenter, the session, the link, the answers and the
-        proposal, together."""
+        proposal, together, then the invitations to the co-presenters
+        named with it. Returns the proposal, the names of those invited
+        and, for anyone who could not be, their name and why."""
         presenter = self.get_presenter()
         if presenter is None:
             presenter = profile_form.save(commit=False)
             presenter.conference = self.conference
             presenter.user = self.request.user
-            presenter.email = self.request.user.email
+            # A row taken over keeps the address it was reached at.
+            presenter.email = presenter.email or self.request.user.email
+            if presenter.pk is None and self.address_is_held:
+                # The page refuses this before the form is shown; this is
+                # for a row made while they were filling it in.
+                raise ProposalError(self.ADDRESS_HELD)
+            named = profile_form.initial.get("display_name") or ""
+            if (
+                "display_name" in profile_form.changed_data
+                and presenter.pk is not None
+                and presenter.slug_came_from(named)
+            ):
+                # A row taken over was named by whoever made it, and its
+                # web address came from that name. It follows the name the
+                # person gives themselves. An address somebody typed is
+                # kept, and a scheduled presenter's name cannot change.
+                presenter.slug = ""
             presenter.save()
             profile_form.write_handles(self.request.user)
         speaker_form.save(presenter)
@@ -3709,7 +3835,24 @@ class ProposeSessionView(ProposalsOpenMixin, AffiliationFormsetMixin, TemplateVi
             role=session.kind.default_role,
             is_required=True,
         )
-        return submit_proposal(presenter, session, actor=self.request.user)
+        proposal = submit_proposal(presenter, session, actor=self.request.user)
+        invited, refused = [], []
+        for row in co_presenters.named if co_presenters is not None else ():
+            try:
+                invitation = name_co_presenter(
+                    proposal,
+                    presenter,
+                    row["name"],
+                    row["email"],
+                    actor=self.request.user,
+                )
+            except ProposalError as exc:
+                # The proposal is sent all the same: one address that
+                # cannot be invited is no reason to lose it.
+                refused.append((row["name"], str(exc)))
+            else:
+                invited.append(invitation.presenter.display_name)
+        return proposal, invited, refused
 
 
 def _proposals_shell(user, conference, presenter):
@@ -3902,6 +4045,7 @@ class ProposalDetailView(ProposalActionMixin, TemplateView):
                     answers=answers_queryset().filter(session=session),
                 ),
                 "unasked": unasked,
+                "co_presenters": named_co_presenters(proposal),
                 "rail_active": "proposals",
                 **_proposals_shell(self.request.user, self.conference, reader),
             }
@@ -3938,6 +4082,17 @@ class ProposalEditView(ProposalActionMixin, TemplateView):
                 "rail_active": "proposals",
             }
         )
+        if proposal.is_pending:
+            # Who presents it with them, and room to invite someone: only
+            # while it waits for an answer.
+            context.update(
+                {
+                    "co_presenters": named_co_presenters(proposal),
+                    "co_presenter_limit": co_presenter_limit(self.conference),
+                    "co_presenter_places": co_presenter_places(proposal),
+                    "co_presenter_form": CoPresenterForm(prefix="with"),
+                }
+            )
         return context
 
     def answers_form(self, proposal, data=None):
@@ -4135,6 +4290,57 @@ class ProposalEditView(ProposalActionMixin, TemplateView):
             )
         messages.success(request, f"“{session.title}” has been updated.")
         return redirect("speakers:my_proposals")
+
+
+class ProposalCoPresenterInviteView(ProposalActionMixin, View):
+    """A speaker on a proposal invites a co-presenter to it from its edit
+    page: a name and an address, and the invitation goes out at once."""
+
+    def post(self, request, pk):
+        proposal = self.get_presented_proposal()
+        form = CoPresenterForm(request.POST, prefix="with")
+        if not form.is_valid():
+            messages.error(
+                request, "Give the co-presenter's name and a valid email address."
+            )
+            return redirect("speakers:proposal_edit", pk=proposal.pk)
+        try:
+            invitation = name_co_presenter(
+                proposal,
+                self.reader(proposal),
+                form.cleaned_data["name"],
+                form.cleaned_data["email"],
+                actor=request.user,
+            )
+        except ProposalError as exc:
+            messages.error(request, str(exc))
+        else:
+            messages.success(
+                request,
+                f"We have invited {invitation.presenter.display_name}. They "
+                "join the proposal once they accept.",
+            )
+        return redirect("speakers:proposal_edit", pk=proposal.pk)
+
+
+class ProposalCoPresenterTakeBackView(ProposalActionMixin, View):
+    """A speaker on a proposal takes back an invitation to co-present it
+    that a speaker sent and nobody has accepted."""
+
+    def post(self, request, pk, link_pk):
+        proposal = self.get_presented_proposal()
+        try:
+            taken_off = take_back_co_presenter(
+                proposal, link_pk, self.reader(proposal), actor=request.user
+            )
+        except ProposalError as exc:
+            messages.error(request, str(exc))
+        else:
+            messages.success(
+                request,
+                f"The invitation to {taken_off.display_name} has been cancelled.",
+            )
+        return redirect("speakers:proposal_edit", pk=proposal.pk)
 
 
 class ProposalWithdrawView(ProposalActionMixin, View):

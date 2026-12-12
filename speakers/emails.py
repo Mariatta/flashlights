@@ -88,19 +88,37 @@ def invitation_url(invitation):
 
 
 def invitation_subject(invitation, conference):
-    subject = (
-        f"{settings.ACCOUNT_EMAIL_SUBJECT_PREFIX}You're invited to {conference.name}"
-    )
+    if invitation.named_by_id is not None:
+        # From a speaker, about a proposal the team has not answered: it
+        # must not read as the event's own invitation.
+        subject = (
+            f"{settings.ACCOUNT_EMAIL_SUBJECT_PREFIX}You were invited to "
+            f"collaborate on a proposal for {conference.name}"
+        )
+    else:
+        subject = (
+            f"{settings.ACCOUNT_EMAIL_SUBJECT_PREFIX}You're invited to "
+            f"{conference.name}"
+        )
     if invitation.session is not None:
         subject += f": {invitation.session.title}"
     return subject
 
 
 def invitation_context(invitation, *, conference, accept_url, expires_at):
+    session, named_by = invitation.session, invitation.named_by
+    # When a speaker named them as a co-presenter, that speaker typed the
+    # names and the title, to someone who did not ask for the email: they
+    # are shown as words (``as_written``), so no markup of theirs becomes a
+    # link. What they typed is not checked beyond that.
+    shown = as_written if named_by is not None else str
     return {
         "invitation": invitation,
         "presenter": invitation.presenter,
-        "session": invitation.session,
+        "recipient_name": shown(invitation.presenter.display_name),
+        "session": session,
+        "session_title": shown(session.title) if session is not None else "",
+        "named_by_name": shown(named_by.display_name) if named_by is not None else "",
         "conference": conference,
         "accept_url": accept_url,
         "expires_at": expires_at,
@@ -700,9 +718,21 @@ def send_proposal_received_email(proposal):
     return len(recipients) + len(presenters)
 
 
+def proposal_standing_note(proposal):
+    """Where a proposal stands, for someone who has just joined it: an
+    invitation to it still works after it was answered or withdrawn, and
+    they are told which on the way in."""
+    if proposal is not None and proposal.is_withdrawn:
+        return "It has since been withdrawn."
+    if proposal is not None and proposal.is_rejected:
+        return "It was not accepted for this edition."
+    return "The team has yet to decide on it."
+
+
 def send_proposal_agreed_email(invitation):
     """After saying yes to a session that is still a proposal: they are on
-    it, how to sign in again, and that the team has not answered yet."""
+    it, how to sign in again, and where it stands (not answered yet, or
+    since turned down or withdrawn)."""
     presenter, session = invitation.presenter, invitation.session
     proposal = getattr(session, "proposal", None)
     send_email(
@@ -716,6 +746,7 @@ def send_proposal_agreed_email(invitation):
             "conference": invitation.conference,
             "session": session,
             "proposer": proposal.presenter if proposal is not None else None,
+            "standing": proposal_standing_note(proposal),
             "login_url": absolute_url(reverse("account_login")),
         },
         reply_to=team_reply_to(invitation.conference),

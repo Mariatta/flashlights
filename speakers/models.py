@@ -33,6 +33,7 @@ from .constants import (
     BOOLEAN_KINDS,
     CAN_BE_APPROVED,
     CHOICE_KINDS,
+    DEFAULT_CO_PRESENTER_INVITATIONS,
     DEFAULT_GUIDE_KEY,
     DEFAULT_SCHEDULE_STEP,
     IDENTITY_LOCKED_STATUSES,
@@ -126,6 +127,12 @@ def validate_timezone(value):
         raise ValidationError(f"{value!r} is not a known IANA timezone.")
 
 
+def _slug_base(model, text):
+    """What ``text`` derives to as an address, before any number is added
+    to keep it unique."""
+    return slugify(unidecode(text))[:SLUG_BASE_LENGTH] or model._meta.model_name
+
+
 def _unique_slug(model, conference, base, exclude_pk=None):
     """Return ``base`` or ``base-2``, ``base-3``... unused within ``conference``.
 
@@ -137,7 +144,7 @@ def _unique_slug(model, conference, base, exclude_pk=None):
     ``new-2`` instead of shadowing the create route. A title with no letters
     at all falls back to the model's name ("session", "presenter").
     """
-    base = slugify(unidecode(base))[:SLUG_BASE_LENGTH] or model._meta.model_name
+    base = _slug_base(model, base)
     candidate = base
     counter = 2
     queryset = model.objects.filter(conference=conference)
@@ -223,6 +230,16 @@ class SpeakerSettings(TimestampedModel):
         db_default=False,
         help_text="While on, anyone with a portal account may propose a "
         "session, speakers already on the program included.",
+    )
+    # Only for the invitations a speaker starts, on the proposal form or
+    # the proposal's edit page. Organizers add and invite without a limit.
+    max_co_presenter_invitations = models.PositiveSmallIntegerField(
+        "co-presenters a speaker can invite",
+        default=DEFAULT_CO_PRESENTER_INVITATIONS,
+        db_default=DEFAULT_CO_PRESENTER_INVITATIONS,
+        help_text="How many co-presenters the speakers of a proposal can "
+        "invite to it between them. 0 switches that off. Organizers adding "
+        "or inviting speakers are not limited.",
     )
     # The speaker side of the media pipeline (design §8.8): off until the
     # team is ready for speakers to upload and to see shared files. The
@@ -836,6 +853,18 @@ class Presenter(TimestampedModel):
 
     def get_absolute_url(self):
         return reverse("speakers:presenter_detail", kwargs={"slug": self.slug})
+
+    def slug_came_from(self, name):
+        """Whether the web address is exactly what ``name`` derives to, as
+        opposed to one somebody typed.
+
+        Where an address came from is not stored, so this is a reading of
+        it. A number on the end ("dr-bea-7", "ada-lovelace-2026") reads as
+        typed, so the address made for a second presenter of the same name
+        ("dr-bea-2") does too; one typed to be exactly what the name
+        derives to cannot be told apart.
+        """
+        return self.slug == _slug_base(Presenter, name)
 
     @property
     def identity_locked(self):
@@ -2278,6 +2307,18 @@ class Invitation(TimestampedModel):
         null=True,
         blank=True,
         related_name="sent_speaker_invitations",
+    )
+    # A speaker on the proposal named this person as a co-presenter: the
+    # invitation is theirs to take back, it counts towards the edition's
+    # limit, and the email says who named them. Empty when an organizer
+    # invited.
+    named_by = models.ForeignKey(
+        Presenter,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        editable=False,
     )
     message_md = models.TextField(
         "personal message", blank=True, help_text="Markdown, included in the email."

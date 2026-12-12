@@ -11,7 +11,7 @@ from allauth.account.models import EmailAddress
 from django.contrib.auth import get_user_model
 from django.core import signing
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 
 from common.tasks import enqueue
@@ -20,6 +20,8 @@ from portal_account.handles import adopt_role_handles
 
 from .checklists import instantiate_presenter_checklist, set_item_status
 from .constants import (
+    CO_PRESENTER_INVITATION_STATES,
+    CO_PRESENTER_SENDS_PER_PLACE,
     MAX_PENDING_PROPOSALS,
     OPEN_ITEM_STATUSES,
     ChecklistScope,
@@ -978,21 +980,36 @@ def proposable_types(conference):
 
 
 def pending_proposals(presenter):
-    return presenter.proposals.filter(decision=ProposalDecision.PENDING)
+    """The proposals waiting for an answer that this presenter is on: the
+    ones they hold, and the ones they co-present, having accepted the
+    invitation and not withdrawn. An invitation they have not answered
+    puts them on nothing yet."""
+    mine = SessionPresenter.objects.filter(
+        session=OuterRef("session"), presenter=presenter
+    ).said_yes()
+    return Proposal.objects.filter(
+        Q(presenter=presenter) | Exists(mine),
+        conference=presenter.conference_id,
+        decision=ProposalDecision.PENDING,
+    )
 
 
 def _refuse_when_full(presenter, closing):
-    """The three-pending cap, counted with the proposer's row locked.
+    """The three-pending cap, counted with the sender's row locked.
 
     Two posts a moment apart would otherwise each read two pending and
     each write a third. Nothing in the database backs the cap, so the lock
     is what makes it one answer at a time per person.
+
+    Co-presenting a pending proposal counts, so the cap is on what someone
+    is waiting to hear about. It is checked when they send a proposal, not
+    when they accept an invitation to someone else's.
     """
     Presenter.objects.select_for_update().filter(pk=presenter.pk).first()
     if pending_proposals(presenter).count() >= MAX_PENDING_PROPOSALS:
         raise ProposalError(
-            f"You already have {MAX_PENDING_PROPOSALS} proposals waiting for "
-            f"an answer. {closing}"
+            f"You are already on {MAX_PENDING_PROPOSALS} proposals waiting "
+            f"for an answer. {closing}"
         )
 
 
@@ -1039,6 +1056,207 @@ def proposal_co_presenters(proposal):
         # Not the order an organizer arranged them in for the program.
         .order_by("id")
     )
+
+
+def _is_on_proposal(proposal, presenter):
+    """Whether this presenter is one of a proposal's speakers: its
+    proposer, or a co-presenter who accepted and has not withdrawn."""
+    return (
+        proposal.presenter_id == presenter.pk
+        or proposal.session.session_presenters.said_yes()
+        .filter(presenter=presenter)
+        .exists()
+    )
+
+
+def co_presenter_limit(conference):
+    """How many co-presenters the speakers of a proposal may invite to it
+    between them, from the edition's speaker settings. Organizers adding
+    or inviting speakers never ask."""
+    limit = (
+        SpeakerSettings.objects.filter(conference=conference)
+        .values_list("max_co_presenter_invitations", flat=True)
+        .first()
+    )
+    return limit or 0
+
+
+def _named_invitations(session):
+    """The invitations this proposal's speakers started, newest first."""
+    return Invitation.objects.filter(session=session, named_by__isnull=False).order_by(
+        "-creation_date", "-id"
+    )
+
+
+def named_co_presenters(proposal):
+    """Everyone presenting a proposal with its proposer, as its speakers
+    see them: the co-presenters who accepted, and the people its speakers
+    invited who have not, each with where their invitation stands.
+
+    Returns the links in the order they were added, each with ``state``
+    (a word for the page), ``invited_by_speaker`` (it takes one of the
+    edition's places), and ``can_take_back`` (not accepted, which only a
+    speaker's invitation can be here). Someone an organizer added who has
+    not answered is the team's business and is left out, as is anyone who
+    withdrew.
+    """
+    session = proposal.session
+    named = {}
+    # One cancelled is over: taken back, or cancelled by an organizer, who
+    # may since have invited the person themselves.
+    for invitation in _named_invitations(session).filter(cancelled_at__isnull=True):
+        named.setdefault(invitation.presenter_id, invitation)
+    rows = []
+    links = (
+        session.session_presenters.filter(withdrew_at__isnull=True)
+        .exclude(presenter_id=proposal.presenter_id)
+        .select_related("presenter")
+        .order_by("id")
+    )
+    for link in links:
+        invitation = named.get(link.presenter_id)
+        accepted = bool(link.agreed_at or link.confirmed_at)
+        if not accepted and invitation is None:
+            continue
+        link.invited_by_speaker = invitation is not None
+        link.can_take_back = not accepted
+        if accepted:
+            link.state = "Accepted"
+        else:
+            link.state = CO_PRESENTER_INVITATION_STATES.get(
+                invitation.status, "Invited"
+            )
+        rows.append(link)
+    return rows
+
+
+def co_presenter_places(proposal):
+    """How many more co-presenters this proposal's speakers may invite.
+
+    Everyone a speaker invited who is still on the proposal holds a place,
+    whatever their answer, until the invitation is taken back or they come
+    off it."""
+    held = sum(row.invited_by_speaker for row in named_co_presenters(proposal))
+    return max(co_presenter_limit(proposal.conference) - held, 0)
+
+
+def _presenter_to_invite(conference, name, email):
+    """The presenter row for the person a speaker named: theirs when the
+    edition already has one, by its address or by a verified address of
+    its account, so nobody ends up with two; a new one otherwise, as an
+    organizer adding a presenter makes it. The account itself is linked,
+    or created, when they accept (``link_presenter_user``)."""
+    presenters = Presenter.objects.filter(conference=conference)
+    return (
+        presenters.filter(email=email).first()
+        or presenters.filter(
+            user__is_active=True,
+            user__emailaddress__email__iexact=email,
+            user__emailaddress__verified=True,
+        ).first()
+        # Two speakers naming the same new address at once: the second
+        # gets the row the first made.
+        or Presenter.objects.get_or_create(
+            conference=conference, email=email, defaults={"display_name": name}
+        )[0]
+    )
+
+
+def name_co_presenter(proposal, presenter, name, email, actor=None):
+    """One of a proposal's speakers (``presenter``) names a co-presenter
+    by name and address, and the invitation goes out.
+
+    It is the invitation an organizer sends to a session that is still a
+    proposal, with who named them on it: the proposal does not wait for
+    the answer, and accepting puts them on it. Their place in the
+    edition's limit is held from now.
+    """
+    session = proposal.session
+    email = email.strip().lower()
+    with transaction.atomic():
+        _lock_session(session)
+        proposal.refresh_from_db()
+        if not proposal.is_pending:
+            raise ProposalError(no_longer_waiting_note(proposal))
+        if not _is_on_proposal(proposal, presenter):
+            raise ProposalError("You are not on this proposal.")
+        limit = co_presenter_limit(proposal.conference)
+        if not co_presenter_places(proposal):
+            raise ProposalError(
+                f"A proposal's speakers can invite {limit} co-presenters at "
+                "most. Ask the organizers if you need to add someone else."
+            )
+        if _named_invitations(session).count() >= limit * CO_PRESENTER_SENDS_PER_PLACE:
+            raise ProposalError(
+                "Too many invitations have been sent from this proposal. Ask "
+                "the organizers to add anyone else."
+            )
+        invitee = _presenter_to_invite(proposal.conference, name, email)
+        if (
+            invitee.pk == proposal.presenter_id
+            or session.session_presenters.filter(presenter=invitee).exists()
+        ):
+            # Said of this proposal only, which its speakers can see: not
+            # whether the address is known anywhere else.
+            raise ProposalError(
+                f"{email} is already on this proposal, or has been. Ask the "
+                "organizers if they should be back on it."
+            )
+        SessionPresenter.objects.create(
+            session=session,
+            presenter=invitee,
+            role=session.kind.default_role,
+            # The proposal, and the session it may become, do not wait
+            # for someone the team did not choose.
+            is_required=False,
+        )
+        invitation = Invitation(
+            presenter=invitee, session=session, invited_by=actor, named_by=presenter
+        )
+        ActivityLog.record(
+            proposal.conference,
+            "proposal.co_presenter_named",
+            target=session,
+            actor=actor,
+            message=f"{presenter.display_name} invited {invitee.display_name} "
+            "as a co-presenter",
+            presenter_id=invitee.pk,
+            named_by_presenter_id=presenter.pk,
+            proposal_id=proposal.pk,
+        )
+        send_invitation(invitation, actor=actor)
+    return invitation
+
+
+def take_back_co_presenter(proposal, link_pk, presenter, actor=None):
+    """One of a proposal's speakers (``presenter``) takes back an
+    invitation a speaker sent and nobody accepted: the person comes off
+    the proposal and their link stops working. Returns who it was."""
+    session = proposal.session
+    with transaction.atomic():
+        _lock_session(session)
+        proposal.refresh_from_db()
+        if not proposal.is_pending:
+            raise ProposalError(no_longer_waiting_note(proposal))
+        if not _is_on_proposal(proposal, presenter):
+            raise ProposalError("You are not on this proposal.")
+        row = next(
+            (row for row in named_co_presenters(proposal) if row.pk == link_pk), None
+        )
+        if row is None or not row.can_take_back:
+            raise ProposalError(
+                "That invitation has been accepted, or is not one to cancel."
+            )
+        # Declined and expired ones too, so none of them holds a place
+        # should an organizer add the person later.
+        for invitation in _named_invitations(session).filter(
+            presenter=row.presenter,
+            accepted_at__isnull=True,
+            cancelled_at__isnull=True,
+        ):
+            cancel_invitation(invitation, actor=actor)
+        remove_presenter(row, actor=actor)
+    return row.presenter
 
 
 def next_proposer(proposal, leaving):

@@ -137,6 +137,14 @@ A co-presenter (``is_proposer`` false) has the same actions.
             </p>
         {% endif %}
     </div>
+    {% if co_presenters %}
+        <div class="mb-4" id="co-presenters">
+            <h2 class="h6 text-uppercase text-secondary">
+                {% trans "Co-presenters" %}
+            </h2>
+            {% include "speakers/_proposal_co_presenters.html" %}
+        </div>
+    {% endif %}
     {% if is_proposer %}
         {% trans "Your answers" as answers_heading %}
     {% else %}

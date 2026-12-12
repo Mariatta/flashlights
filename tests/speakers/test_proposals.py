@@ -387,7 +387,7 @@ class TestProposing:
         assert reverse("account_login") in content
         assert reverse("account_signup") in content
 
-    def test_the_form_is_two_sections_that_fold(
+    def test_the_form_is_sections_that_fold(
         self, client, conference, enabled, stranger
     ):
         """The form is long: someone rewriting their summary can fold their
@@ -395,9 +395,10 @@ class TestProposing:
         client.force_login(stranger)
         content = client.get(PROPOSE).content.decode()
         assert "About you" in content and "Your session" in content
-        assert content.count("accordion-item") == 2
-        # Both open on arrival: nothing is hidden from a first-time reader.
-        assert content.count("accordion-collapse collapse show") == 2
+        assert "Co-presenters" in content
+        assert content.count("accordion-item") == 3
+        # All open on arrival: nothing is hidden from a first-time reader.
+        assert content.count("accordion-collapse collapse show") == 3
 
     def test_a_returning_proposer_is_not_asked_their_details_again(
         self, client, conference, enabled, stranger
@@ -411,7 +412,7 @@ class TestProposing:
         assert "Your details are already with us" in content
         assert 'name="you-display_name"' not in content
         assert "affiliations-TOTAL_FORMS" in content
-        assert content.count("accordion-item") == 2
+        assert content.count("accordion-item") == 3
 
     def test_the_page_sits_below_the_navbar(self, client, conference, enabled):
         """The base template's body block is the hero above the navbar; a
