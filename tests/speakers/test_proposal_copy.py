@@ -52,7 +52,7 @@ def receipts():
         m
         for m in mail.outbox
         if "We have your proposal" in m.subject
-        or "We have a proposal with you on it" in m.subject
+        or "You have been added as a co-presenter" in m.subject
     ]
 
 
@@ -192,7 +192,7 @@ class TestWhoGetsIt:
         assert mine.to == ["sam@example.com"]
         assert theirs.to == [other.email]
         assert mine.subject.endswith("We have your proposal: Testing")
-        assert theirs.subject.endswith("We have a proposal with you on it: Testing")
+        assert theirs.subject.endswith("You have been added as a co-presenter: Testing")
         assert "What testing is for." in theirs.body
         # Both copies name everyone on the session, the proposer first.
         assert "Presenters: Sam, Robin" in mine.body
@@ -200,8 +200,8 @@ class TestWhoGetsIt:
         # The proposer is the one who can change it, so only they get the link.
         assert MINE in mine.body
         assert MINE not in theirs.body
-        assert "Sam proposed a session" in theirs.body
-        assert "Sam can change or withdraw it" in theirs.body
+        assert "added as a co-presenter in the proposal by Sam." in theirs.body
+        assert "Any of the presenters in this proposal can change" in theirs.body
         # Each copy carries the recipient's own speaker answers only.
         assert "@sam" in mine.body and "@robin" not in mine.body
         assert "@robin" in theirs.body and "@sam" not in theirs.body

@@ -682,7 +682,7 @@ def send_proposal_received_email(proposal, told_otherwise=()):
         subject = (
             "We have your proposal"
             if is_proposer
-            else "We have a proposal with you on it"
+            else "You have been added as a co-presenter"
         )
         send_email(
             f"{settings.ACCOUNT_EMAIL_SUBJECT_PREFIX}{subject}: {session.title}",
