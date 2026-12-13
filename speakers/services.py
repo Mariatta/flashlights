@@ -1182,14 +1182,10 @@ def name_co_presenter(proposal, presenter, name, email, actor=None):
             raise ProposalError("You are not on this proposal.")
         limit = co_presenter_limit(proposal.conference)
         if not co_presenter_places(proposal):
-            raise ProposalError(
-                f"A proposal's speakers can invite {limit} co-presenters at "
-                "most. Ask the organizers if you need to add someone else."
-            )
+            raise ProposalError(f"You can invite at most {limit} co-presenters.")
         if _named_invitations(session).count() >= limit * CO_PRESENTER_SENDS_PER_PLACE:
             raise ProposalError(
-                "Too many invitations have been sent from this proposal. Ask "
-                "the organizers to add anyone else."
+                "Too many invitations have been sent from this proposal."
             )
         invitee = _presenter_to_invite(proposal.conference, name, email)
         if (
@@ -1198,10 +1194,7 @@ def name_co_presenter(proposal, presenter, name, email, actor=None):
         ):
             # Said of this proposal only, which its speakers can see: not
             # whether the address is known anywhere else.
-            raise ProposalError(
-                f"{email} is already on this proposal, or has been. Ask the "
-                "organizers if they should be back on it."
-            )
+            raise ProposalError("This speaker is already in the proposal.")
         SessionPresenter.objects.create(
             session=session,
             presenter=invitee,
@@ -1244,9 +1237,7 @@ def take_back_co_presenter(proposal, link_pk, presenter, actor=None):
             (row for row in named_co_presenters(proposal) if row.pk == link_pk), None
         )
         if row is None or not row.can_take_back:
-            raise ProposalError(
-                "That invitation has been accepted, or is not one to cancel."
-            )
+            raise ProposalError("That invitation cannot be cancelled.")
         # Declined and expired ones too, so none of them holds a place
         # should an organizer add the person later.
         for invitation in _named_invitations(session).filter(

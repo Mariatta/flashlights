@@ -146,7 +146,7 @@ class TestTheLimit:
         enabled.save()
         name_co_presenter(proposal, ada, "Bea", "bea@example.com")
         assert co_presenter_places(proposal) == 0
-        with pytest.raises(ProposalError, match="1 co-presenters at most"):
+        with pytest.raises(ProposalError, match="at most 1 co-presenters"):
             name_co_presenter(proposal, ada, "Cy", "cy@example.com")
 
     def test_a_declined_invitation_holds_its_place_until_taken_back(
@@ -375,13 +375,13 @@ class TestNaming:
 
     def test_nobody_is_named_twice(self, proposal, ada):
         name_co_presenter(proposal, ada, "Bea", "bea@example.com")
-        with pytest.raises(ProposalError, match="already on this proposal"):
+        with pytest.raises(ProposalError, match="already in the proposal"):
             name_co_presenter(proposal, ada, "Bea again", "bea@example.com")
 
     def test_the_proposer_is_not_named_on_their_own(self, proposal, ada):
         # Even once an organizer took them off the session.
         proposal.session.session_presenters.filter(presenter=ada).delete()
-        with pytest.raises(ProposalError, match="already on this proposal"):
+        with pytest.raises(ProposalError, match="already in the proposal"):
             name_co_presenter(proposal, ada, "Ada", "ada@example.com")
 
     def test_only_while_it_waits_for_an_answer(self, proposal, ada):
@@ -462,13 +462,13 @@ class TestTakingBack:
         invitation = name_co_presenter(proposal, ada, "Bea", "bea@example.com")
         accept_invitation(invitation)
         link = proposal.session.session_presenters.get(presenter=invitation.presenter)
-        with pytest.raises(ProposalError, match="has been accepted"):
+        with pytest.raises(ProposalError, match="cannot be cancelled"):
             take_back_co_presenter(proposal, link.pk, ada)
         assert SessionPresenter.objects.filter(pk=link.pk).exists()
 
     def test_the_proposers_own_link_is_not_one(self, proposal, ada):
         link = proposal.session.session_presenters.get(presenter=ada)
-        with pytest.raises(ProposalError, match="not one to cancel"):
+        with pytest.raises(ProposalError, match="cannot be cancelled"):
             take_back_co_presenter(proposal, link.pk, ada)
 
     def test_only_by_someone_on_it(self, conference, proposal, ada):
@@ -572,7 +572,7 @@ class TestTheProposalForm:
         proposal = Proposal.objects.get()
         assert proposal.is_pending
         shown = [str(m) for m in response.context["messages"]]
-        assert "We have invited Bea and Cy to present it with you." in shown[0]
+        assert shown[0].endswith("either way. Invitations sent.")
         invitations = Invitation.objects.filter(session=proposal.session)
         assert {i.presenter.email for i in invitations} == {
             "bea@example.com",
@@ -788,9 +788,9 @@ class TestTheProposalForm:
         proposal = Proposal.objects.get()
         assert Invitation.objects.filter(session=proposal.session).count() == 1
         shown = [str(m) for m in response.context["messages"]]
-        assert "We have invited Bea to present it with you." in shown[0]
+        assert shown[0].endswith("either way. Invitation sent.")
         assert shown[1].startswith("B. Work was not invited.")
-        assert "edit page" in shown[1]
+        assert "edit page" not in shown[1]
 
     def test_someone_proposing_on_invitation_names_one_while_the_call_is_closed(
         self, client, conference, sam
@@ -859,7 +859,7 @@ class TestTheEditPage:
             follow=True,
         )
         assert response.redirect_chain[-1][0] == url("edit", proposal)
-        assert "We have invited Bea." in response.content.decode()
+        assert "Invitation sent." in response.content.decode()
         (message,) = [m for m in mail.outbox if m.to == ["bea@example.com"]]
         assert "by Ada." in message.body
 
@@ -878,7 +878,7 @@ class TestTheEditPage:
             {"with-name": "Me", "with-email": "ada@example.com"},
             follow=True,
         )
-        assert "already on this proposal" in response.content.decode()
+        assert "This speaker is already in the proposal." in response.content.decode()
 
     def test_a_stranger_invites_nobody(self, client, proposal):
         client.force_login(User.objects.create_user(username="sam"))
@@ -895,13 +895,11 @@ class TestTheEditPage:
         client.force_login(ada.user)
         take_back = url("co_presenter_take_back", proposal, link.pk)
         response = client.post(take_back, follow=True)
-        assert "The invitation to Bea has been cancelled." in (
-            response.content.decode()
-        )
+        assert "Invitation cancelled." in response.content.decode()
         assert not SessionPresenter.objects.filter(pk=link.pk).exists()
         # A second click finds nothing to take back.
         response = client.post(take_back, follow=True)
-        assert "not one to cancel" in response.content.decode()
+        assert "That invitation cannot be cancelled." in response.content.decode()
 
     def test_the_page_costs_the_same_however_many_are_named(
         self, client, proposal, ada

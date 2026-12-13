@@ -3771,14 +3771,10 @@ class ProposeSessionView(ProposalsOpenMixin, AffiliationFormsetMixin, TemplateVi
             "you either way."
         )
         if invited:
-            note += f" We have invited {get_text_list(invited, 'and')} to present it with you."
+            note += " Invitation sent." if len(invited) == 1 else " Invitations sent."
         messages.success(request, note)
         for name, reason in refused:
-            messages.warning(
-                request,
-                f"{name} was not invited. {reason} You can invite them from "
-                "the proposal's edit page.",
-            )
+            messages.warning(request, f"{name} was not invited. {reason}")
         return redirect("speakers:my_proposals")
 
     @transaction.atomic
@@ -4305,7 +4301,7 @@ class ProposalCoPresenterInviteView(ProposalActionMixin, View):
             )
             return redirect("speakers:proposal_edit", pk=proposal.pk)
         try:
-            invitation = name_co_presenter(
+            name_co_presenter(
                 proposal,
                 self.reader(proposal),
                 form.cleaned_data["name"],
@@ -4315,11 +4311,7 @@ class ProposalCoPresenterInviteView(ProposalActionMixin, View):
         except ProposalError as exc:
             messages.error(request, str(exc))
         else:
-            messages.success(
-                request,
-                f"We have invited {invitation.presenter.display_name}. They "
-                "join the proposal once they accept.",
-            )
+            messages.success(request, "Invitation sent.")
         return redirect("speakers:proposal_edit", pk=proposal.pk)
 
 
@@ -4330,16 +4322,13 @@ class ProposalCoPresenterTakeBackView(ProposalActionMixin, View):
     def post(self, request, pk, link_pk):
         proposal = self.get_presented_proposal()
         try:
-            taken_off = take_back_co_presenter(
+            take_back_co_presenter(
                 proposal, link_pk, self.reader(proposal), actor=request.user
             )
         except ProposalError as exc:
             messages.error(request, str(exc))
         else:
-            messages.success(
-                request,
-                f"The invitation to {taken_off.display_name} has been cancelled.",
-            )
+            messages.success(request, "Invitation cancelled.")
         return redirect("speakers:proposal_edit", pk=proposal.pk)
 
 
