@@ -196,8 +196,8 @@ for community apps is marked **Breaking**.
   nobody has accepted can be cancelled. Someone the edition already
   knows by that address is not added twice, and someone invited who
   sends a proposal of their own before accepting keeps the one speaker
-  profile, once their account has confirmed that address; until then the
-  form asks them to confirm it or accept the invitation first.
+  profile, once their account has confirmed that address; until then
+  they are asked to confirm it or accept the invitation first.
   **Co-presenters a speaker can invite** on Speaker settings says how
   many a proposal's speakers can invite between them (4 by default, 0 to
   switch it off); organizers adding or inviting speakers are not
