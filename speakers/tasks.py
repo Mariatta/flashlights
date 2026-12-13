@@ -330,12 +330,13 @@ def send_checklist_change_notices_task():
 
 
 @shared_task
-def send_proposal_received_email_task(proposal_id):
-    """Receipt to the proposer and a nudge to the organizers."""
+def send_proposal_received_email_task(proposal_id, told_otherwise=()):
+    """Receipt to the proposer and a nudge to the organizers. See
+    ``send_proposal_received_email`` for ``told_otherwise``."""
     proposal = _proposal(proposal_id)
     if proposal is None:
         return f"Proposal {proposal_id} not found"
-    sent = send_proposal_received_email(proposal)
+    sent = send_proposal_received_email(proposal, told_otherwise)
     return f"Sent proposal receipt and notice to {sent} recipient(s)"
 
 

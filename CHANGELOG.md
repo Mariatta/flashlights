@@ -163,11 +163,11 @@ for community apps is marked **Breaking**.
   them, without accepting again, and is emailed that it was
   resubmitted. A speaker who withdrew stays marked as withdrawn, with
   what they wrote, and is not emailed; the organizers have a button to
-  put them back. The
-  proposals page marks a proposal the team withdrew **Withdrawn by the
-  team**, and the email to a speaker a proposal passes to asks them to
-  check their answers to the questions about them. A
-  proposal's receipt no longer goes to speakers who came off it.
+  put them back. The proposals page marks a proposal the team withdrew
+  **Withdrawn by the team**, and the email to a speaker a proposal
+  passes to asks them to check their answers to the questions about
+  them. A proposal's receipt no longer goes to speakers who came off
+  it.
   Someone put back after the proposal was approved without them is
   confirmed, gets their checklist and is emailed that it is in.
   Upgrading runs one migration, `speakers` 0027, which adds three

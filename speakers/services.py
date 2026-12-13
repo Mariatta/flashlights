@@ -1542,7 +1542,7 @@ def resubmit_proposal(proposal, actor=None, presenter=None):
             put_back_presenter_ids=put_back,
         )
         transaction.on_commit(
-            lambda: enqueue(send_proposal_received_email_task, proposal.pk)
+            lambda: enqueue(send_proposal_received_email_task, proposal.pk, put_back)
         )
         for presenter_id in put_back:
             transaction.on_commit(

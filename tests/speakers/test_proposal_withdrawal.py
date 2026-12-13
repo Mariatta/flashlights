@@ -964,9 +964,13 @@ class TestSendingAgain:
         assert link.agreed_at is not None
         entry = ActivityLog.objects.get(action="proposal.resubmitted")
         assert entry.data["put_back_presenter_ids"] == [ada.pk]
-        (note,) = [m for m in mail.outbox if "Proposal resubmitted" in m.subject]
-        assert note.to == ["ada@example.com"]
+        # One email, and not the copy of the proposal the sender gets.
+        (note,) = [m for m in mail.outbox if m.to == ["ada@example.com"]]
+        assert "Proposal resubmitted: Pairing on tests" in note.subject
         assert "has been resubmitted by Bea." in note.body
+        (receipt,) = [m for m in mail.outbox if m.to == ["bea@example.com"]]
+        assert "We have your proposal" in receipt.subject
+        assert "Ada" in receipt.body
         client.force_login(organizer)
         queue = client.get(reverse("speakers:proposal_queue")).content.decode()
         assert "Left off when sent again" not in queue

@@ -633,9 +633,11 @@ def copied_answers(answers):
     return copied
 
 
-def send_proposal_received_email(proposal):
+def send_proposal_received_email(proposal, told_otherwise=()):
     """At submission: a copy of the proposal to everyone on it, and a nudge
-    to the organizers."""
+    to the organizers. ``told_otherwise`` are the presenters (by id) a
+    proposal sent again was put back with: they are on it, and hear of it
+    in an email of their own."""
     presenter, session = proposal.presenter, proposal.session
     context = {
         "presenter": presenter,
@@ -670,7 +672,8 @@ def send_proposal_received_email(proposal):
     ).select_related("question"):
         speaker_answers.setdefault(answer.presenter_id, []).append(answer)
     reply_to = team_reply_to(proposal.conference)
-    for recipient in presenters:
+    receiving = [p for p in presenters if p.pk not in told_otherwise]
+    for recipient in receiving:
         answers = session_answers + copied_answers(
             speaker_answers.get(recipient.pk, [])
         )
@@ -715,7 +718,7 @@ def send_proposal_received_email(proposal):
                 "proposer": as_written(presenter.display_name),
             },
         )
-    return len(recipients) + len(presenters)
+    return len(recipients) + len(receiving)
 
 
 def proposal_standing_note(proposal):
