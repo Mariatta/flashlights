@@ -154,6 +154,16 @@ types people may propose is set on **Types and roles**. The page needs the
 speaker settings permission, which the Program team's leads and the
 Organizers team hold.
 
+A proposer can name the people they present with, by name and email address,
+on the proposal form or later from the proposal's edit page; so can a
+co-presenter who has accepted. Each one gets the invitation you would send to
+a session that is still a proposal, with a line saying who named them, and
+appears on the session's page as a presenter with an invitation sent. The
+proposal does not wait for their answer. **Co-presenters a speaker can
+invite** in **Speaker settings** says how many a proposal's speakers can
+invite between them (4 unless you change it, 0 to switch it off). It applies
+only to them: you can add and invite presenters without a limit.
+
 Proposals land in **Proposals** under **Speakers**, and a notice goes to the
 organizers' email address from the same settings. There you can:
 

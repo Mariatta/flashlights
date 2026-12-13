@@ -8,7 +8,7 @@ Thank you for accepting the invitation. You are now on this proposal for **{{ co
 
 - **{{ session.title }}** ({{ session.kind.name }}){% if proposer %}, proposed by {{ proposer.display_name }}{% endif %}
 
-The team has yet to decide on it.
+{{ standing }}
 
 ## Your account
 

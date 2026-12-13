@@ -291,8 +291,9 @@ class TestTheProposerWithdraws:
         assert reverse("speakers:my_profile") in note.body
 
     def test_the_new_proposer_may_go_over_the_cap(self, conference, proposal, ada, bea):
-        """The cap guards sending, not inheriting."""
-        for n in range(MAX_PENDING_PROPOSALS):
+        """The cap guards sending, not inheriting. Co-presenting this one
+        already takes one of her places."""
+        for n in range(MAX_PENDING_PROPOSALS - 1):
             submit_proposal(bea, make_session(conference, title=f"Hers {n}"))
         withdraw_from_proposal(proposal, ada)
         proposal.refresh_from_db()

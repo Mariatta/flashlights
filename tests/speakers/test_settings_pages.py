@@ -41,6 +41,7 @@ class TestSpeakerSettingsPage:
                 "proposals_open": "on",
                 "proposals_intro_md": "Tell us about your project.",
                 "organizers_email": "",
+                "max_co_presenter_invitations": "2",
                 "conference_timezone": "America/Los_Angeles",
                 "schedule_step_minutes": "5",
                 "default_premiere_location": "YOUTUBE",
@@ -52,6 +53,8 @@ class TestSpeakerSettingsPage:
         row = SpeakerSettings.objects.get(conference=conference)
         assert row.proposals_open and row.conference_timezone == "America/Los_Angeles"
         assert row.schedule_step_minutes == 5
+        # How many co-presenters a proposal's speakers can invite.
+        assert row.max_co_presenter_invitations == 2
         assert ActivityLog.objects.filter(action="speakers.settings_changed").exists()
 
     def test_the_grid_step_divides_an_hour(self, client, conference):
@@ -79,6 +82,7 @@ class TestSpeakerSettingsPage:
             SETTINGS,
             {
                 "organizers_email": "",
+                "max_co_presenter_invitations": "4",
                 "conference_timezone": "UTC",
                 "schedule_step_minutes": "7",
                 "default_premiere_location": "YOUTUBE",
@@ -103,6 +107,7 @@ class TestSpeakerSettingsPage:
         client.force_login(lead_of_program())
         form = {
             "organizers_email": "",
+            "max_co_presenter_invitations": "4",
             "conference_timezone": "UTC",
             "default_premiere_location": "YOUTUBE",
         }
@@ -143,6 +148,7 @@ class TestSpeakerSettingsPage:
         client.force_login(lead_of_program())
         form = {
             "organizers_email": "",
+            "max_co_presenter_invitations": "4",
             "schedule_step_minutes": "60",
             "default_premiere_location": "YOUTUBE",
         }

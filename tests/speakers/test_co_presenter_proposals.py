@@ -137,7 +137,8 @@ class TestReading:
         response = client.get(url("detail", proposal))
         assert response.context["is_proposer"] is True
         content = response.content.decode()
-        assert "Co-presenter" not in content and "sent by Ada" not in content
+        assert ">Co-presenter</span>" not in content
+        assert "sent by Ada" not in content
 
     def test_they_may_edit_and_withdraw(self, client, proposal, bea):
         client.force_login(bea.user)

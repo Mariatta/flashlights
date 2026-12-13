@@ -275,6 +275,16 @@ urlpatterns = [
         name="proposal_edit",
     ),
     path(
+        "proposals/<int:pk>/co-presenters/",
+        views.ProposalCoPresenterInviteView.as_view(),
+        name="proposal_co_presenter_invite",
+    ),
+    path(
+        "proposals/<int:pk>/co-presenters/<int:link_pk>/cancel/",
+        views.ProposalCoPresenterTakeBackView.as_view(),
+        name="proposal_co_presenter_take_back",
+    ),
+    path(
         "proposals/<int:pk>/withdraw/",
         views.ProposalWithdrawView.as_view(),
         name="proposal_withdraw",

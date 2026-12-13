@@ -7,7 +7,11 @@
 {% block content %}
     <div class="col-lg-8 mx-auto">
         <h1 class="h3 mb-1">
-            {% blocktranslate with conference=conference.name %}You're invited to {{ conference }}{% endblocktranslate %}
+            {% if invitation.named_by_id %}
+                {% blocktranslate with conference=conference.name %}You were invited to collaborate on a proposal for {{ conference }}{% endblocktranslate %}
+            {% else %}
+                {% blocktranslate with conference=conference.name %}You're invited to {{ conference }}{% endblocktranslate %}
+            {% endif %}
         </h1>
         <p class="text-secondary">
             {% blocktranslate with name=invitation.presenter.display_name %}Hi {{ name }}, this invitation is for you.{% endblocktranslate %}
