@@ -151,11 +151,10 @@ so in the message and the team will withdraw it. When you are the last
 speaker on it, the proposal is withdrawn. Either way the organizing team
 is emailed and you get an email confirming it; a speaker the proposal
 passes to is emailed too. Anyone who was on the proposal when it was
-withdrawn, or came off it before, can send it again; it goes back with
-only the sender on it. The others get an email saying so, and the team
-puts back anyone who replies that they are still presenting it. If you
-withdrew the whole proposal as its last speaker and someone else sends it
-again, you are not emailed: you stay off it, as someone who withdrew.
+withdrawn, or came off it before, can send it again, and becomes its
+proposer. Everyone else who was on it and did not withdraw is back on it
+with them, without accepting again, and gets an email saying it was
+resubmitted. If you withdrew, you stay off it and are not emailed.
 
 ### Co-presenters on your proposal
 

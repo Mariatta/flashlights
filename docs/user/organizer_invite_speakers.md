@@ -202,13 +202,12 @@ speaker still on it
 who has no account cannot send it again: they are emailed that it was
 withdrawn and asked to reply to you if they still want to present it.
 
-A proposal sent again comes back with only the speaker who sent it. Anyone
-else who was on it is marked **Left off when sent again**, on the proposals
-page and on the proposal's page: they did not withdraw, and they are emailed
-to reply if they are still presenting it. **Put back on proposal** on the
-proposal's page puts them back. The exception is a speaker who withdrew
-the whole proposal as its last speaker: they stay marked **Speaker
-withdrew**, with what they wrote, and are not emailed.
+A proposal sent again comes back with the speaker who sent it as its
+proposer, and with everyone else who was on it and did not withdraw. They
+do not accept again, and are emailed that it was resubmitted. A speaker
+who withdrew stays marked **Speaker withdrew**, with what they wrote, and
+is not emailed; **Put back on proposal** on the proposal's page puts them
+back. Someone you took off the session stays off it.
 
 ## Cancelling a session, and bringing it back
 

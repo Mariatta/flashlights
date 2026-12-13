@@ -47,7 +47,7 @@ PROPOSAL_WITHDRAWAL_CONFIRMED_TEMPLATE = (
     "emails/speakers/proposal_withdrawal_confirmed.md"
 )
 PROPOSAL_HANDED_OVER_TEMPLATE = "emails/speakers/proposal_handed_over.md"
-PROPOSAL_LEFT_OFF_TEMPLATE = "emails/speakers/proposal_left_off.md"
+PROPOSAL_RESUBMITTED_TEMPLATE = "emails/speakers/proposal_resubmitted.md"
 SESSION_CANCELLED_TEMPLATE = "emails/speakers/session_cancelled.md"
 WITHDRAWAL_CONFIRMED_TEMPLATE = "emails/speakers/withdrawal_confirmed.md"
 PRESENTER_WITHDREW_TEMPLATE = "emails/speakers/presenter_withdrew_for_organizers.md"
@@ -887,13 +887,14 @@ def send_proposal_handed_over_email(proposal, presenter, leaving):
     )
 
 
-def send_proposal_left_off_email(proposal, presenter, sender):
-    """To a speaker left off a withdrawn proposal someone else sent again."""
+def send_proposal_resubmitted_email(proposal, presenter, sender):
+    """To a speaker put back on a withdrawn proposal someone else sent
+    again."""
     send_email(
-        f"{settings.ACCOUNT_EMAIL_SUBJECT_PREFIX}Sent again without you: "
+        f"{settings.ACCOUNT_EMAIL_SUBJECT_PREFIX}Proposal resubmitted: "
         f"{proposal.session.title}",
         [presenter.email],
-        markdown_template=PROPOSAL_LEFT_OFF_TEMPLATE,
+        markdown_template=PROPOSAL_RESUBMITTED_TEMPLATE,
         context={
             "presenter": presenter,
             "conference": proposal.conference,
