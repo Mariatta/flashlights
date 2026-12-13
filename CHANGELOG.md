@@ -185,6 +185,25 @@ for community apps is marked **Breaking**.
   speaker who changed it when one did; what you typed stays in the
   form, and saving again replaces theirs. An organizer's change to the
   same fields counts too, and the note then says "Someone".
+- **Speakers name their co-presenters on a proposal.** The proposal form
+  has a **Co-presenters** part: a name and an email address for each
+  person you present with. We write to them when the proposal is sent,
+  saying you invited them to collaborate on it, and the proposal goes to
+  the team without waiting for their answer. They show as Invited on the
+  proposal's page and join it once they accept. The proposal's edit page
+  offers the same while the proposal is waiting for an answer, to its
+  proposer and to any co-presenter who has accepted, and an invitation
+  nobody has accepted can be cancelled. Someone the edition already
+  knows by that address is not added twice, and someone invited who
+  sends a proposal of their own before accepting keeps the one speaker
+  profile. **Co-presenters a speaker can invite** on Speaker settings
+  says how many a proposal's speakers can invite between them (4 by
+  default, 0 to switch it off); organizers adding or inviting speakers
+  are not limited. On upgrade, a migration adds the setting.
+- **Co-presenting counts towards the three pending proposals.** A
+  proposal you co-present, once you have accepted the invitation to it,
+  counts like one you sent while it waits for an answer. The cap is
+  checked when you send a proposal, not when you accept an invitation.
 
 ## 0.5.1 (2026-11-11)
 
