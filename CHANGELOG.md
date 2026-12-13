@@ -196,10 +196,13 @@ for community apps is marked **Breaking**.
   nobody has accepted can be cancelled. Someone the edition already
   knows by that address is not added twice, and someone invited who
   sends a proposal of their own before accepting keeps the one speaker
-  profile. **Co-presenters a speaker can invite** on Speaker settings
-  says how many a proposal's speakers can invite between them (4 by
-  default, 0 to switch it off); organizers adding or inviting speakers
-  are not limited. On upgrade, a migration adds the setting.
+  profile, once their account has confirmed that address; until then the
+  form asks them to confirm it or accept the invitation first.
+  **Co-presenters a speaker can invite** on Speaker settings says how
+  many a proposal's speakers can invite between them (4 by default, 0 to
+  switch it off); organizers adding or inviting speakers are not
+  limited. Upgrading runs one migration, `speakers` 0028, which adds two
+  columns.
 - **Co-presenting counts towards the three pending proposals.** A
   proposal you co-present, once you have accepted the invitation to it,
   counts like one you sent while it waits for an answer. The cap is
