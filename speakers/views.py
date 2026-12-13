@@ -3572,6 +3572,18 @@ class ProposalsOpenMixin(SpeakerModuleRequiredMixin):
         return may_propose(self.conference, self.request.user)
 
 
+def own_addresses(user, presenter):
+    """Every address this person is known by, lower-cased: their account's,
+    their presenter row's, and any other they added to the account. Naming
+    one of them would invite them to their own proposal."""
+    addresses = [
+        user.email,
+        presenter.email if presenter else "",
+        *user.emailaddress_set.values_list("email", flat=True),
+    ]
+    return {address.strip().lower() for address in addresses if address}
+
+
 class ProposeSessionView(ProposalsOpenMixin, AffiliationFormsetMixin, TemplateView):
     """The front door: propose a session for this edition.
 
@@ -3687,11 +3699,7 @@ class ProposeSessionView(ProposalsOpenMixin, AffiliationFormsetMixin, TemplateVi
         return co_presenter_formset(limit)(
             data,
             prefix="with",
-            own_emails=[
-                user.email,
-                presenter.email if presenter else "",
-                *user.emailaddress_set.values_list("email", flat=True),
-            ],
+            own_emails=own_addresses(user, presenter),
         )
 
     def get_context_data(self, **kwargs):
@@ -4300,10 +4308,14 @@ class ProposalCoPresenterInviteView(ProposalActionMixin, View):
                 request, "Give the co-presenter's name and a valid email address."
             )
             return redirect("speakers:proposal_edit", pk=proposal.pk)
+        reader = self.reader(proposal)
+        if form.cleaned_data["email"] in own_addresses(request.user, reader):
+            messages.error(request, "That is your own address.")
+            return redirect("speakers:proposal_edit", pk=proposal.pk)
         try:
             name_co_presenter(
                 proposal,
-                self.reader(proposal),
+                reader,
                 form.cleaned_data["name"],
                 form.cleaned_data["email"],
                 actor=request.user,

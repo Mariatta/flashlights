@@ -863,6 +863,21 @@ class TestTheEditPage:
         (message,) = [m for m in mail.outbox if m.to == ["bea@example.com"]]
         assert "by Ada." in message.body
 
+    def test_their_own_addresses_are_refused(self, client, proposal, ada):
+        EmailAddress.objects.create(
+            user=ada.user, email="ada@work.example", verified=False
+        )
+        client.force_login(ada.user)
+        for own in (ada.email.upper(), "ada@work.example"):
+            response = client.post(
+                url("co_presenter_invite", proposal),
+                {"with-name": "Me", "with-email": own},
+                follow=True,
+            )
+            assert "That is your own address." in response.content.decode()
+        assert not Invitation.objects.filter(session=proposal.session).exists()
+        assert proposal.session.session_presenters.count() == 1
+
     def test_a_name_and_an_address_are_both_needed(self, client, proposal, ada):
         client.force_login(ada.user)
         response = client.post(
@@ -872,10 +887,11 @@ class TestTheEditPage:
         assert not Invitation.objects.exists()
 
     def test_a_refusal_is_said_on_the_page(self, client, proposal, ada):
+        name_co_presenter(proposal, ada, "Bea", "bea@example.com")
         client.force_login(ada.user)
         response = client.post(
             url("co_presenter_invite", proposal),
-            {"with-name": "Me", "with-email": "ada@example.com"},
+            {"with-name": "Bea", "with-email": "bea@example.com"},
             follow=True,
         )
         assert "This speaker is already in the proposal." in response.content.decode()
