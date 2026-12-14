@@ -1919,9 +1919,10 @@ class SessionPresenter(TimestampedModel):
         editable=False,
         help_text="What the presenter wrote to the team when withdrawing.",
     )
-    # Someone else sent the withdrawn proposal again, which leaves everyone
-    # but the sender off it. They are flagged like someone who withdrew, and
-    # did not: this is what words it for the organizers.
+    # Someone else sent the withdrawn proposal again, at a time when that
+    # left everyone but the sender off it. They were flagged like someone
+    # who withdrew, and did not: this is what words it for the organizers.
+    # Nothing sets it now, and the next resend puts them back.
     left_off_on_resend = models.BooleanField(
         default=False, db_default=False, editable=False
     )

@@ -47,7 +47,7 @@ PROPOSAL_WITHDRAWAL_CONFIRMED_TEMPLATE = (
     "emails/speakers/proposal_withdrawal_confirmed.md"
 )
 PROPOSAL_HANDED_OVER_TEMPLATE = "emails/speakers/proposal_handed_over.md"
-PROPOSAL_LEFT_OFF_TEMPLATE = "emails/speakers/proposal_left_off.md"
+PROPOSAL_RESUBMITTED_TEMPLATE = "emails/speakers/proposal_resubmitted.md"
 SESSION_CANCELLED_TEMPLATE = "emails/speakers/session_cancelled.md"
 WITHDRAWAL_CONFIRMED_TEMPLATE = "emails/speakers/withdrawal_confirmed.md"
 PRESENTER_WITHDREW_TEMPLATE = "emails/speakers/presenter_withdrew_for_organizers.md"
@@ -633,9 +633,11 @@ def copied_answers(answers):
     return copied
 
 
-def send_proposal_received_email(proposal):
+def send_proposal_received_email(proposal, told_otherwise=()):
     """At submission: a copy of the proposal to everyone on it, and a nudge
-    to the organizers."""
+    to the organizers. ``told_otherwise`` are the presenters (by id) a
+    proposal sent again was put back with: they are on it, and hear of it
+    in an email of their own."""
     presenter, session = proposal.presenter, proposal.session
     context = {
         "presenter": presenter,
@@ -670,7 +672,8 @@ def send_proposal_received_email(proposal):
     ).select_related("question"):
         speaker_answers.setdefault(answer.presenter_id, []).append(answer)
     reply_to = team_reply_to(proposal.conference)
-    for recipient in presenters:
+    receiving = [p for p in presenters if p.pk not in told_otherwise]
+    for recipient in receiving:
         answers = session_answers + copied_answers(
             speaker_answers.get(recipient.pk, [])
         )
@@ -679,7 +682,7 @@ def send_proposal_received_email(proposal):
         subject = (
             "We have your proposal"
             if is_proposer
-            else "We have a proposal with you on it"
+            else "You were invited as a co-presenter"
         )
         send_email(
             f"{settings.ACCOUNT_EMAIL_SUBJECT_PREFIX}{subject}: {session.title}",
@@ -691,7 +694,6 @@ def send_proposal_received_email(proposal):
                 "presenter": recipient,
                 "is_proposer": is_proposer,
                 "title": as_written(session.title),
-                "proposer": as_written(presenter.display_name),
                 "answers": answers,
             },
             verbatim=[section["text"] for section in copy["sections"]]
@@ -715,7 +717,7 @@ def send_proposal_received_email(proposal):
                 "proposer": as_written(presenter.display_name),
             },
         )
-    return len(recipients) + len(presenters)
+    return len(recipients) + len(receiving)
 
 
 def proposal_standing_note(proposal):
@@ -887,18 +889,24 @@ def send_proposal_handed_over_email(proposal, presenter, leaving):
     )
 
 
-def send_proposal_left_off_email(proposal, presenter, sender):
-    """To a speaker left off a withdrawn proposal someone else sent again."""
+def send_proposal_resubmitted_email(proposal, presenter, sender):
+    """To a speaker put back on a withdrawn proposal someone else sent
+    again. Only someone with an account is pointed at My proposals."""
     send_email(
-        f"{settings.ACCOUNT_EMAIL_SUBJECT_PREFIX}Sent again without you: "
+        f"{settings.ACCOUNT_EMAIL_SUBJECT_PREFIX}Proposal resubmitted: "
         f"{proposal.session.title}",
         [presenter.email],
-        markdown_template=PROPOSAL_LEFT_OFF_TEMPLATE,
+        markdown_template=PROPOSAL_RESUBMITTED_TEMPLATE,
         context={
             "presenter": presenter,
             "conference": proposal.conference,
             "session": proposal.session,
             "sender": as_written(sender.display_name),
+            "proposals_url": (
+                absolute_url(reverse("speakers:my_proposals"))
+                if presenter.user_id
+                else ""
+            ),
         },
         reply_to=team_reply_to(proposal.conference),
     )

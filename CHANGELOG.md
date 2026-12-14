@@ -158,16 +158,16 @@ for community apps is marked **Breaking**.
   and what they wrote, and whoever runs the program can withdraw the
   whole proposal from its page, after a page that says who will be
   emailed. Any speaker who was on a proposal when it was withdrawn, or
-  came off it before, can send it again; it comes back with only the
-  sender on it. The others are emailed that it went back without them,
-  and the organizers' pages mark them **Left off when sent again**,
-  apart from a speaker who withdrew, with a button to put them back. A
-  speaker who withdrew the whole proposal as its last speaker stays
-  marked as withdrawn, with what they wrote, and is not emailed. The
-  proposals page marks a proposal the team withdrew **Withdrawn by the
-  team**, and the email to a speaker a proposal passes to asks them to
-  check their answers to the questions about them. A
-  proposal's receipt no longer goes to speakers who came off it.
+  came off it before, can send it again, and becomes its proposer.
+  Everyone else who was on it and did not withdraw is back on it with
+  them, without accepting again, and is emailed that it was
+  resubmitted. A speaker who withdrew stays marked as withdrawn, with
+  what they wrote, and is not emailed; the organizers have a button to
+  put them back. The proposals page marks a proposal the team withdrew
+  **Withdrawn by the team**, and the email to a speaker a proposal
+  passes to asks them to check their answers to the questions about
+  them. A proposal's receipt no longer goes to speakers who came off
+  it.
   Someone put back after the proposal was approved without them is
   confirmed, gets their checklist and is emailed that it is in.
   Upgrading runs one migration, `speakers` 0027, which adds three
@@ -207,6 +207,8 @@ for community apps is marked **Breaking**.
   proposal you co-present, once you have accepted the invitation to it,
   counts like one you sent while it waits for an answer. The cap is
   checked when you send a proposal, not when you accept an invitation.
+- **The receipt for a proposal is reworded.** Wording changes only, in
+  the copy a co-presenter gets and in its subject.
 
 ## 0.5.1 (2026-11-11)
 

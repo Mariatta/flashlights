@@ -20,8 +20,8 @@ from .constants import (
 from .emails import (
     PROPOSAL_APPROVED_TEMPLATE,
     PROPOSAL_HANDED_OVER_TEMPLATE,
-    PROPOSAL_LEFT_OFF_TEMPLATE,
     PROPOSAL_REJECTED_TEMPLATE,
+    PROPOSAL_RESUBMITTED_TEMPLATE,
     PROPOSAL_WITHDRAWAL_CONFIRMED_TEMPLATE,
     PROPOSAL_WITHDRAWN_BY_TEAM_TEMPLATE,
     SESSION_CANCELLED_TEMPLATE,
@@ -39,10 +39,10 @@ from .emails import (
     send_proposal_agreed_email,
     send_proposal_approved_email,
     send_proposal_handed_over_email,
-    send_proposal_left_off_email,
     send_proposal_presenter_withdrew_notice,
     send_proposal_received_email,
     send_proposal_rejected_email,
+    send_proposal_resubmitted_email,
     send_proposal_withdrawal_confirmation_email,
     send_proposal_withdrawn_by_team_email,
     send_schedule_update_email,
@@ -330,12 +330,13 @@ def send_checklist_change_notices_task():
 
 
 @shared_task
-def send_proposal_received_email_task(proposal_id):
-    """Receipt to the proposer and a nudge to the organizers."""
+def send_proposal_received_email_task(proposal_id, told_otherwise=()):
+    """Receipt to the proposer and a nudge to the organizers. See
+    ``send_proposal_received_email`` for ``told_otherwise``."""
     proposal = _proposal(proposal_id)
     if proposal is None:
         return f"Proposal {proposal_id} not found"
-    sent = send_proposal_received_email(proposal)
+    sent = send_proposal_received_email(proposal, told_otherwise)
     return f"Sent proposal receipt and notice to {sent} recipient(s)"
 
 
@@ -485,10 +486,10 @@ def send_proposal_handed_over_email_task(proposal_id, presenter_id, entry_id):
 
 
 @email_task()
-def send_proposal_left_off_email_task(proposal_id, presenter_id, entry_id):
-    """Tell a speaker a proposal was sent again without them."""
+def send_proposal_resubmitted_email_task(proposal_id, presenter_id, entry_id):
+    """Tell a speaker a proposal they are on was sent again."""
     found = _proposal_notice(
-        proposal_id, presenter_id, entry_id, PROPOSAL_LEFT_OFF_TEMPLATE
+        proposal_id, presenter_id, entry_id, PROPOSAL_RESUBMITTED_TEMPLATE
     )
     if found is None:
         return f"Nothing to send for proposal {proposal_id}"
@@ -496,8 +497,8 @@ def send_proposal_left_off_email_task(proposal_id, presenter_id, entry_id):
     sender = Presenter.objects.filter(pk=entry.data["presenter_id"]).first()
     if sender is None:
         return f"Nothing to send for proposal {proposal_id}"
-    send_proposal_left_off_email(proposal, presenter, sender)
-    return f"Sent left-off email for proposal {proposal_id}"
+    send_proposal_resubmitted_email(proposal, presenter, sender)
+    return f"Sent resubmitted email for proposal {proposal_id}"
 
 
 @email_task()

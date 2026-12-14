@@ -56,10 +56,10 @@ from .tasks import (
     send_proposal_agreed_email_task,
     send_proposal_approved_email_task,
     send_proposal_handed_over_email_task,
-    send_proposal_left_off_email_task,
     send_proposal_presenter_withdrew_notice_task,
     send_proposal_received_email_task,
     send_proposal_rejected_email_task,
+    send_proposal_resubmitted_email_task,
     send_proposal_withdrawal_confirmation_email_task,
     send_proposal_withdrawn_by_team_email_task,
     send_session_cancelled_email_task,
@@ -1439,10 +1439,11 @@ def resubmit_proposal(proposal, actor=None, presenter=None):
     proposal.
 
     Any speaker who was on it can send it (``presenter``, the proposer when
-    not given). It comes back with only the sender on it, as its proposer:
-    everyone else who was on it is flagged as having come off it, for an
-    organizer to put back. Someone who accepted the invitation to it while
-    it was withdrawn was never one of them: they stay, as a co-presenter.
+    not given), and becomes its proposer. Everyone else who was on it and
+    did not withdraw is back on it with them, without accepting again, and
+    is told. Whoever withdrew stays off, as does someone an organizer took
+    off the session. Someone who accepted the invitation to it while it
+    was withdrawn stays too, as a co-presenter.
     """
     with transaction.atomic():
         # Under the lock: two of its speakers sending at once, or a double
@@ -1469,17 +1470,7 @@ def resubmit_proposal(proposal, actor=None, presenter=None):
         # Its proposer withdrew it as the last speaker, unless the team
         # withdrew it for everyone.
         withdrew_it = None if proposal.withdrawn_by_team else proposal.presenter_id
-        left_off = []
-        if (
-            taken_from
-            and proposal.withdrawn_by_team
-            and not proposal.session.session_presenters.filter(
-                presenter=taken_from
-            ).exists()
-        ):
-            # An organizer took them off the session and left them the
-            # proposal: there is no link to flag, and they are still told.
-            left_off.append(taken_from.pk)
+        put_back = []
         for link in proposal.session.session_presenters.all():
             said_yes_at = link.agreed_at or link.confirmed_at
             if link.presenter_id == presenter.pk:
@@ -1487,7 +1478,8 @@ def resubmit_proposal(proposal, actor=None, presenter=None):
                 link.withdrawal_message = ""
                 link.left_off_on_resend = False
             elif link.presenter_id == proposal.presenter_id or (
-                # Flagging a late joiner would let them send it next time.
+                # Dating a late joiner's yes back would let them send it
+                # next time.
                 said_yes_at
                 and (
                     link.withdrew_at
@@ -1496,7 +1488,7 @@ def resubmit_proposal(proposal, actor=None, presenter=None):
                 )
             ):
                 link.agreed_at = said_yes_at or proposal.submitted_at
-                if link.withdrew_at:
+                if link.withdrew_at and not link.left_off_on_resend:
                     pass
                 elif link.presenter_id == withdrew_it:
                     # They withdrew, with the whole proposal: now that it
@@ -1505,12 +1497,12 @@ def resubmit_proposal(proposal, actor=None, presenter=None):
                     link.withdrawal_message = proposal.withdrawal_note
                     link.left_off_on_resend = False
                 else:
-                    # They did not withdraw: the flag says who did this,
-                    # and they are told.
+                    # They did not withdraw, even if an earlier resend left
+                    # them off: they are back on it, and told.
+                    link.withdrew_at = None
                     link.withdrawal_message = ""
-                    link.left_off_on_resend = True
-                    link.withdrew_at = now
-                    left_off.append(link.presenter_id)
+                    link.left_off_on_resend = False
+                    put_back.append(link.presenter_id)
             else:
                 continue
             link.save(
@@ -1549,15 +1541,15 @@ def resubmit_proposal(proposal, actor=None, presenter=None):
             presenter_id=presenter.pk,
             proposal_id=proposal.pk,
             previous_presenter_id=taken_from.pk if taken_from else None,
-            left_off_presenter_ids=left_off,
+            put_back_presenter_ids=put_back,
         )
         transaction.on_commit(
-            lambda: enqueue(send_proposal_received_email_task, proposal.pk)
+            lambda: enqueue(send_proposal_received_email_task, proposal.pk, put_back)
         )
-        for presenter_id in left_off:
+        for presenter_id in put_back:
             transaction.on_commit(
                 lambda presenter_id=presenter_id: enqueue(
-                    send_proposal_left_off_email_task,
+                    send_proposal_resubmitted_email_task,
                     proposal.pk,
                     presenter_id,
                     entry.pk,
