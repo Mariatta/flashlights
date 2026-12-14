@@ -306,7 +306,7 @@ class TestProposing:
         response = client.post(
             reverse("speakers:proposal_resubmit", args=[proposal.pk]), follow=True
         )
-        assert "with the team again" in response.content.decode()
+        assert "has been resubmitted." in response.content.decode()
         proposal.refresh_from_db()
         assert proposal.decision == ProposalDecision.PENDING
         assert proposal.decided_at is None and proposal.decided_by is None

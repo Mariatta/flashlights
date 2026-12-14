@@ -839,7 +839,7 @@ class TestSendingAgain:
         client.force_login(bea.user)
         assert url("resubmit", proposal) in client.get(MINE).content.decode()
         response = client.post(url("resubmit", proposal), follow=True)
-        assert "is with the team again" in response.content.decode()
+        assert "has been resubmitted." in response.content.decode()
         proposal.refresh_from_db()
         assert proposal.is_pending
         assert proposal.presenter == bea

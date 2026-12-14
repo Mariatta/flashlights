@@ -4444,7 +4444,7 @@ class ProposalResubmitView(ProposalActionMixin, View):
             return redirect("speakers:my_proposals")
         messages.success(
             request,
-            f"“{proposal.session.title}” is with the team again.",
+            f"“{proposal.session.title}” has been resubmitted.",
         )
         return redirect("speakers:my_proposals")
 
