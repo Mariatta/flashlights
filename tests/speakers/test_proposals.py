@@ -504,18 +504,25 @@ class TestWhereProposalsLive:
         assert 'id="appSidebar"' in content
         assert "Propose a session" not in content
 
-    def test_a_proposer_who_volunteers_keeps_them_in_the_volunteering_rail(
+    def test_a_proposer_who_volunteers_has_the_proposals_menu_too(
         self, client, conference, enabled, stranger
     ):
+        """Volunteering is about volunteering: their proposals are not in
+        its menu, and its menu is not on their proposals."""
         VolunteerProfile.objects.create(user=stranger, conference=conference)
         client.force_login(stranger)
         propose(client, conference)
         proposal = Proposal.objects.get(presenter__user=stranger)
         for page in proposal_pages(proposal):
             content = client.get(page).content.decode()
-            assert "My volunteering" in content and "My proposals" in content, page
+            assert "My volunteering" not in content, page
             assert "My speaker checklist" not in content, page
             assert highlighted(content) == [MINE], page
+        hub = client.get(reverse("volunteer:index")).content.decode()
+        assert "My volunteering" in hub
+        assert f'href="{MINE}"' not in hub.split('id="appSidebar"', 1)[1]
+        # The top bar still leads to them.
+        assert f'href="{MINE}">Proposals</a>' in hub
 
     def test_a_speaker_keeps_them_in_the_speaking_menu(
         self, client, conference, enabled, stranger
@@ -530,17 +537,6 @@ class TestWhereProposalsLive:
             content = client.get(page).content.decode()
             assert "My speaker checklist" in content, page
             assert highlighted(content) == [MINE], page
-
-    def test_an_instance_without_volunteering_has_no_volunteering_rail(
-        self, client, conference, enabled, stranger, settings
-    ):
-        """An application from when the instance had volunteering."""
-        VolunteerProfile.objects.create(user=stranger, conference=conference)
-        client.force_login(stranger)
-        propose(client, conference)
-        settings.VOLUNTEERING_ENABLED = False
-        content = client.get(MINE).content.decode()
-        assert "My proposals" in content and "My volunteering" not in content
 
     def test_a_proposer_whose_volunteering_was_declined_has_no_volunteering_menu(
         self, client, conference, enabled, stranger
@@ -1253,8 +1249,8 @@ class TestTheProposalPage:
     def test_the_edit_page_sits_in_the_same_frame_as_the_proposal(
         self, client, conference, enabled, stranger
     ):
-        """Nothing about volunteering for someone who does not volunteer;
-        the volunteering rail once they do; the speaker's once they speak."""
+        """Nothing about volunteering, volunteer or not; the speaker's menu
+        once they speak."""
         client.force_login(stranger)
         propose(client, conference)
         proposal = Proposal.objects.get(presenter__user=stranger)
@@ -1265,7 +1261,7 @@ class TestTheProposalPage:
         assert "My speaker checklist" not in content
         VolunteerProfile.objects.create(user=stranger, conference=conference)
         content = client.get(edit).content.decode()
-        assert "My volunteering" in content
+        assert "My volunteering" not in content
         assert "My speaker checklist" not in content
         link = proposal.session.session_presenters.get()
         link.confirmed_at = datetime.now(timezone.utc)

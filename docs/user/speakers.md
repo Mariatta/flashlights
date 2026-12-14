@@ -112,7 +112,7 @@ volunteered with us in a previous year.
    answers only the organizers or reviewers read. Whenever you sign in again,
    the portal opens on this page, and a **Proposals** menu takes you back to it.
    If you also volunteer with us this year, the volunteer hub is your home
-   instead and **My proposals** is in its menu. If you created the account but
+   instead, and the **Proposals** menu is still there. If you created the account but
    did not send a proposal that day, the home page offers to propose or to
    volunteer, whichever you came for. While we are not taking volunteer
    applications it offers proposing alone. When we are taking neither

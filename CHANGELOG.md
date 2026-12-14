@@ -209,22 +209,18 @@ for community apps is marked **Breaking**.
   checked when you send a proposal, not when you accept an invitation.
 - **The receipt for a proposal is reworded.** Wording changes only, in
   the copy a co-presenter gets and in its subject.
-- **The proposal edit page no longer shows the volunteering menu to
-  everyone.** It sits in the same frame as My proposals and the
-  proposal's own page: the speaker's menu for someone on the program,
-  the volunteering menu for a volunteer, and the short Proposals menu
-  otherwise.
-- **No volunteering menu on proposal pages when volunteering is off.**
-  On an instance with volunteering switched off, My proposals and a
-  proposal's pages showed the volunteering menu to someone with an
-  earlier volunteer application. They now show the Proposals menu.
-- **Proposal pages always have a side menu.** Someone whose proposal
-  is still waiting, and who neither volunteers nor is on the program
-  yet, gets a short Proposals menu on My proposals and on a proposal's
-  pages: My proposals and, while the call is open, Propose a session.
-  It is the same for the proposer and for a co-presenter. Before, these
-  pages had no side menu for them. The Propose a session form keeps its
-  full width and gets a breadcrumb back to My proposals.
+- **Proposal pages have a side menu of their own.** My proposals and a
+  proposal's page, edit page and withdraw page show the speaker's menu
+  to someone on the program, and a short Proposals menu to everyone
+  else: My proposals and, while the call is open, Propose a session. It
+  is the same for the proposer and for a co-presenter. Before, they had
+  no side menu, or the volunteering one, and the edit page showed the
+  volunteering menu to everyone.
+- **The volunteering menu is about volunteering.** "My proposals" is
+  no longer in it, and it no longer appears on proposal pages. A
+  volunteer reaches their proposals from the Proposals tab at the top.
+- **The Propose a session form has a breadcrumb.** It keeps its full
+  width, with a breadcrumb back to My proposals.
 
 ## 0.5.1 (2026-11-11)
 
