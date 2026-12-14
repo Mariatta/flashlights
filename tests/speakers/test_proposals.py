@@ -84,6 +84,24 @@ def stranger(db):
     return User.objects.create_user(username="sam", email="sam@example.com")
 
 
+def highlighted(content):
+    """Where the side menu says the reader is: the links it marks current."""
+    return re.findall(
+        r'<a class="nav-link d-flex align-items-center active"\s+href="([^"]+)"'
+        r'\s+aria-current="page">',
+        content,
+    )
+
+
+def proposal_pages(proposal):
+    return [
+        MINE,
+        proposal_url(proposal),
+        reverse("speakers:proposal_edit", args=[proposal.pk]),
+        reverse("speakers:proposal_withdraw", args=[proposal.pk]),
+    ]
+
+
 def propose(client, conference, title="A talk about testing", level="ALL"):
     """Post the form the way the page does."""
     return client.post(
@@ -387,6 +405,18 @@ class TestProposing:
         assert reverse("account_login") in content
         assert reverse("account_signup") in content
 
+    def test_the_form_has_a_breadcrumb_and_no_side_menu(
+        self, client, conference, enabled, stranger
+    ):
+        """Back to My proposals for someone signed in; Home alone otherwise."""
+        crumb = f'<a href="{MINE}">My proposals</a>'
+        content = client.get(PROPOSE).content.decode()
+        assert 'aria-label="breadcrumb"' in content and crumb not in content
+        client.force_login(stranger)
+        content = client.get(PROPOSE).content.decode()
+        assert 'aria-label="breadcrumb"' in content and crumb in content
+        assert 'id="appSidebar"' not in content
+
     def test_the_form_is_sections_that_fold(
         self, client, conference, enabled, stranger
     ):
@@ -443,7 +473,7 @@ class TestWhereProposalsLive:
             in client.get(reverse("speakers:my_dashboard")).content.decode()
         )
 
-    def test_a_proposer_sees_them_on_a_page_of_their_own(
+    def test_a_proposer_sees_them_without_volunteering_or_speaking_menus(
         self, client, conference, enabled, stranger
     ):
         """Nothing about volunteering: proposing is what they came to do."""
@@ -454,15 +484,52 @@ class TestWhereProposalsLive:
         assert "My volunteering" not in content
         assert "My speaker checklist" not in content
 
+    def test_a_proposer_has_a_short_menu_of_their_own_on_every_proposal_page(
+        self, client, conference, enabled, stranger
+    ):
+        client.force_login(stranger)
+        propose(client, conference)
+        proposal = Proposal.objects.get(presenter__user=stranger)
+        for page in proposal_pages(proposal):
+            content = client.get(page).content.decode()
+            assert 'id="appSidebar"' in content, page
+            assert highlighted(content) == [MINE], page
+            assert "Propose a session" in content, page
+            assert "My volunteering" not in content, page
+            assert "My speaker checklist" not in content, page
+        # Once the call closes there is nothing to propose.
+        enabled.proposals_open = False
+        enabled.save()
+        content = client.get(MINE).content.decode()
+        assert 'id="appSidebar"' in content
+        assert "Propose a session" not in content
+
     def test_a_proposer_who_volunteers_keeps_them_in_the_volunteering_rail(
         self, client, conference, enabled, stranger
     ):
         VolunteerProfile.objects.create(user=stranger, conference=conference)
         client.force_login(stranger)
         propose(client, conference)
-        content = client.get(MINE).content.decode()
-        assert "My volunteering" in content and "My proposals" in content
-        assert "My speaker checklist" not in content
+        proposal = Proposal.objects.get(presenter__user=stranger)
+        for page in proposal_pages(proposal):
+            content = client.get(page).content.decode()
+            assert "My volunteering" in content and "My proposals" in content, page
+            assert "My speaker checklist" not in content, page
+            assert highlighted(content) == [MINE], page
+
+    def test_a_speaker_keeps_them_in_the_speaking_menu(
+        self, client, conference, enabled, stranger
+    ):
+        client.force_login(stranger)
+        propose(client, conference)
+        proposal = Proposal.objects.get(presenter__user=stranger)
+        link = proposal.session.session_presenters.get()
+        link.confirmed_at = datetime.now(timezone.utc)
+        link.save(update_fields=["confirmed_at"])
+        for page in proposal_pages(proposal):
+            content = client.get(page).content.decode()
+            assert "My speaker checklist" in content, page
+            assert highlighted(content) == [MINE], page
 
     def test_an_instance_without_volunteering_has_no_volunteering_rail(
         self, client, conference, enabled, stranger, settings
@@ -475,7 +542,7 @@ class TestWhereProposalsLive:
         content = client.get(MINE).content.decode()
         assert "My proposals" in content and "My volunteering" not in content
 
-    def test_a_proposer_whose_volunteering_was_declined_has_a_page_of_their_own(
+    def test_a_proposer_whose_volunteering_was_declined_has_no_volunteering_menu(
         self, client, conference, enabled, stranger
     ):
         VolunteerProfile.objects.create(
@@ -1207,7 +1274,7 @@ class TestTheProposalPage:
         assert "My speaker checklist" in content
         assert "My volunteering" not in content
 
-    def test_a_proposer_who_is_not_a_speaker_yet_has_it_on_a_page_of_its_own(
+    def test_a_proposer_who_is_not_a_speaker_yet_reads_it_outside_the_speaking_menu(
         self, client, conference, enabled, stranger
     ):
         client.force_login(stranger)

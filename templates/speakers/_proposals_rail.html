@@ -1,0 +1,15 @@
+{% load i18n %}
+{% comment %}
+Rail for someone with proposals and nothing else here yet. Rails are menus,
+never data rows.
+
+Uses from speakers.context_processors.speaker_module:
+    speaker_proposals_open (the "Propose a session" item, while the edition
+        takes proposals)
+{% endcomment %}
+{% url 'speakers:my_proposals' as my_proposals_url %}
+{% include "portal/_sidebar_item.html" with url=my_proposals_url label=_("My proposals") icon="icon-send" active=True only %}
+{% if speaker_proposals_open %}
+    {% url 'speakers:propose' as propose_url %}
+    {% include "portal/_sidebar_item.html" with url=propose_url label=_("Propose a session") icon="icon-plus" only %}
+{% endif %}

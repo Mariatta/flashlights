@@ -1,0 +1,12 @@
+{% extends "portal/base_sidebar.html" %}
+{% load i18n %}
+{% comment %}
+Shell for the proposal pages of someone who volunteers and is not on the
+program: their volunteering rail, with My proposals highlighted.
+{% endcomment %}
+{% block sidebar_title %}
+    {% trans "My volunteering" %}
+{% endblock sidebar_title %}
+{% block sidebar %}
+    {% include "volunteer/_volunteer_rail.html" with active="proposals" %}
+{% endblock sidebar %}

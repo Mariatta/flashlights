@@ -3866,7 +3866,7 @@ def _proposals_shell(user, conference, presenter):
     whose proposal nobody has answered is not a speaker yet, so they sit in
     the volunteering rail when the person volunteers (an application
     waiting, waitlisted or approved, on an instance that has volunteering),
-    and on a page of their own when proposing is all they came to do.
+    and in a short rail of their own when proposing is all they came to do.
     Returns ``on_the_program`` and ``shell`` for the template context.
     """
     on_the_program = bool(presenter and presenter.is_onboarded)
@@ -3879,9 +3879,9 @@ def _proposals_shell(user, conference, presenter):
     if on_the_program:
         shell = "speakers/_speaker_shell.html"
     elif volunteering:
-        shell = "portal/base_sidebar.html"
+        shell = "speakers/_proposals_volunteer_shell.html"
     else:
-        shell = "portal/base.html"
+        shell = "speakers/_proposals_shell.html"
     return {"on_the_program": on_the_program, "shell": shell}
 
 
