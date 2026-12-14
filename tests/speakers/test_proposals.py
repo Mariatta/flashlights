@@ -454,6 +454,31 @@ class TestWhereProposalsLive:
         assert "My volunteering" not in content
         assert "My speaker checklist" not in content
 
+    def test_a_proposer_has_a_short_menu_of_their_own_on_every_proposal_page(
+        self, client, conference, enabled, stranger
+    ):
+        client.force_login(stranger)
+        propose(client, conference)
+        proposal = Proposal.objects.get(presenter__user=stranger)
+        pages = [
+            MINE,
+            proposal_url(proposal),
+            reverse("speakers:proposal_edit", args=[proposal.pk]),
+            reverse("speakers:proposal_withdraw", args=[proposal.pk]),
+        ]
+        for page in pages:
+            content = client.get(page).content.decode()
+            assert 'id="appSidebar"' in content, page
+            assert "Propose a session" in content, page
+            assert "My volunteering" not in content, page
+            assert "My speaker checklist" not in content, page
+        # Once the call closes there is nothing to propose.
+        enabled.proposals_open = False
+        enabled.save()
+        content = client.get(MINE).content.decode()
+        assert 'id="appSidebar"' in content
+        assert "Propose a session" not in content
+
     def test_a_proposer_who_volunteers_keeps_them_in_the_volunteering_rail(
         self, client, conference, enabled, stranger
     ):

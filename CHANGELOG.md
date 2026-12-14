@@ -212,11 +212,18 @@ for community apps is marked **Breaking**.
 - **The proposal edit page no longer shows the volunteering menu to
   everyone.** It sits in the same frame as My proposals and the
   proposal's own page: the speaker's menu for someone on the program,
-  the volunteering menu for a volunteer, and no side menu otherwise.
+  the volunteering menu for a volunteer, and the short Proposals menu
+  otherwise.
 - **No volunteering menu on proposal pages when volunteering is off.**
   On an instance with volunteering switched off, My proposals and a
   proposal's pages showed the volunteering menu to someone with an
-  earlier volunteer application. They now show no side menu.
+  earlier volunteer application. They now show the Proposals menu.
+- **Proposal pages always have a side menu.** Someone whose proposal
+  is still waiting, and who neither volunteers nor is on the program
+  yet, gets a short Proposals menu on My proposals and on a proposal's
+  pages: My proposals and, while the call is open, Propose a session.
+  It is the same for the proposer and for a co-presenter. Before, these
+  pages had no side menu for them.
 
 ## 0.5.1 (2026-11-11)
 

@@ -187,6 +187,14 @@ class TestReading:
             not in client.get(url("edit", proposal)).content.decode()
         )
 
+    def test_a_co_presenter_not_on_the_program_has_the_proposals_menu(
+        self, client, proposal, bea
+    ):
+        client.force_login(bea.user)
+        content = client.get(url("detail", proposal)).content.decode()
+        assert 'id="appSidebar"' in content
+        assert "My speaker checklist" not in content
+
     def test_an_accepted_one_links_to_the_session_once_they_can_open_it(
         self, client, conference, proposal, bea
     ):
