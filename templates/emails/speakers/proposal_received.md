@@ -4,7 +4,7 @@
 
 Hi {{ presenter.display_name }},
 
-{% if is_proposer %}Thank you for proposing a session for {{ conference.name }}. We have it, and here is a copy of what you sent.{% else %}You were invited as a co-presenter in this proposal. We have it, and here is a copy of what was sent.{% endif %}
+{% if is_proposer %}Thank you for proposing a session for {{ conference.name }}. We have it, and here is a copy of what you sent.{% else %}You were invited as a co-presenter in this proposal for {{ conference.name }}. Here is a copy of what was sent.{% endif %}
 
 ## {{ title }}
 

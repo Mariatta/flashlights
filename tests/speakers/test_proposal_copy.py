@@ -200,7 +200,11 @@ class TestWhoGetsIt:
         # Only the proposer's copy carries the link to their proposals.
         assert MINE in mine.body
         assert MINE not in theirs.body
-        assert "You were invited as a co-presenter in this proposal." in theirs.body
+        assert (
+            f"You were invited as a co-presenter in this proposal for "
+            f"{proposal.conference.name}. Here is a copy of what was sent."
+            in " ".join(theirs.body.split())
+        )
         # Not by whom: on a proposal sent again that is not its proposer.
         assert "by Sam" not in theirs.body
         assert "Any presenter who has accepted can change" in theirs.body
