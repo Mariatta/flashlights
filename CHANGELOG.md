@@ -213,12 +213,15 @@ for community apps is marked **Breaking**.
   proposal's page, edit page and withdraw page show the speaker's menu
   to someone on the program, and a short Proposals menu to everyone
   else: My proposals and, while the call is open, Propose a session. It
-  is the same for the proposer and for a co-presenter. Before, they had
-  no side menu, or the volunteering one, and the edit page showed the
-  volunteering menu to everyone.
+  is the same for the proposer and for a co-presenter. Before, anyone
+  not on the program had no side menu or the volunteering one, and the
+  edit page showed the volunteering menu to everyone.
 - **The volunteering menu is about volunteering.** "My proposals" is
   no longer in it, and it no longer appears on proposal pages. A
-  volunteer reaches their proposals from the Proposals tab at the top.
+  volunteer reaches their proposals from the Proposals tab at the top,
+  or from the Speaking tab once they are on the program. A volunteer
+  with no proposal yet proposes from the "Propose a session" card on
+  the volunteer hub.
 - **The Propose a session form has a breadcrumb.** It keeps its full
   width, with a breadcrumb back to My proposals.
 
