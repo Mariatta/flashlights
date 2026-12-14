@@ -194,6 +194,8 @@ class TestReading:
         content = client.get(url("detail", proposal)).content.decode()
         assert 'id="appSidebar"' in content
         assert "My speaker checklist" not in content
+        assert "My volunteering" not in content
+        assert f'href="{reverse("speakers:my_proposals")}"' in content
 
     def test_an_accepted_one_links_to_the_session_once_they_can_open_it(
         self, client, conference, proposal, bea
