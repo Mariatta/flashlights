@@ -682,7 +682,7 @@ def send_proposal_received_email(proposal, told_otherwise=()):
         subject = (
             "We have your proposal"
             if is_proposer
-            else "You have been added as a co-presenter"
+            else "You were invited as a co-presenter"
         )
         send_email(
             f"{settings.ACCOUNT_EMAIL_SUBJECT_PREFIX}{subject}: {session.title}",
@@ -694,7 +694,6 @@ def send_proposal_received_email(proposal, told_otherwise=()):
                 "presenter": recipient,
                 "is_proposer": is_proposer,
                 "title": as_written(session.title),
-                "proposer": as_written(presenter.display_name),
                 "answers": answers,
             },
             verbatim=[section["text"] for section in copy["sections"]]

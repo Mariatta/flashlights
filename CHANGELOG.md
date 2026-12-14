@@ -207,6 +207,8 @@ for community apps is marked **Breaking**.
   proposal you co-present, once you have accepted the invitation to it,
   counts like one you sent while it waits for an answer. The cap is
   checked when you send a proposal, not when you accept an invitation.
+- **The receipt for a proposal is reworded.** Wording changes only, in
+  the copy a co-presenter gets and in its subject.
 
 ## 0.5.1 (2026-11-11)
 
