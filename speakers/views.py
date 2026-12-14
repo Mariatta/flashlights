@@ -3865,13 +3865,14 @@ def _proposals_shell(user, conference, presenter):
     A speaker sees their proposals with the rest of their speaking; someone
     whose proposal nobody has answered is not a speaker yet, so they sit in
     the volunteering rail when the person volunteers (an application
-    waiting, waitlisted or approved), and on a page of their own when
-    proposing is all they came to do. Returns ``on_the_program`` and
-    ``shell`` for the template context.
+    waiting, waitlisted or approved, on an instance that has volunteering),
+    and on a page of their own when proposing is all they came to do.
+    Returns ``on_the_program`` and ``shell`` for the template context.
     """
     on_the_program = bool(presenter and presenter.is_onboarded)
     volunteering = (
-        VolunteerProfile.objects.filter(user=user, conference=conference)
+        settings.VOLUNTEERING_ENABLED
+        and VolunteerProfile.objects.filter(user=user, conference=conference)
         .exclude(application_status__in=CLOSED_APPLICATIONS)
         .exists()
     )
@@ -4084,6 +4085,9 @@ class ProposalEditView(ProposalActionMixin, TemplateView):
                 # And when, to tell an edit made since from an older one.
                 "opened": kwargs.get("opened") or timezone.now().isoformat(),
                 "rail_active": "proposals",
+                **_proposals_shell(
+                    self.request.user, self.conference, self.reader(proposal)
+                ),
             }
         )
         if proposal.is_pending:

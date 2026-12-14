@@ -170,6 +170,23 @@ class TestReading:
         content = client.get(url("detail", proposal)).content.decode()
         assert "My speaker checklist" in content
 
+    def test_the_edit_page_has_the_readers_own_frame_too(
+        self, client, conference, proposal, ada, bea
+    ):
+        on_the_program(conference, bea)
+        Proposal.objects.filter(pk=proposal.pk).update(
+            decision=ProposalDecision.PENDING
+        )
+        client.force_login(bea.user)
+        assert (
+            "My speaker checklist" in client.get(url("edit", proposal)).content.decode()
+        )
+        client.force_login(ada.user)
+        assert (
+            "My speaker checklist"
+            not in client.get(url("edit", proposal)).content.decode()
+        )
+
     def test_an_accepted_one_links_to_the_session_once_they_can_open_it(
         self, client, conference, proposal, bea
     ):
