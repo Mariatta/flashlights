@@ -968,6 +968,7 @@ class TestSendingAgain:
         (note,) = [m for m in mail.outbox if m.to == ["ada@example.com"]]
         assert "Proposal resubmitted: Pairing on tests" in note.subject
         assert "has been resubmitted by Bea." in note.body
+        assert reverse("speakers:my_proposals") in note.body
         (receipt,) = [m for m in mail.outbox if m.to == ["bea@example.com"]]
         assert "We have your proposal" in receipt.subject
         assert "Ada" in receipt.body
@@ -1218,6 +1219,18 @@ class TestSendingAgain:
         cy = send_proposal_resubmitted_email_task(proposal.pk, bea.pk, entry.pk)
         assert cy == f"Nothing to send for proposal {proposal.pk}"
         assert len(mail.outbox) == 1
+
+    def test_the_resubmitted_email_links_only_someone_with_an_account(
+        self, conference, proposal, ada, bea, run
+    ):
+        cy = make_presenter(conference, display_name="Cy", email="cy@example.com")
+        add_presenter(proposal.session, cy, agreed_at=timezone.now())
+        withdraw_proposal_for_everyone(proposal)
+        mail.outbox.clear()
+        run(resubmit_proposal, proposal, presenter=bea)
+        (note,) = [m for m in mail.outbox if m.to == ["cy@example.com"]]
+        assert "has been resubmitted by Bea." in note.body
+        assert "My proposals" not in note.body
 
     def test_two_sending_at_once_send_it_once(self, proposal, ada, bea):
         """The second request loaded the proposal while it was withdrawn."""

@@ -154,7 +154,7 @@ passes to is emailed too. Anyone who was on the proposal when it was
 withdrawn, or came off it before, can send it again, and becomes its
 proposer. Everyone else who was on it and did not withdraw is back on it
 with them, without accepting again, and gets an email saying it was
-resubmitted. If you withdrew, you stay off it and are not emailed.
+resubmitted, with a link to My proposals. If you withdrew, you stay off it and are not emailed.
 
 ### Co-presenters on your proposal
 

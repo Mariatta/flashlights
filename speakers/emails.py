@@ -891,7 +891,7 @@ def send_proposal_handed_over_email(proposal, presenter, leaving):
 
 def send_proposal_resubmitted_email(proposal, presenter, sender):
     """To a speaker put back on a withdrawn proposal someone else sent
-    again."""
+    again. Only someone with an account is pointed at My proposals."""
     send_email(
         f"{settings.ACCOUNT_EMAIL_SUBJECT_PREFIX}Proposal resubmitted: "
         f"{proposal.session.title}",
@@ -902,6 +902,11 @@ def send_proposal_resubmitted_email(proposal, presenter, sender):
             "conference": proposal.conference,
             "session": proposal.session,
             "sender": as_written(sender.display_name),
+            "proposals_url": (
+                absolute_url(reverse("speakers:my_proposals"))
+                if presenter.user_id
+                else ""
+            ),
         },
         reply_to=team_reply_to(proposal.conference),
     )
