@@ -1183,6 +1183,30 @@ class TestTheProposalPage:
         # A speaker reads it with the rest of their speaking.
         assert "My speaker checklist" in content
 
+    def test_the_edit_page_sits_in_the_same_frame_as_the_proposal(
+        self, client, conference, enabled, stranger
+    ):
+        """Nothing about volunteering for someone who does not volunteer;
+        the volunteering rail once they do; the speaker's once they speak."""
+        client.force_login(stranger)
+        propose(client, conference)
+        proposal = Proposal.objects.get(presenter__user=stranger)
+        edit = reverse("speakers:proposal_edit", args=[proposal.pk])
+        content = client.get(edit).content.decode()
+        assert "A talk about testing" in content
+        assert "My volunteering" not in content
+        assert "My speaker checklist" not in content
+        VolunteerProfile.objects.create(user=stranger, conference=conference)
+        content = client.get(edit).content.decode()
+        assert "My volunteering" in content
+        assert "My speaker checklist" not in content
+        link = proposal.session.session_presenters.get()
+        link.confirmed_at = datetime.now(timezone.utc)
+        link.save(update_fields=["confirmed_at"])
+        content = client.get(edit).content.decode()
+        assert "My speaker checklist" in content
+        assert "My volunteering" not in content
+
     def test_a_proposer_who_is_not_a_speaker_yet_has_it_on_a_page_of_its_own(
         self, client, conference, enabled, stranger
     ):

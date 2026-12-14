@@ -4085,6 +4085,9 @@ class ProposalEditView(ProposalActionMixin, TemplateView):
                 # And when, to tell an edit made since from an older one.
                 "opened": kwargs.get("opened") or timezone.now().isoformat(),
                 "rail_active": "proposals",
+                **_proposals_shell(
+                    self.request.user, self.conference, self.reader(proposal)
+                ),
             }
         )
         if proposal.is_pending:
