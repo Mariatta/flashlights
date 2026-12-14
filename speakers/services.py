@@ -1488,7 +1488,7 @@ def resubmit_proposal(proposal, actor=None, presenter=None):
                 )
             ):
                 link.agreed_at = said_yes_at or proposal.submitted_at
-                if link.withdrew_at:
+                if link.withdrew_at and not link.left_off_on_resend:
                     pass
                 elif link.presenter_id == withdrew_it:
                     # They withdrew, with the whole proposal: now that it
@@ -1497,7 +1497,9 @@ def resubmit_proposal(proposal, actor=None, presenter=None):
                     link.withdrawal_message = proposal.withdrawal_note
                     link.left_off_on_resend = False
                 else:
-                    # They did not withdraw: they are back on it, and told.
+                    # They did not withdraw, even if an earlier resend left
+                    # them off: they are back on it, and told.
+                    link.withdrew_at = None
                     link.withdrawal_message = ""
                     link.left_off_on_resend = False
                     put_back.append(link.presenter_id)

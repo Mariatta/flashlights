@@ -1018,6 +1018,20 @@ class TestSendingAgain:
         assert "Ada withdrew from this proposal" not in page
         assert "left off" in page
 
+    def test_one_left_off_earlier_is_put_back_by_the_next_resend(
+        self, proposal, ada, bea, run
+    ):
+        withdraw_proposal_for_everyone(proposal)
+        resubmit_proposal(proposal, presenter=bea)
+        leave_off(proposal, ada)
+        withdraw_proposal_for_everyone(proposal)
+        mail.outbox.clear()
+        run(resubmit_proposal, proposal, presenter=bea)
+        link = link_of(proposal, ada)
+        assert link.withdrew_at is None and link.left_off_on_resend is False
+        (note,) = [m for m in mail.outbox if m.to == ["ada@example.com"]]
+        assert "Proposal resubmitted" in note.subject
+
     def test_withdrawn_with_no_date_everyone_who_said_yes_can_send_it(
         self, conference, proposal, ada, bea
     ):

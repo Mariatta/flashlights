@@ -504,7 +504,8 @@ others who did not withdraw stay on it, without accepting again, and are
 emailed that it was resubmitted. A proposer who withdrew it as its last
 speaker is flagged as having withdrawn, with their note, and is not
 emailed. (`left_off_on_resend` marks links from when sending again took
-everyone but the sender off; nothing sets it now.) The three-pending cap counts the proposals
+everyone but the sender off; nothing sets it now, and the next time it
+is sent again they are put back.) The three-pending cap counts the proposals
 someone holds and the ones they co-present, having accepted and not
 withdrawn (`pending_proposals`); it is checked when they send one, not when
 they accept an invitation.
