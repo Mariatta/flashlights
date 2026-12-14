@@ -464,6 +464,17 @@ class TestWhereProposalsLive:
         assert "My volunteering" in content and "My proposals" in content
         assert "My speaker checklist" not in content
 
+    def test_an_instance_without_volunteering_has_no_volunteering_rail(
+        self, client, conference, enabled, stranger, settings
+    ):
+        """An application from when the instance had volunteering."""
+        VolunteerProfile.objects.create(user=stranger, conference=conference)
+        client.force_login(stranger)
+        propose(client, conference)
+        settings.VOLUNTEERING_ENABLED = False
+        content = client.get(MINE).content.decode()
+        assert "My proposals" in content and "My volunteering" not in content
+
     def test_a_proposer_whose_volunteering_was_declined_has_a_page_of_their_own(
         self, client, conference, enabled, stranger
     ):

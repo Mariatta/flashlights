@@ -209,6 +209,10 @@ for community apps is marked **Breaking**.
   checked when you send a proposal, not when you accept an invitation.
 - **The receipt for a proposal is reworded.** Wording changes only, in
   the copy a co-presenter gets and in its subject.
+- **No volunteering menu on proposal pages when volunteering is off.**
+  On an instance with volunteering switched off, My proposals and a
+  proposal's pages showed the volunteering menu to someone with an
+  earlier volunteer application. They now show no side menu.
 
 ## 0.5.1 (2026-11-11)
 
