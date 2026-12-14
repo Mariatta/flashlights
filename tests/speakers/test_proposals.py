@@ -405,6 +405,18 @@ class TestProposing:
         assert reverse("account_login") in content
         assert reverse("account_signup") in content
 
+    def test_the_form_has_a_breadcrumb_and_no_side_menu(
+        self, client, conference, enabled, stranger
+    ):
+        """Back to My proposals for someone signed in; Home alone otherwise."""
+        crumb = f'<a href="{MINE}">My proposals</a>'
+        content = client.get(PROPOSE).content.decode()
+        assert 'aria-label="breadcrumb"' in content and crumb not in content
+        client.force_login(stranger)
+        content = client.get(PROPOSE).content.decode()
+        assert 'aria-label="breadcrumb"' in content and crumb in content
+        assert 'id="appSidebar"' not in content
+
     def test_the_form_is_sections_that_fold(
         self, client, conference, enabled, stranger
     ):
@@ -501,8 +513,8 @@ class TestWhereProposalsLive:
         proposal = Proposal.objects.get(presenter__user=stranger)
         for page in proposal_pages(proposal):
             content = client.get(page).content.decode()
-            assert "My volunteering" in content and "My proposals" in content
-            assert "My speaker checklist" not in content
+            assert "My volunteering" in content and "My proposals" in content, page
+            assert "My speaker checklist" not in content, page
             assert highlighted(content) == [MINE], page
 
     def test_a_speaker_keeps_them_in_the_speaking_menu(

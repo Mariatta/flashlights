@@ -223,7 +223,8 @@ for community apps is marked **Breaking**.
   yet, gets a short Proposals menu on My proposals and on a proposal's
   pages: My proposals and, while the call is open, Propose a session.
   It is the same for the proposer and for a co-presenter. Before, these
-  pages had no side menu for them.
+  pages had no side menu for them. The Propose a session form keeps its
+  full width and gets a breadcrumb back to My proposals.
 
 ## 0.5.1 (2026-11-11)
 

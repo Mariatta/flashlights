@@ -12,6 +12,16 @@ portal already knows.
 {% block head_title %}
     {% trans "Propose a session" %}
 {% endblock head_title %}
+{% block breadcrumb %}
+    {% trans "Propose a session" as bc_page %}
+    {% if user.is_authenticated %}
+        {% trans "My proposals" as bc_section %}
+        {% url 'speakers:my_proposals' as bc_url %}
+        {% include "portal/_breadcrumbs.html" with section=bc_section section_url=bc_url page=bc_page %}
+    {% else %}
+        {% include "portal/_breadcrumbs.html" with page=bc_page %}
+    {% endif %}
+{% endblock breadcrumb %}
 {% block body %}
 {% endblock body %}
 {% block content %}
