@@ -17,6 +17,7 @@ question to answer. The moment they take one, the home page follows it
     <h1 class="h3 mb-2">
         {% blocktranslate with name=user.first_name|default:user.username %}Welcome, {{ name }}{% endblocktranslate %}
     </h1>
+    {% include "speakers/_waiting_invitations.html" %}
     {% if active_conference.volunteer_application_open %}
         <p class="text-secondary mb-4">
             {% trans "How would you like to take part?" %}

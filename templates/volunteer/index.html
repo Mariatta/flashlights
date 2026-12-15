@@ -18,6 +18,7 @@
         <h1 class="h3 mb-4">
             {% trans "My volunteering" %}
         </h1>
+        {% include "speakers/_waiting_invitations.html" %}
         {% if not profile %}
             {# No profile yet — prompt + what to expect. #}
             <div class="card mb-4">

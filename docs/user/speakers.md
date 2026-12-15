@@ -192,6 +192,10 @@ search for the words rather than the start of the line.
    email into your browser.
    The link is personal to you and works for 14 days. If it expires, ask the
    organizer who invited you to send it again.
+   If you already have an account, you do not need the email: once you are
+   signed in, an invitation waiting for your answer is at the top of your
+   home page and of **My proposals**, with **Accept** and **Decline**
+   beside it. One that has expired is listed there too, and says so.
 2. The invitation page shows what you are being invited to: the type of
    session, its title, and the organizer's note. Choose **Accept the
    invitation**, or **Decline** if you cannot make it. If you decline, we
@@ -267,7 +271,8 @@ Once you are on the program, the **Speaking** menu opens your speaker area.
   answer, and withdraw from it. Until you accept, and after you withdraw
   from it while it is still waiting, the
   proposal is not on this list, and a link to it brings you back here with a
-  note saying why.
+  note saying why. An invitation you have not answered yet is at the top of
+  this page, where you can accept or decline it.
 - **Speaker guide:** the guide for your kind of session. Open it, then tick the
   "I have read" box at the end when you have. If you have more than one kind of
   session there is a guide for each.
