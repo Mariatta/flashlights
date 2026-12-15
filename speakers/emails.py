@@ -236,13 +236,14 @@ def invitation_sender(invitation):
 def declined_invitation_context(invitation):
     """What both emails about a decline say: who declined, and what."""
     session = invitation.session
-    # As in the invitation itself: what a speaker typed is shown as words.
-    shown = as_written if invitation.named_by_id is not None else str
+    # The name is the declining person's own and the title a proposer's:
+    # both are shown as words (``as_written``) whoever made the invitation,
+    # so no markup of theirs becomes a link in the sender's inbox.
     return {
         "invitation": invitation,
-        "declined_by_name": shown(invitation.presenter.display_name),
+        "declined_by_name": as_written(invitation.presenter.display_name),
         "session": session,
-        "session_title": shown(session.title) if session is not None else "",
+        "session_title": as_written(session.title) if session is not None else "",
         "named": invitation.named_by_id is not None,
         "conference": invitation.conference,
     }
@@ -265,7 +266,7 @@ def send_invitation_declined_email(invitation):
         return None
     name, email, filed_under = sender
     context = declined_invitation_context(invitation)
-    context["sender_name"] = as_written(name) if context["named"] else name
+    context["sender_name"] = as_written(name)
     return send_email(
         declined_invitation_subject(
             invitation, f"{invitation.presenter.display_name} declined your invitation"

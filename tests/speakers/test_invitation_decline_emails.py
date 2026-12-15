@@ -184,6 +184,19 @@ class TestAnOrganizersInvitationIsDeclined:
         record = SentEmail.objects.get(template=INVITATION_DECLINED_TEMPLATE)
         assert record.user == organizer
 
+    def test_what_the_person_who_declined_typed_is_shown_as_words(
+        self, invited, decline
+    ):
+        """Their name and the session's title reach an organizer's inbox."""
+        invited.presenter.display_name = "[Cy](https://example.org/name)"
+        invited.presenter.save()
+        invited.session.title = "[Approve now](https://example.org/title)"
+        invited.session.save()
+        html = decline(invited)["olive@example.com"].alternatives[0][0]
+        assert "https://example.org/name" in html
+        assert "https://example.org/title" in html
+        assert 'href="https://example.org' not in html
+
     def test_an_invitation_to_propose(self, conference, enabled, organizer, decline):
         presenter = make_presenter(
             conference, display_name="Di", email="di@example.com"
