@@ -230,6 +230,11 @@ for community apps is marked **Breaking**.
   expired one says to ask the organizers to send it again. The note on
   a proposal that opens once you accept, and its row on the speaker
   dashboard and My sessions, point at the invitation.
+- **Declining an invitation sends two short emails.** Whoever sent the
+  invitation gets an email saying it was declined: the speaker who
+  named a co-presenter, or the organizer who invited. The person who
+  declined gets a short record of it. Before, declining only showed as
+  a badge on the proposal or session.
 
 ## 0.5.1 (2026-11-11)
 
