@@ -318,6 +318,8 @@ Links a presenter to a session with a `role` (a `PresenterRole` row; the seeded 
 
 An organizer invites a presenter to a specific session (or to the conference generally, which invites them to propose a session of their own) with a personal note. The email carries a single-use, expiring token. Accepting it creates or links the account and, for a session on the program, confirms the presenter on the session and instantiates their checklist. `sent_at`, `opened_at`, `accepted_at`, `declined_at` are recorded so the sessions list can show "invited 9 days ago, not yet accepted".
 
+**Declining sends two short emails**, for every kind of invitation, queued once the decline is saved (`services.decline_invitation`). One tells whoever made the invitation: the speaker who named a co-presenter on a proposal, or the organizer who invited (`invitation_declined.md`). Nothing is sent when there is nobody to tell: no sender on record, a deactivated organizer account or a blank address. The other is a record for the person who declined, at the address the invitation went to (`invitation_decline_recorded.md`). The organizers' inbox is not told; the Declined badge and the activity entry are its record. Each task reads the invitation again and sends nothing if it is no longer declined, so an invitation sent again in the meantime stays quiet, and a task delivered twice sends once.
+
 ### 8.5 Scheduling
 
 > **Built** (M3, 3 October 2026): the models and the validation below, in `ScheduleSlot.clean()` and `ScheduleSlot.presenter_clashes()`. The editor and the schedule views are §10, not yet built.
@@ -760,7 +762,7 @@ Channel and role setup is manual in 2026: organizers create channels on Discord 
 ## 13. Storage, email, background jobs
 
 - **Files** — Digital Ocean Spaces, private bucket, presigned URLs for upload and download; multipart presigned upload for video; `ffprobe` on the worker for duration; a bucket lifecycle rule expires abandoned multipart uploads. Public headshots are copied to a public prefix on publish.
-- **Email** — the portal's existing backend. Templates: invitation, invitation reminder, onboarding, registration info, schedule confirmation, daily checklist digest, and the proposal emails (§2.5). Every send is logged, and a copy of what was sent is kept, for maintainers and for the person it went to (§13.1).
+- **Email**: the portal's existing backend. Templates: invitation, invitation reminder, the two decline emails (§8.4), onboarding, registration info, schedule confirmation, daily checklist digest, and the proposal emails (§2.5). Every send is logged, and a copy of what was sent is kept, for maintainers and for the person it went to (§13.1).
 - **Jobs** — nightly auto-completion re-check, daily reminder digest, nightly pretix reconciliation, cache warm after publish. Uses the portal's existing job runner; no new infrastructure.
 
 ### 13.1 The record of what was sent
