@@ -514,7 +514,9 @@ class TestAProposalNotOpenYet:
         add_presenter(make_session(conference), bea, confirmed=True)
         client.force_login(bea.user)
         response = client.get(reverse(f"speakers:{name}"))
-        (found,) = waiting_invitations(bea.user)
+        # The link is signed with the second it was made in: read the one
+        # this page made, since one built here can fall in the next second.
+        (found,) = response.context["my_speaker_invitations"]
         content = response.content.decode()
         assert (
             f'href="{page(found)}">Accept the invitation to open this proposal.</a>'
