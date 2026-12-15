@@ -51,6 +51,8 @@ from .rules import evaluate_items
 from .signals import invitation_accepted
 from .tasks import (
     send_acceptance_email_task,
+    send_invitation_decline_recorded_email_task,
+    send_invitation_declined_email_task,
     send_invitation_email_task,
     send_presenter_withdrew_notice_task,
     send_proposal_agreed_email_task,
@@ -341,15 +343,26 @@ def _lock_session_to_confirm(invitation):
 
 
 def decline_invitation(invitation):
-    invitation.declined_at = timezone.now()
-    invitation.save(update_fields=["declined_at", "modified_date"])
-    ActivityLog.record(
-        invitation.conference,
-        "invitation.declined",
-        target=invitation,
-        presenter_id=invitation.presenter_id,
-        session_id=invitation.session_id,
-    )
+    """Record the no, and email two people about it: whoever made the
+    invitation, and the person who declined, as their record of it."""
+    with transaction.atomic():
+        invitation.declined_at = timezone.now()
+        invitation.save(update_fields=["declined_at", "modified_date"])
+        ActivityLog.record(
+            invitation.conference,
+            "invitation.declined",
+            target=invitation,
+            presenter_id=invitation.presenter_id,
+            session_id=invitation.session_id,
+        )
+        # On commit, so a worker never reads the invitation before the
+        # decline is stored.
+        transaction.on_commit(
+            lambda: enqueue(send_invitation_declined_email_task, invitation.pk)
+        )
+        transaction.on_commit(
+            lambda: enqueue(send_invitation_decline_recorded_email_task, invitation.pk)
+        )
 
 
 def cancel_invitation(invitation, actor=None):

@@ -35,6 +35,8 @@ INVITATION_SALT = "speakers.invitation"
 INVITATION_TEMPLATE = "emails/speakers/invitation.md"
 ACCEPTED_TEMPLATE = "emails/speakers/accepted.md"
 INVITED_TO_PROPOSE_TEMPLATE = "emails/speakers/invited_to_propose.md"
+INVITATION_DECLINED_TEMPLATE = "emails/speakers/invitation_declined.md"
+INVITATION_DECLINE_RECORDED_TEMPLATE = "emails/speakers/invitation_decline_recorded.md"
 PROPOSAL_RECEIVED_TEMPLATE = "emails/speakers/proposal_received.md"
 PROPOSAL_APPROVED_TEMPLATE = "emails/speakers/proposal_approved.md"
 PROPOSAL_AGREED_TEMPLATE = "emails/speakers/proposal_agreed.md"
@@ -204,6 +206,87 @@ def proposal_agreed_email_recorded(invitation):
         invitation.accepted_at,
         presenter=invitation.presenter,
         session=invitation.session,
+    )
+
+
+def invitation_decline_recorded(invitation, template):
+    """Whether this decline's email of the given kind already went out."""
+    return email_recorded(template, invitation.declined_at, invitation=invitation)
+
+
+def invitation_sender(invitation):
+    """Who is told that an invitation was declined: whoever made it.
+
+    The speaker who named the person as a co-presenter, else the organizer
+    who invited them. Returns their name, their address and how the email's
+    record is filed (under the speaker or under the account), or None when
+    there is nobody to tell: an invitation with no sender on record, or one
+    whose sender has no address or an account that was closed.
+    """
+    named_by, invited_by = invitation.named_by, invitation.invited_by
+    if named_by is not None:
+        if not named_by.email:
+            return None
+        return named_by.display_name, named_by.email, {"presenter": named_by}
+    if invited_by is None or not invited_by.is_active or not invited_by.email:
+        return None
+    return user_label(invited_by), invited_by.email, {"user": invited_by}
+
+
+def declined_invitation_context(invitation):
+    """What both emails about a decline say: who declined, and what."""
+    session = invitation.session
+    # As in the invitation itself: what a speaker typed is shown as words.
+    shown = as_written if invitation.named_by_id is not None else str
+    return {
+        "invitation": invitation,
+        "declined_by_name": shown(invitation.presenter.display_name),
+        "session": session,
+        "session_title": shown(session.title) if session is not None else "",
+        "named": invitation.named_by_id is not None,
+        "conference": invitation.conference,
+    }
+
+
+def declined_invitation_subject(invitation, opening):
+    """``opening``, then which invitation: the session's title, or the
+    event for an invitation to propose."""
+    subject = f"{settings.ACCOUNT_EMAIL_SUBJECT_PREFIX}{opening}"
+    if invitation.session is not None:
+        return f"{subject}: {invitation.session.title}"
+    return f"{subject} to {invitation.conference.name}"
+
+
+def send_invitation_declined_email(invitation):
+    """Tell whoever made the invitation that it was declined. Returns the
+    record, or None when there is nobody to tell."""
+    sender = invitation_sender(invitation)
+    if sender is None:
+        return None
+    name, email, filed_under = sender
+    context = declined_invitation_context(invitation)
+    context["sender_name"] = as_written(name) if context["named"] else name
+    return send_email(
+        declined_invitation_subject(
+            invitation, f"{invitation.presenter.display_name} declined your invitation"
+        ),
+        [email],
+        markdown_template=INVITATION_DECLINED_TEMPLATE,
+        context=context,
+        reply_to=team_reply_to(invitation.conference),
+        **filed_under,
+    )
+
+
+def send_invitation_decline_recorded_email(invitation):
+    """A short record, for the person who declined, that they did."""
+    return send_email(
+        declined_invitation_subject(invitation, "You declined the invitation"),
+        [invitation.sent_to or invitation.presenter.email],
+        markdown_template=INVITATION_DECLINE_RECORDED_TEMPLATE,
+        context=declined_invitation_context(invitation),
+        presenter=invitation.presenter,
+        reply_to=team_reply_to(invitation.conference),
     )
 
 
