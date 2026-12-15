@@ -12,7 +12,7 @@ import pytest
 from allauth.account.models import EmailAddress
 from django.contrib.auth.models import AnonymousUser, User
 from django.db import connection
-from django.test.utils import CaptureQueriesContext
+from django.test.utils import CaptureQueriesContext, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -440,6 +440,17 @@ class TestHome:
             client.get(reverse("index"), follow=True),
             "portal/organizer_dashboard.html",
         )
+
+    @override_settings(VOLUNTEERING_ENABLED=False)
+    def test_where_there_is_no_volunteering(self, client, invitation, bea):
+        """Home is then the landing page, for a signed-in person too."""
+        client.force_login(bea.user)
+        self.assert_shown(client.get(reverse("index")), "portal/index.html")
+
+    def test_a_visitor_to_the_landing_page_sees_no_list(self, client, invitation):
+        response = client.get(reverse("index"))
+        assert response.status_code == 200
+        assert HEADING not in response.content.decode()
 
     def test_someone_with_none_sees_no_list(self, client, proposal, ada):
         client.force_login(ada.user)

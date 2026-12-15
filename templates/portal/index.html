@@ -88,6 +88,16 @@
             {# djlint:on #}
         </div>
     </section>
+    {% comment %}
+    This page is also home to a signed-in person on an instance that does
+    not run volunteering, so the invitations waiting for their answer are
+    here as on every other home page. A visitor has none.
+    {% endcomment %}
+    {% if my_speaker_invitations %}
+        <div class="container pt-5">
+            {% include "speakers/_waiting_invitations.html" %}
+        </div>
+    {% endif %}
     {# Only with something to offer: with every way in closed, the hero meets the footer. #}
     {% if volunteering_enabled and active_conference.volunteer_application_open or speaker_proposals_open or sponsorship_enabled and active_conference.sponsors_url %}
         <div class="container py-5 landing-sections">
