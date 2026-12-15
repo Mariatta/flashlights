@@ -235,6 +235,11 @@ for community apps is marked **Breaking**.
   named a co-presenter, or the organizer who invited. The person who
   declined gets a short record of it. Before, declining only showed as
   a badge on the proposal or session.
+- **A co-presenter who has not answered gets one email, not two.**
+  Sending a proposal emailed each named co-presenter the invitation
+  and also a full copy of the proposal. The copy now goes only to the
+  proposer and the co-presenters who have accepted, and its subject for
+  a co-presenter reads "You are a co-presenter on a proposal".
 
 ## 0.5.1 (2026-11-11)
 

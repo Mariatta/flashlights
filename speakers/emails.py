@@ -719,9 +719,11 @@ def copied_answers(answers):
 
 def send_proposal_received_email(proposal, told_otherwise=()):
     """At submission: a copy of the proposal to everyone on it, and a nudge
-    to the organizers. ``told_otherwise`` are the presenters (by id) a
-    proposal sent again was put back with: they are on it, and hear of it
-    in an email of their own."""
+    to the organizers. On it means the proposer and the co-presenters who
+    have accepted: someone only invited has the invitation email, and gets
+    no copy of a proposal they have not said yes to. ``told_otherwise`` are
+    the presenters (by id) a proposal sent again was put back with: they
+    are on it, and hear of it in an email of their own."""
     presenter, session = proposal.presenter, proposal.session
     context = {
         "presenter": presenter,
@@ -731,11 +733,15 @@ def send_proposal_received_email(proposal, told_otherwise=()):
     }
     # The proposer first, then anyone else on the session, without those
     # who came off the proposal: they are not on it, and are not told so.
-    presenters = [presenter] + [
-        link.presenter
+    others = [
+        link
         for link in session.session_presenters.select_related("presenter")
         if link.presenter_id != presenter.pk and not link.has_withdrawn
     ]
+    presenters = [presenter] + [link.presenter for link in others]
+    accepted = {
+        link.presenter_id for link in others if link.agreed_at or link.confirmed_at
+    }
     copy = proposal_copy(session)
     # Who is on it, proposer first, so every copy shows the whole line-up.
     copy["facts"].insert(
@@ -756,7 +762,9 @@ def send_proposal_received_email(proposal, told_otherwise=()):
     ).select_related("question"):
         speaker_answers.setdefault(answer.presenter_id, []).append(answer)
     reply_to = team_reply_to(proposal.conference)
-    receiving = [p for p in presenters if p.pk not in told_otherwise]
+    receiving = [presenter] + [
+        p for p in presenters if p.pk in accepted and p.pk not in told_otherwise
+    ]
     for recipient in receiving:
         answers = session_answers + copied_answers(
             speaker_answers.get(recipient.pk, [])
@@ -766,7 +774,7 @@ def send_proposal_received_email(proposal, told_otherwise=()):
         subject = (
             "We have your proposal"
             if is_proposer
-            else "You were invited as a co-presenter"
+            else "You are a co-presenter on a proposal"
         )
         send_email(
             f"{settings.ACCOUNT_EMAIL_SUBJECT_PREFIX}{subject}: {session.title}",
