@@ -73,7 +73,7 @@
                             {% if link.withdrew_at %}
                                 <span class="text-secondary small">{% trans "You are no longer presenting this proposal." %}</span>
                             {% else %}
-                                <span class="text-secondary small">{% trans "Accept the invitation to open this proposal." %}</span>
+                                {% include "speakers/_closed_proposal_invitation.html" with invitation=link.waiting_invitation %}
                             {% endif %}
                         {% elif link.session.is_a_proposal %}
                             <a class="btn btn-sm btn-outline-primary"

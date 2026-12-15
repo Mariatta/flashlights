@@ -12,6 +12,7 @@ from django.contrib.auth import get_user_model
 from django.core import signing
 from django.db import transaction
 from django.db.models import Exists, OuterRef, Q
+from django.db.models.functions import Lower
 from django.utils import timezone
 
 from common.tasks import enqueue
@@ -29,8 +30,8 @@ from .constants import (
     ProposalDecision,
     SessionStatus,
 )
-from .editions import program_editions
-from .emails import INVITATION_SALT
+from .editions import program_editions, remembered
+from .emails import INVITATION_SALT, signed_invitation_token
 from .lifecycle import confirm_session_if_ready, latest_cancellation
 from .models import (
     ActivityLog,
@@ -169,6 +170,93 @@ def _refuse_cancelled_session(invitation):
     session = invitation.session
     if session is not None and session.status == SessionStatus.CANCELLED:
         raise InvitationError("session_cancelled")
+
+
+def waiting_invitations(user, request=None):
+    """The invitations waiting for this account's answer, newest first:
+    the ones still open, and the ones that ran out before they answered.
+
+    An invitation is an account's when its presenter is linked to that
+    account, or, while the presenter has no account yet, when the address
+    it was sent to is one the account has verified: the account accepting
+    would link (``link_presenter_user``), so nobody is shown a link that
+    would sign them in as someone else. An accepted, declined or cancelled
+    one is not among them, nor is one to a cancelled session (it cannot be
+    answered), to a proposal the organizers answered "not this time"
+    (there is nothing left to join, and the person who never answered is
+    not told of that answer), or to a session the person is no longer
+    waiting to answer for: taken off it, withdrawn from it, or already on
+    it. One to a proposal its proposer withdrew is still offered: it can
+    be accepted while withdrawn, ready for when it is sent again.
+
+    Each carries ``link_token``, the value its page's address takes, when
+    it can still be answered, and ``is_expired`` when it cannot. Read once
+    per ``request``: the page and the rows that point at it both ask. Two
+    queries, or none while no edition runs a program.
+    """
+    if not user.is_authenticated:
+        return []
+    return remembered(
+        request, ("invitations", user.pk), lambda: _waiting_invitations(user, request)
+    )
+
+
+def _waiting_invitations(user, request):
+    editions = program_editions(request)
+    if not editions:
+        return []
+    verified = list(
+        EmailAddress.objects.filter(user=user, verified=True).values_list(
+            Lower("email"), flat=True
+        )
+    )
+    waiting_link = SessionPresenter.objects.filter(
+        session=OuterRef("session"),
+        presenter=OuterRef("presenter"),
+        confirmed_at__isnull=True,
+        agreed_at__isnull=True,
+        withdrew_at__isnull=True,
+    )
+    invitations = list(
+        Invitation.objects.annotate(sent_to_lower=Lower("sent_to"))
+        .filter(
+            Q(presenter__user=user)
+            | Q(presenter__user__isnull=True, sent_to_lower__in=verified),
+            Q(session__isnull=True) | Exists(waiting_link),
+            conference__in=editions,
+            sent_at__isnull=False,
+            accepted_at__isnull=True,
+            declined_at__isnull=True,
+            cancelled_at__isnull=True,
+        )
+        .exclude(session__status__in=(SessionStatus.CANCELLED, SessionStatus.REJECTED))
+        .select_related(
+            "conference",
+            "presenter",
+            "named_by",
+            "session__kind",
+            "session__proposal__presenter",
+        )
+        .order_by("-sent_at", "-id")
+    )
+    for invitation in invitations:
+        invitation.is_expired = invitation.status == InvitationStatus.EXPIRED
+        invitation.link_token = (
+            "" if invitation.is_expired else signed_invitation_token(invitation)
+        )
+    return invitations
+
+
+def waiting_invitation_for(user, session, request=None):
+    """This account's waiting invitation to ``session``, or None."""
+    return next(
+        (
+            invitation
+            for invitation in waiting_invitations(user, request)
+            if invitation.session_id == session.pk
+        ),
+        None,
+    )
 
 
 def _unique_username(base):

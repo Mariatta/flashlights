@@ -198,6 +198,7 @@ class TestContextProcessor:
             "can_work_speaker_queue": False,
             "is_speaker_presenter": False,
             "is_speaker_proposer": False,
+            "my_speaker_invitations": [],
         }
 
     def test_visitor_reads_the_same_proposals_switch_as_members(
@@ -234,6 +235,7 @@ class TestContextProcessor:
             "is_speaker_proposer": False,
             # Liaisons may always open My volunteering tasks.
             "can_work_speaker_queue": True,
+            "my_speaker_invitations": [],
         }
         request.user = organizer
         assert speaker_module(request)["is_speaker_liaison"] is False

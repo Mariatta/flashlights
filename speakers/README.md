@@ -493,6 +493,15 @@ session and has not withdrawn (`ProposalQuerySet.presented_by`): being added
 is not enough. Such a co-presenter reads the whole proposal, answers to
 private session questions included, and edits it while nobody has answered.
 Someone on the session without that is sent to My proposals with a note.
+The invitations waiting for a signed-in person's answer
+(`services.waiting_invitations`: the ones whose presenter is linked to their
+account, or, with no account on the presenter yet, sent to an address the
+account has verified) are listed on every page Home leads to and on My
+proposals (`_waiting_invitations.html`, from the lazy
+`my_speaker_invitations` of the context processor), with Accept and Decline
+posting to the invitation's own page; an expired one says to ask for it
+again. The note, and the row of such a proposal on the speaker pages, point
+at that invitation.
 My proposals lists both kinds and says who sent each. Any speaker on a
 proposal can withdraw from it (`withdraw_from_proposal`): the proposal
 stays with the others, passes to the next person added when the proposer

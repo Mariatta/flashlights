@@ -19,7 +19,7 @@ SESSION_KEY = "speakers_working_edition"
 MEMO_ATTRIBUTE = "_speakers_editions"
 
 
-def _remembered(request, key, compute):
+def remembered(request, key, compute):
     """``compute()``, once per ``request``; every time without one."""
     if request is None:
         return compute()
@@ -31,19 +31,19 @@ def _remembered(request, key, compute):
 
 def active_edition(request=None):
     """``Conference.get_active()``, read once per request."""
-    return _remembered(request, "active", Conference.get_active)
+    return remembered(request, "active", Conference.get_active)
 
 
 def module_enabled(conference, request=None):
     """``speaker_module_enabled(conference)``, read once per request."""
     key = ("enabled", getattr(conference, "pk", None))
-    return _remembered(request, key, lambda: speaker_module_enabled(conference))
+    return remembered(request, key, lambda: speaker_module_enabled(conference))
 
 
 def program_editions(request=None):
     """The editions a program can be worked on: the active one and every
     newer one, each with the speaker portal on, oldest first."""
-    return _remembered(request, "program", lambda: _program_editions(request))
+    return remembered(request, "program", lambda: _program_editions(request))
 
 
 def _program_editions(request):
@@ -62,7 +62,7 @@ def working_edition(request):
     """The edition this person chose to plan, while it is still offered;
     otherwise the active one. When the active edition runs no program,
     the earliest newer one that does, so its organizers can reach it."""
-    return _remembered(request, "working", lambda: _working_edition(request))
+    return remembered(request, "working", lambda: _working_edition(request))
 
 
 def _working_edition(request):

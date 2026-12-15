@@ -1,0 +1,73 @@
+{% load i18n %}
+{% comment %}
+The invitations waiting for this person's answer, on their home page and
+on My proposals: `my_speaker_invitations`, which every page has and only
+a page that includes this reads (speakers.context_processors). One that
+can be answered posts to its own page, as the buttons there do; one that
+ran out says so. Nothing is shown to someone with none.
+{% endcomment %}
+{% if my_speaker_invitations %}
+    <section class="card mb-4" id="waiting-invitations">
+        <div class="card-header fw-semibold">
+            {% trans "Invitations waiting for your answer" %}
+        </div>
+        <ul class="list-group list-group-flush">
+            {% for invitation in my_speaker_invitations %}
+                <li class="list-group-item d-flex flex-wrap align-items-center gap-2"
+                    id="invitation-{{ invitation.pk }}">
+                    <div class="flex-grow-1">
+                        {% if invitation.session and invitation.link_token %}
+                            <a class="fw-semibold"
+                               href="{% url 'speakers:invitation' invitation.link_token %}">{{ invitation.session.title }}</a>
+                        {% elif invitation.session %}
+                            <span class="fw-semibold">{{ invitation.session.title }}</span>
+                        {% else %}
+                            <span class="fw-semibold">
+                                {% blocktranslate with conference=invitation.conference.name %}Propose a session for {{ conference }}{% endblocktranslate %}
+                            </span>
+                        {% endif %}
+                        <div class="small text-secondary">
+                            {% if invitation.session %}
+                                {{ invitation.session.kind.name }} ·
+                            {% endif %}
+                            {% if invitation.session.proposal %}
+                                {% blocktranslate with name=invitation.session.proposal.presenter.display_name %}proposed by {{ name }}{% endblocktranslate %}
+                                {% if invitation.named_by and invitation.named_by != invitation.session.proposal.presenter %}
+                                    · {% blocktranslate with name=invitation.named_by.display_name %}invited by {{ name }}{% endblocktranslate %}
+                                {% endif %}
+                            {% else %}
+                                {% trans "invited by the organizers" %}
+                            {% endif %}
+                        </div>
+                        {% if invitation.is_expired %}
+                            <div class="small text-secondary">
+                                {% trans "This invitation has expired. Ask the organizers to send it again." %}
+                            </div>
+                        {% endif %}
+                    </div>
+                    {% if invitation.is_expired %}
+                        <span class="badge text-bg-secondary">{% trans "Expired" %}</span>
+                    {% else %}
+                        <form method="post"
+                              action="{% url 'speakers:invitation' invitation.link_token %}"
+                              class="d-flex gap-2">
+                            {% csrf_token %}
+                            <button type="submit"
+                                    name="action"
+                                    value="accept"
+                                    class="btn btn-sm btn-primary">
+                                {% trans "Accept" %}
+                            </button>
+                            <button type="submit"
+                                    name="action"
+                                    value="decline"
+                                    class="btn btn-sm btn-outline-secondary">
+                                {% trans "Decline" %}
+                            </button>
+                        </form>
+                    {% endif %}
+                </li>
+            {% endfor %}
+        </ul>
+    </section>
+{% endif %}

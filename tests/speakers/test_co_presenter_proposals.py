@@ -941,8 +941,18 @@ class TestWhoTheProposalIsOpenTo:
     def test_an_invitation_waiting_for_an_answer_does_not_open_it(
         self, client, proposal, bea, unanswered
     ):
+        """The note points at the invitation, which is on the page it
+        sends them to, and that is the only place the title shows."""
         sent_invitation(bea, proposal.session)
-        self.assert_closed_to(client, proposal, bea, self.NOT_YET)
+        client.force_login(bea.user)
+        response = client.get(url("detail", proposal), follow=True)
+        assert response.redirect_chain == [(MINE, 302)]
+        assert [str(m) for m in response.context["messages"]] == [
+            "The proposal for “Pairing on tests” opens once you have accepted "
+            "the invitation to present it. Your invitation is on this page."
+        ]
+        assert response.context["proposals"] == []
+        assert response.context["is_speaker_proposer"] is False
 
     def test_declining_leaves_it_closed(self, client, proposal, bea, unanswered):
         decline_invitation(sent_invitation(bea, proposal.session))

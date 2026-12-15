@@ -13,6 +13,7 @@ page says so plainly instead of a volunteer hub with nothing to apply for
     <h1 class="h3 mb-2">
         {% blocktranslate with name=user.first_name|default:user.username %}Welcome, {{ name }}{% endblocktranslate %}
     </h1>
+    {% include "speakers/_waiting_invitations.html" %}
     <p class="text-secondary mb-0">
         {% blocktranslate with year=active_conference.year %}We are not taking session proposals or volunteer applications for {{ year }} right now.{% endblocktranslate %}
     </p>

@@ -224,6 +224,12 @@ for community apps is marked **Breaking**.
   the volunteer hub.
 - **The Propose a session form has a breadcrumb.** It keeps its full
   width, with a breadcrumb back to My proposals.
+- **A waiting invitation shows in the portal, not only in its email.**
+  A signed-in person finds the invitations waiting for their answer on
+  their home page and on My proposals, with Accept and Decline. An
+  expired one says to ask the organizers to send it again. The note on
+  a proposal that opens once you accept, and its row on the speaker
+  dashboard and My sessions, point at the invitation.
 
 ## 0.5.1 (2026-11-11)
 
