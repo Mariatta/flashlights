@@ -161,11 +161,12 @@ it and are not emailed.
 ### Co-presenters on your proposal
 
 If you present with someone, give their **name** and **email address** in the
-**Co-presenters** part of the proposal form. We write to them when you send
-the proposal, saying you invited them to collaborate on it. Your proposal goes
-to the team straight away: it does not wait for their answer. They show as **Invited** on the
-proposal's page and join it once they accept, after which they can read and
-edit it like you. If they decline, you get an email saying so.
+**Co-presenters** part of the proposal form. We write to them when you send the
+proposal, saying you invited them to collaborate on it. Your proposal goes to
+the team straight away: it does not wait for their answer. They show as
+**Invited** on the proposal's page and join it once they accept, after which
+they can read and edit it like you. If they decline, you get an email saying
+so.
 
 You can also invite someone later: open the proposal, choose **Edit**, and
 use **Co-presenters** below the form. That works while the proposal is
@@ -193,8 +194,8 @@ search for the words rather than the start of the line.
    organizer who invited you to send it again.
 2. The invitation page shows what you are being invited to: the type of
    session, its title, and the organizer's note. Choose **Accept the
-   invitation**, or **Decline** if you cannot make it. If you decline,
-   whoever invited you gets an email saying so.
+   invitation**, or **Decline** if you cannot make it. If you decline, we
+   email you a short record of it and tell whoever invited you.
    Accepting signs you in and creates your account if you do not have
    one yet, so you do not need a password to start.
 3. On the **Welcome** page:

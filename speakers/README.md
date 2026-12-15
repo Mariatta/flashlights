@@ -849,7 +849,7 @@ sent as both text and bleach-sanitized HTML. Backend is SMTP when
 Reply-To: `deliver_markdown_email` sets it to `DEFAULT_FROM_EMAIL` unless the
 caller passes `reply_to=`, and never adds a recipient (the invitation link is a
 sign-in credential, so nobody is copied). The speaker-facing emails (the
-invitation, the acceptance, the notice of a declined invitation, the
+invitation, the acceptance, the two emails about a declined invitation, the
 note after agreeing to a proposal, the three proposal replies, and
 the speaker side of the checklist digest and change notice) pass
 `emails.team_reply_to(conference)`: `SpeakerSettings.organizers_email`, or
@@ -1091,11 +1091,12 @@ installed; this app keeps small factory functions in `tests/speakers/factories.p
   also sends `emails/speakers/accepted.md` (account, sign-in options,
   sessions, next steps), or, for an invitation to the conference in
   general, `emails/speakers/invited_to_propose.md` (account, and where to
-  propose a session). Declining one sends a short email
+  propose a session). Declining one sends two short emails
   (`decline_invitation`): `emails/speakers/invitation_declined.md` to
   whoever made the invitation (`Invitation.named_by` when a speaker named
   a co-presenter, else `invited_by`; nobody when neither can be written
-  to). The organizers' inbox is not told.
+  to), and `emails/speakers/invitation_decline_recorded.md` to the person
+  who declined, as their record of it. The organizers' inbox is not told.
   Someone added to a session later is told through
   the invitation to it. The dashboard nags about setting a password until
   one exists or `Presenter.password_reminder_dismissed` is set.
