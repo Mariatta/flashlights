@@ -412,10 +412,37 @@ class TestProposing:
         crumb = f'<a href="{MINE}">My proposals</a>'
         content = client.get(PROPOSE).content.decode()
         assert 'aria-label="breadcrumb"' in content and crumb not in content
+        assert 'id="appSidebar"' not in content
         client.force_login(stranger)
         content = client.get(PROPOSE).content.decode()
         assert 'aria-label="breadcrumb"' in content and crumb in content
         assert 'id="appSidebar"' not in content
+
+    def test_the_breadcrumb_stays_when_the_call_is_closed(
+        self, client, conference, stranger
+    ):
+        make_settings(conference)
+        crumb = f'<a href="{MINE}">My proposals</a>'
+        content = client.get(PROPOSE).content.decode()
+        assert "not taking proposals" in content
+        assert 'aria-label="breadcrumb"' in content and crumb not in content
+        client.force_login(stranger)
+        content = client.get(PROPOSE).content.decode()
+        assert "not taking proposals" in content
+        assert 'aria-label="breadcrumb"' in content and crumb in content
+
+    def test_the_form_starts_where_the_breadcrumb_does(
+        self, client, conference, enabled, stranger
+    ):
+        """The page frame already gives the margins. A second container
+        inside it pushed the heading and the form right of the breadcrumb."""
+        for signed_in in (False, True):
+            if signed_in:
+                client.force_login(stranger)
+            content = client.get(PROPOSE).content.decode()
+            main = content.split('aria-label="breadcrumb"', 1)[1]
+            before_heading = main.split("<h1", 1)[0]
+            assert 'class="container' not in before_heading, signed_in
 
     def test_the_form_is_sections_that_fold(
         self, client, conference, enabled, stranger
