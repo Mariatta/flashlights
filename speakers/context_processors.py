@@ -1,3 +1,5 @@
+from django.utils.functional import SimpleLazyObject
+
 from .constants import ProposalDecision
 from .editions import (
     active_edition,
@@ -13,7 +15,7 @@ from .permissions import (
     is_speaker_liaison,
     is_speaker_organizer,
 )
-from .services import may_propose, proposals_open
+from .services import may_propose, proposals_open, waiting_invitations
 
 
 def speaker_module(request):
@@ -41,6 +43,10 @@ def speaker_module(request):
     * ``is_speaker_proposer``: this user has such proposals and is not on
       the program yet, so the navbar offers "Proposals" where a
       speaker would see "Speaking".
+    * ``my_speaker_invitations``: the invitations waiting for this user's
+      answer (``services.waiting_invitations``), for their home page and
+      My proposals. Lazy: a page that does not show them runs no query
+      for them.
     """
     # A handful of queries per authenticated render: the liaison lookup is
     # skipped for organizers, who already see everything, and the queue
@@ -64,6 +70,7 @@ def speaker_module(request):
             "can_work_speaker_queue": False,
             "is_speaker_presenter": False,
             "is_speaker_proposer": False,
+            "my_speaker_invitations": [],
         }
     active = active_edition(request)
     conference = working_edition(request)
@@ -104,4 +111,9 @@ def speaker_module(request):
         and can_work_queue_in(user, queue_editions(request)),
         "is_speaker_presenter": on_the_program,
         "is_speaker_proposer": own_proposals and not on_the_program,
+        # Read by the pages that list them and by no other: the lookup
+        # runs when a template first asks.
+        "my_speaker_invitations": SimpleLazyObject(
+            lambda: waiting_invitations(user, request)
+        ),
     }

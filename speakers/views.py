@@ -226,6 +226,8 @@ from .services import (
     submit_proposal,
     take_back_co_presenter,
     undo_withdrawal,
+    waiting_invitation_for,
+    waiting_invitations,
     withdraw_from_proposal,
     withdraw_from_session,
     withdraw_proposal_for_everyone,
@@ -1479,6 +1481,18 @@ def _proposal_links(request, conference):
     }
 
 
+def _attach_invitations(request, links):
+    """Give each of the reader's ``links`` its ``waiting_invitation``: the
+    invitation to that session they have yet to answer, or None. The row of
+    a proposal that is not open to them yet links to it."""
+    waiting = {
+        invitation.session_id: invitation
+        for invitation in reversed(waiting_invitations(request.user, request))
+    }
+    for link in links:
+        link.waiting_invitation = waiting.get(link.session_id)
+
+
 def _speaker_checklist(presenter, as_of):
     """Every item the presenter can see, with overdue flags, split by side.
 
@@ -1547,6 +1561,7 @@ class SpeakerDashboardView(LoginRequiredMixin, PresenterRequiredMixin, TemplateV
         presenter = self.presenter
         today_here = today(presenter.tzinfo)
         checklist = _speaker_checklist(presenter, today_here)
+        _attach_invitations(self.request, checklist["links"])
         open_items = [i for i in checklist["speaker"] if i.is_open]
         general = [i for i in checklist["speaker"] if i.session_id is None]
         context.update(
@@ -1883,6 +1898,7 @@ class SpeakerSessionListView(LoginRequiredMixin, PresenterRequiredMixin, Templat
         }
         for link in links:
             link.summary = summaries[link.session_id]
+        _attach_invitations(self.request, links)
         context["conference"] = self.conference
         context["presenter"] = self.presenter
         context["session_links"] = links
@@ -3973,10 +3989,21 @@ class ProposalActionMixin(LoginRequiredMixin, SpeakerModuleRequiredMixin):
                     "organizers to put you back on it."
                 )
             else:
+                invitation = waiting_invitation_for(
+                    request.user, exc.proposal.session, request
+                )
+                if invitation is None:
+                    way = "If you have no invitation, ask the organizers to invite you."
+                elif invitation.is_expired:
+                    way = (
+                        "Your invitation has expired: ask the organizers to "
+                        "send it again."
+                    )
+                else:
+                    way = "Your invitation is on this page."
                 note = (
                     f"The proposal for “{title}” opens once you have accepted "
-                    "the invitation to present it. If you have no invitation, "
-                    "ask the organizers to invite you."
+                    f"the invitation to present it. {way}"
                 )
             messages.info(request, note)
             return redirect("speakers:my_proposals")

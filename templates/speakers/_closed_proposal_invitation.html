@@ -1,0 +1,14 @@
+{% load i18n %}
+{% comment %}
+What the row of a proposal that is not open to its reader yet says about
+the invitation to it: `invitation`, theirs to that session when one is
+waiting (services.waiting_invitations), links to its page.
+{% endcomment %}
+{% if invitation.link_token %}
+    <a class="small"
+       href="{% url 'speakers:invitation' invitation.link_token %}">{% trans "Accept the invitation to open this proposal." %}</a>
+{% elif invitation %}
+    <span class="text-secondary small">{% trans "Your invitation to this proposal has expired. Ask the organizers to send it again." %}</span>
+{% else %}
+    <span class="text-secondary small">{% trans "Accept the invitation to open this proposal." %}</span>
+{% endif %}

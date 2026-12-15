@@ -26,6 +26,7 @@ view picks, and it brings the rail with it.
             <a class="btn btn-sm btn-primary" href="{% url 'speakers:propose' %}">{% trans "Propose another" %}</a>
         {% endif %}
     </div>
+    {% include "speakers/_waiting_invitations.html" %}
     {% if not proposals %}
         <p class="text-secondary">
             {% trans "You have not proposed anything yet." %}
