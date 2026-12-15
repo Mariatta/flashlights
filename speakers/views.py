@@ -29,8 +29,7 @@ from common.tasks import enqueue
 from portal.models import Conference
 from portal_account import agreements
 from ticketing.models import has_api as ticketing_has_api
-from volunteer.constants import CLOSED_APPLICATIONS
-from volunteer.models import Team, VolunteerProfile
+from volunteer.models import Team
 
 from .board import (
     POST_PRODUCTION_TAB,
@@ -3859,29 +3858,21 @@ class ProposeSessionView(ProposalsOpenMixin, AffiliationFormsetMixin, TemplateVi
         return proposal, invited, refused
 
 
-def _proposals_shell(user, conference, presenter):
+def _proposals_shell(presenter):
     """Which page frame a proposer's pages sit in.
 
     A speaker sees their proposals with the rest of their speaking; someone
     whose proposal nobody has answered is not a speaker yet, so they sit in
-    the volunteering rail when the person volunteers (an application
-    waiting, waitlisted or approved, on an instance that has volunteering),
-    and in a short rail of their own when proposing is all they came to do.
-    Returns ``on_the_program`` and ``shell`` for the template context.
+    a short rail of their own. Volunteering has no part in it: a volunteer's
+    proposals are not volunteering. Returns ``on_the_program`` and ``shell``
+    for the template context.
     """
     on_the_program = bool(presenter and presenter.is_onboarded)
-    volunteering = (
-        settings.VOLUNTEERING_ENABLED
-        and VolunteerProfile.objects.filter(user=user, conference=conference)
-        .exclude(application_status__in=CLOSED_APPLICATIONS)
-        .exists()
+    shell = (
+        "speakers/_speaker_shell.html"
+        if on_the_program
+        else "speakers/_proposals_shell.html"
     )
-    if on_the_program:
-        shell = "speakers/_speaker_shell.html"
-    elif volunteering:
-        shell = "speakers/_proposals_volunteer_shell.html"
-    else:
-        shell = "speakers/_proposals_shell.html"
     return {"on_the_program": on_the_program, "shell": shell}
 
 
@@ -3920,7 +3911,7 @@ class MyProposalsView(LoginRequiredMixin, ProposalsOpenMixin, TemplateView):
                 "proposals": proposals,
                 "open_for_proposals": self.open_for_proposals,
                 "rail_active": "proposals",
-                **_proposals_shell(self.request.user, self.conference, presenter),
+                **_proposals_shell(presenter),
             }
         )
         return context
@@ -4052,7 +4043,7 @@ class ProposalDetailView(ProposalActionMixin, TemplateView):
                 "unasked": unasked,
                 "co_presenters": named_co_presenters(proposal),
                 "rail_active": "proposals",
-                **_proposals_shell(self.request.user, self.conference, reader),
+                **_proposals_shell(reader),
             }
         )
         return context
@@ -4085,9 +4076,7 @@ class ProposalEditView(ProposalActionMixin, TemplateView):
                 # And when, to tell an edit made since from an older one.
                 "opened": kwargs.get("opened") or timezone.now().isoformat(),
                 "rail_active": "proposals",
-                **_proposals_shell(
-                    self.request.user, self.conference, self.reader(proposal)
-                ),
+                **_proposals_shell(self.reader(proposal)),
             }
         )
         if proposal.is_pending:
@@ -4428,7 +4417,7 @@ class ProposalWithdrawView(ProposalActionMixin, View):
                 ),
                 "heir": heir,
                 "rail_active": "proposals",
-                **_proposals_shell(self.request.user, self.conference, reader),
+                **_proposals_shell(reader),
             },
         )
 

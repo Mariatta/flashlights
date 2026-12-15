@@ -28,8 +28,8 @@ class ApplicationStatus(StrEnum):
 
 
 #: Applications that are over. A volunteer profile in one of these states no
-#: longer makes the volunteer hub someone's home, or frames their proposals
-#: as volunteering, when they have speaking to go to.
+#: longer makes the volunteer hub someone's home when they have speaking to
+#: go to.
 CLOSED_APPLICATIONS = (ApplicationStatus.REJECTED, ApplicationStatus.CANCELLED)
 
 
