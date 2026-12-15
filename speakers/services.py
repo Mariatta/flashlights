@@ -182,8 +182,12 @@ def waiting_invitations(user, request=None):
     would link (``link_presenter_user``), so nobody is shown a link that
     would sign them in as someone else. An accepted, declined or cancelled
     one is not among them, nor is one to a cancelled session (it cannot be
-    answered) or to a session the person is no longer waiting to answer
-    for: taken off it, withdrawn from it, or already on it.
+    answered), to a proposal the organizers answered "not this time"
+    (there is nothing left to join, and the person who never answered is
+    not told of that answer), or to a session the person is no longer
+    waiting to answer for: taken off it, withdrawn from it, or already on
+    it. One to a proposal its proposer withdrew is still offered: it can
+    be accepted while withdrawn, ready for when it is sent again.
 
     Each carries ``link_token``, the value its page's address takes, when
     it can still be answered, and ``is_expired`` when it cannot. Read once
@@ -225,7 +229,7 @@ def _waiting_invitations(user, request):
             declined_at__isnull=True,
             cancelled_at__isnull=True,
         )
-        .exclude(session__status=SessionStatus.CANCELLED)
+        .exclude(session__status__in=(SessionStatus.CANCELLED, SessionStatus.REJECTED))
         .select_related(
             "conference",
             "presenter",

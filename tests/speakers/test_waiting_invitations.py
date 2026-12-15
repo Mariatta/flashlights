@@ -26,10 +26,12 @@ from speakers.services import (
     accept_invitation,
     cancel_invitation,
     decline_invitation,
+    reject_proposal,
     resolve_invitation,
     submit_proposal,
     waiting_invitation_for,
     waiting_invitations,
+    withdraw_proposal,
 )
 
 from .factories import (
@@ -194,6 +196,18 @@ class TestWhichAreWaiting:
         invitation.session.status = SessionStatus.CANCELLED
         invitation.session.save()
         assert waiting_invitations(bea.user) == []
+
+    def test_one_to_a_proposal_that_was_not_accepted_is_not(
+        self, proposal, invitation, bea
+    ):
+        reject_proposal(proposal)
+        assert waiting_invitations(bea.user) == []
+
+    def test_one_to_a_proposal_that_was_withdrawn_still_is(
+        self, proposal, invitation, bea, ada
+    ):
+        withdraw_proposal(proposal, actor=ada.user)
+        assert waiting_invitations(bea.user) == [invitation]
 
     @pytest.mark.parametrize("field", ["confirmed_at", "agreed_at", "withdrew_at"])
     def test_one_to_a_session_they_already_answered_for_is_not(
