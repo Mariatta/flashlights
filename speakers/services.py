@@ -51,7 +51,6 @@ from .rules import evaluate_items
 from .signals import invitation_accepted
 from .tasks import (
     send_acceptance_email_task,
-    send_invitation_decline_recorded_email_task,
     send_invitation_declined_email_task,
     send_invitation_email_task,
     send_presenter_withdrew_notice_task,
@@ -343,8 +342,7 @@ def _lock_session_to_confirm(invitation):
 
 
 def decline_invitation(invitation):
-    """Record the no, and email two people about it: whoever made the
-    invitation, and the person who declined, as their record of it."""
+    """Record the no, and email whoever made the invitation about it."""
     with transaction.atomic():
         invitation.declined_at = timezone.now()
         invitation.save(update_fields=["declined_at", "modified_date"])
@@ -359,9 +357,6 @@ def decline_invitation(invitation):
         # decline is stored.
         transaction.on_commit(
             lambda: enqueue(send_invitation_declined_email_task, invitation.pk)
-        )
-        transaction.on_commit(
-            lambda: enqueue(send_invitation_decline_recorded_email_task, invitation.pk)
         )
 
 

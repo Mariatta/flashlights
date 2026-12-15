@@ -113,7 +113,7 @@ invitation:
 | **Accepted** | They accepted an invitation to a session on the program: they are confirmed on it and their checklist exists. |
 | **On a proposal** | They accepted an invitation to a session that is still a proposal. |
 | **Invited to propose** | They accepted an invitation to the event in general: they have an account and can propose a session. |
-| **Declined** | They declined. Whoever sent the invitation gets an email saying so, and the person who declined gets a short record of it. Nothing else happens; the session stays as it was. |
+| **Declined** | They declined. Whoever sent the invitation gets an email saying so. Nothing else happens; the session stays as it was. |
 | **Expired** | The link is valid for 14 days and nobody used it. |
 | **Cancelled** | You cancelled it. |
 

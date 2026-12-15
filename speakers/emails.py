@@ -36,7 +36,6 @@ INVITATION_TEMPLATE = "emails/speakers/invitation.md"
 ACCEPTED_TEMPLATE = "emails/speakers/accepted.md"
 INVITED_TO_PROPOSE_TEMPLATE = "emails/speakers/invited_to_propose.md"
 INVITATION_DECLINED_TEMPLATE = "emails/speakers/invitation_declined.md"
-INVITATION_DECLINE_RECORDED_TEMPLATE = "emails/speakers/invitation_decline_recorded.md"
 PROPOSAL_RECEIVED_TEMPLATE = "emails/speakers/proposal_received.md"
 PROPOSAL_APPROVED_TEMPLATE = "emails/speakers/proposal_approved.md"
 PROPOSAL_AGREED_TEMPLATE = "emails/speakers/proposal_agreed.md"
@@ -209,9 +208,11 @@ def proposal_agreed_email_recorded(invitation):
     )
 
 
-def invitation_decline_recorded(invitation, template):
-    """Whether this decline's email of the given kind already went out."""
-    return email_recorded(template, invitation.declined_at, invitation=invitation)
+def invitation_decline_recorded(invitation):
+    """Whether this decline's notice to the sender already went out."""
+    return email_recorded(
+        INVITATION_DECLINED_TEMPLATE, invitation.declined_at, invitation=invitation
+    )
 
 
 def invitation_sender(invitation):
@@ -234,7 +235,7 @@ def invitation_sender(invitation):
 
 
 def declined_invitation_context(invitation):
-    """What both emails about a decline say: who declined, and what."""
+    """What the notice of a decline says: who declined, and what."""
     session = invitation.session
     # The name is the declining person's own and the title a proposer's:
     # both are shown as words (``as_written``) whoever made the invitation,
@@ -276,18 +277,6 @@ def send_invitation_declined_email(invitation):
         context=context,
         reply_to=team_reply_to(invitation.conference),
         **filed_under,
-    )
-
-
-def send_invitation_decline_recorded_email(invitation):
-    """A short record, for the person who declined, that they did."""
-    return send_email(
-        declined_invitation_subject(invitation, "You declined the invitation"),
-        [invitation.sent_to or invitation.presenter.email],
-        markdown_template=INVITATION_DECLINE_RECORDED_TEMPLATE,
-        context=declined_invitation_context(invitation),
-        presenter=invitation.presenter,
-        reply_to=team_reply_to(invitation.conference),
     )
 
 

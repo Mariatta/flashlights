@@ -18,8 +18,6 @@ from .constants import (
     ZipStatus,
 )
 from .emails import (
-    INVITATION_DECLINE_RECORDED_TEMPLATE,
-    INVITATION_DECLINED_TEMPLATE,
     PROPOSAL_APPROVED_TEMPLATE,
     PROPOSAL_HANDED_OVER_TEMPLATE,
     PROPOSAL_REJECTED_TEMPLATE,
@@ -37,7 +35,6 @@ from .emails import (
     schedule_update_recorded,
     send_acceptance_email,
     send_copresenter_suggestion_email,
-    send_invitation_decline_recorded_email,
     send_invitation_declined_email,
     send_invitation_email,
     send_presenter_withdrew_notice,
@@ -251,23 +248,11 @@ def send_invitation_declined_email_task(invitation_id):
     invitation = _declined_invitation(invitation_id)
     if invitation is None:
         return f"Invitation {invitation_id} is not declined"
-    if invitation_decline_recorded(invitation, INVITATION_DECLINED_TEMPLATE):
+    if invitation_decline_recorded(invitation):
         return f"Decline notice for {invitation_id} was already sent"
     if send_invitation_declined_email(invitation) is None:
         return f"Nobody to tell that invitation {invitation_id} was declined"
     return f"Sent decline notice for {invitation_id}"
-
-
-@email_task()
-def send_invitation_decline_recorded_email_task(invitation_id):
-    """Send the person who declined their record of it."""
-    invitation = _declined_invitation(invitation_id)
-    if invitation is None:
-        return f"Invitation {invitation_id} is not declined"
-    if invitation_decline_recorded(invitation, INVITATION_DECLINE_RECORDED_TEMPLATE):
-        return f"Decline record for {invitation_id} was already sent"
-    send_invitation_decline_recorded_email(invitation)
-    return f"Sent decline record for {invitation_id}"
 
 
 @shared_task
