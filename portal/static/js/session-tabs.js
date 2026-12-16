@@ -5,6 +5,8 @@
  * the strip's tiles and the quick actions, so a hash that points inside a
  * hidden tab pane opens that pane first, then scrolls. Choosing a tab
  * writes its anchor into the URL, so a reload comes back to the same tab.
+ * The strip scrolls sideways when its tabs do not fit, so the tab that
+ * opens is brought into view.
  */
 (function () {
     "use strict";
@@ -34,6 +36,7 @@
         var tabs = document.getElementById("session-tabs");
         if (!tabs) { return; }
         tabs.addEventListener("shown.bs.tab", function (event) {
+            event.target.scrollIntoView({block: "nearest", inline: "nearest"});
             var anchor = event.target.dataset.anchor;
             if (anchor && window.history.replaceState) {
                 window.history.replaceState(null, "", "#" + anchor);

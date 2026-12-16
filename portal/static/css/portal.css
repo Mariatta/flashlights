@@ -1352,7 +1352,10 @@ body > .container:has(> .landing-hero:last-child) {
 /* Tabs inside a page: each tab has a light border. The open one sits on the
    surface under it and joins it; the others are tinted. Where the tabs switch
    panes on the same page, the panes are a bordered panel the open tab joins.
-   Counts are mono pills. */
+   Counts are mono pills. The strip stays on one row: tabs that do not fit
+   scroll sideways, so the open tab never leaves the panel it joins. A
+   scrolling box clips what hangs over its edge, so the line under the strip
+   is an inset shadow the open tab covers, not a border a tab overlaps. */
 .nav-tabs {
     --bs-nav-tabs-border-width: 0;
     --bs-nav-link-color: var(--text-muted);
@@ -1363,11 +1366,19 @@ body > .container:has(> .landing-hero:last-child) {
     --bs-nav-link-padding-y: 10px;
     --bs-nav-link-padding-x: 14px;
     gap: 4px;
-    border-bottom: 1px solid var(--border-default);
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    box-shadow: inset 0 -1px 0 var(--border-default);
+}
+
+.nav-tabs .nav-item {
+    flex: 0 0 auto;
 }
 
 .nav-tabs .nav-link {
-    margin-bottom: -1px;
+    margin-bottom: 0;
     border: 1px solid var(--border-subtle);
     border-bottom-color: var(--border-default);
     border-radius: var(--radius-md) var(--radius-md) 0 0;

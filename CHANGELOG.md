@@ -259,7 +259,8 @@ for community apps is marked **Breaking**.
   page can show Details alone.
 - **Tabs have a light border everywhere.** The open tab joins the panel
   that holds its content, and the others are tinted. Before, tabs were
-  an underline that was easy to miss.
+  an underline that was easy to miss. Tabs stay on one row: on a narrow
+  screen the row scrolls sideways.
 
 ## 0.5.1 (2026-11-11)
 

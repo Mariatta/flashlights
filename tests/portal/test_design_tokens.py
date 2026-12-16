@@ -93,6 +93,9 @@ def test_bootstrap_is_mapped_onto_the_tokens():
         '--bs-breadcrumb-divider: "\\203A";',
         # Tabs have a light border and join the panel under them.
         "border-radius: var(--radius-md) var(--radius-md) 0 0;",
+        # The strip stays on one row and scrolls sideways when it is full.
+        "flex-wrap: nowrap;",
+        "overflow-x: auto;",
         # Forms (Input, Select, Checkbox, Switch specs).
         '.invalid-feedback::before {\n    font-family: "lucide";',
         ".form-switch .form-check-input:checked {",
