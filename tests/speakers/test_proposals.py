@@ -9,7 +9,7 @@ import re
 from datetime import datetime, timezone
 
 import pytest
-from django.contrib.auth.models import User
+from django.contrib.auth.models import Permission, User
 from django.core import mail
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
@@ -876,7 +876,7 @@ class TestDeciding:
         content = client.get(QUEUE).content.decode()
         assert "Withdrawn" in content
         assert "A talk about testing" in content and "Sam Newcomer" in content
-        assert "withdrawn 12 Nov 2026, 14:05 UTC" in content
+        assert "12 Nov 2026, 14:05 UTC" in content
         # No way into what they wrote, and nothing to decide.
         assert proposal.session.get_absolute_url() not in content
         assert "What testing is for." not in content
@@ -921,7 +921,7 @@ class TestDeciding:
         content = response.content.decode()
         assert "are listed last" in content
         # One time for two rows: the row without one says nothing.
-        assert len(re.findall(r"withdrawn [^<]*UTC", content)) == 1
+        assert len(re.findall(r"\d{4}, \d\d:\d\d UTC", content)) == 1
 
     def test_the_time_is_utc_whatever_zone_is_active(
         self, client, conference, enabled, organizer, settings
@@ -935,7 +935,74 @@ class TestDeciding:
             decided_at=datetime(2027, 1, 5, 3, 0, tzinfo=timezone.utc)
         )
         client.force_login(organizer)
-        assert "withdrawn 5 Jan 2027, 03:00 UTC" in client.get(QUEUE).content.decode()
+        assert "5 Jan 2027, 03:00 UTC" in client.get(QUEUE).content.decode()
+
+    def test_the_three_lists_are_tables_that_sort_on_their_own(
+        self, client, conference, enabled, organizer
+    ):
+        """Waiting, answered and withdrawn are tables like the sessions
+        list, and sorting one leaves the other two as they were."""
+        for title, name in (("Bees", "Zed"), ("Ants", "Yan"), ("Cats", "Xia")):
+            presenter = make_presenter(conference, display_name=name)
+            session = make_session(conference, title=title)
+            add_presenter(session, presenter)
+            submit_proposal(presenter, session)
+        for title in ("Owls", "Emus"):
+            presenter = make_presenter(conference, display_name=title)
+            session = make_session(conference, title=title)
+            add_presenter(session, presenter)
+            reject_proposal(submit_proposal(presenter, session))
+        client.force_login(organizer)
+
+        def titles(table, **query):
+            response = client.get(QUEUE, query)
+            return [row.record.session.title for row in response.context[table].rows]
+
+        content = client.get(QUEUE).content.decode()
+        for table in ("waiting-proposals", "answered-proposals"):
+            assert f'id="{table}"' in content
+        assert "list-group" not in content
+        assert 'href="?waiting-sort=title"' in content
+        assert 'href="?answered-sort=title"' in content
+        assert titles("waiting_table", **{"waiting-sort": "title"}) == [
+            "Ants",
+            "Bees",
+            "Cats",
+        ]
+        assert titles("waiting_table", **{"waiting-sort": "-proposer"}) == [
+            "Bees",
+            "Ants",
+            "Cats",
+        ]
+        unsorted = titles("answered_table")
+        assert titles("answered_table", **{"waiting-sort": "title"}) == unsorted
+        assert titles("answered_table", **{"answered-sort": "title"}) == [
+            "Emus",
+            "Owls",
+        ]
+
+    def test_someone_who_only_reads_the_queue_has_no_answer_column(
+        self, client, conference, enabled, organizer
+    ):
+        presenter = make_presenter(conference)
+        session = make_session(conference, title="Read only")
+        add_presenter(session, presenter)
+        submit_proposal(presenter, session)
+        client.force_login(organizer)
+        table = client.get(QUEUE).context["waiting_table"]
+        assert "answer" in [column.name for column in table.columns]
+        reader = User.objects.create_user(username="rey", email="rey@example.com")
+        reader.user_permissions.add(
+            Permission.objects.get(
+                content_type__app_label="speakers", codename="view_program"
+            )
+        )
+        client.force_login(reader)
+        response = client.get(QUEUE)
+        table = response.context["waiting_table"]
+        assert "answer" not in [column.name for column in table.columns]
+        content = response.content.decode()
+        assert "Read only" in content and "Approve" not in content
 
     def test_only_the_latest_withdrawals_are_shown_with_the_full_count(
         self, client, conference, enabled, organizer, monkeypatch

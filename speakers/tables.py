@@ -293,3 +293,93 @@ class PresenterDataTable(tables.Table):
 
     def render_liaison(self, value):
         return value.get_full_name() or value.username
+
+
+QUEUE_TABLE_ATTRS = {
+    "class": "table table-hover table-bordered table-sm",
+    "thead": {"class": "table-light"},
+    # A heading and its sort arrows stay on one line.
+    "th": {"class": "text-nowrap"},
+}
+
+
+def queue_cell(name):
+    """A proposals page cell as template code that includes its partial.
+    A column given the template's name renders it as a page of its own,
+    which runs every context processor again for each cell; an include
+    renders inside the page's context, at no query."""
+    return f'{{% include "speakers/proposal_queue/{name}" %}}'
+
+
+class WaitingProposalTable(tables.Table):
+    """Proposals nobody has answered: what it is, who sent it and when,
+    and the answer to give. Rows are Proposal objects the view has given
+    their answers, withdrawn links and affiliation names."""
+
+    title = tables.TemplateColumn(
+        template_code=queue_cell("_title.html"),
+        accessor="session__title",
+    )
+    kind = tables.Column(accessor="session__kind__name", verbose_name="Type")
+    proposer = tables.TemplateColumn(
+        template_code=queue_cell("_proposer.html"),
+        accessor="presenter__display_name",
+        verbose_name="Proposed by",
+    )
+    submitted_at = tables.DateColumn(format="j M Y", verbose_name="Sent")
+    answer = tables.TemplateColumn(
+        template_code=queue_cell("_decide.html"),
+        orderable=False,
+        empty_values=(),
+    )
+
+    class Meta:
+        attrs = {**QUEUE_TABLE_ATTRS, "id": "waiting-proposals"}
+
+
+class AnsweredProposalTable(tables.Table):
+    """Proposals with an answer, kept as the record."""
+
+    title = tables.Column(accessor="session__title")
+    kind = tables.Column(accessor="session__kind__name", verbose_name="Type")
+    proposer = tables.Column(
+        accessor="presenter__display_name", verbose_name="Proposed by"
+    )
+    decision = tables.TemplateColumn(
+        template_code=queue_cell("_decision.html"),
+        verbose_name="Answer",
+    )
+    decided_at = tables.TemplateColumn(
+        template_code=queue_cell("_decided.html"),
+        verbose_name="Answered",
+        empty_values=(),
+    )
+
+    class Meta:
+        attrs = {**QUEUE_TABLE_ATTRS, "id": "answered-proposals"}
+
+    def render_title(self, value, record):
+        return format_html(
+            '<a href="{}">{}</a>', record.session.get_absolute_url(), value
+        )
+
+
+class WithdrawnProposalTable(tables.Table):
+    """Proposals taken back before anyone answered: title, name and what
+    they wrote, with no way in."""
+
+    title = tables.TemplateColumn(
+        template_code=queue_cell("_withdrawn_title.html"),
+        accessor="session__title",
+    )
+    proposer = tables.Column(
+        accessor="presenter__display_name", verbose_name="Proposed by"
+    )
+    decided_at = tables.TemplateColumn(
+        template_code=queue_cell("_withdrawn_at.html"),
+        verbose_name="Withdrawn",
+        empty_values=(),
+    )
+
+    class Meta:
+        attrs = {**QUEUE_TABLE_ATTRS, "id": "withdrawn-proposals"}

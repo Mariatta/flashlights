@@ -410,7 +410,7 @@ class TestWhoReadsAnswers:
                 )
         assert count() == before
         content = client.get(QUEUE).content.decode()
-        assert "(Project 3)" in content and "v3" in content
+        assert "Project 3" in content and "v3" in content
 
     def test_the_session_and_presenter_pages_print_them(
         self, client, answered, organizer

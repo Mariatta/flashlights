@@ -1,0 +1,35 @@
+{% load i18n %}
+{# A waiting proposal's title cell: the link, who came off it, the summary, the answers. #}
+<a href="{{ record.session.get_absolute_url }}">{{ record.session.title }}</a>
+{% for link in record.withdrawn_links %}
+    <div class="small mt-1 speaker-withdrew">
+        <span class="badge text-bg-warning">
+            {% if link.left_off_on_resend %}
+                {% trans "Left off when sent again" %}
+            {% else %}
+                {% trans "Speaker withdrew" %}
+            {% endif %}
+        </span>
+        {{ link.presenter.display_name }}
+        {% if link.withdrawal_message %}
+            <blockquote class="bg-warning-subtle fst-italic border-start border-warning border-3 rounded-end px-3 py-1 mt-1 mb-0">
+                {{ link.withdrawal_message|linebreaksbr }}
+            </blockquote>
+        {% endif %}
+    </div>
+{% endfor %}
+{% if record.session.summary_md %}
+    <div class="small text-body-secondary mt-1">
+        {{ record.session.summary_md|truncatewords:45 }}
+    </div>
+{% endif %}
+{% if record.session_answers or record.speaker_answers %}
+    <details class="small mt-1">
+        <summary class="text-secondary">
+            {% trans "Their answers" %}
+        </summary>
+        {% include "speakers/_answers.html" with answers=record.session_answers %}
+        {% trans "About the speaker" as speaker_heading %}
+        {% include "speakers/_answers.html" with answers=record.speaker_answers heading=speaker_heading %}
+    </details>
+{% endif %}

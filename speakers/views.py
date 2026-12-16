@@ -21,6 +21,7 @@ from django.views import View
 from django.views.generic import DetailView, ListView, TemplateView
 from django.views.generic.edit import CreateView, FormView, UpdateView
 from django_filters.views import FilterView
+from django_tables2 import RequestConfig
 from django_tables2.views import SingleTableMixin
 
 from affiliations.views import AffiliationFormsetMixin
@@ -234,7 +235,14 @@ from .services import (
     withdraw_proposal_for_everyone,
     withdrawal_refusal,
 )
-from .tables import PresenterDataTable, PresenterTable, SessionTable
+from .tables import (
+    AnsweredProposalTable,
+    PresenterDataTable,
+    PresenterTable,
+    SessionTable,
+    WaitingProposalTable,
+    WithdrawnProposalTable,
+)
 from .tasks import send_copresenter_suggestion_task
 from .transcription import auto_transcribe
 
@@ -4628,15 +4636,31 @@ class ProposalQueueView(LoginRequiredMixin, ProposalReviewRequiredMixin, Templat
             if len(withdrawn) == WITHDRAWN_PROPOSALS_SHOWN
             else len(withdrawn)
         )
+        can_decide = can_review_proposals(self.request.user)
+        pending = [p for p in proposals if p.is_pending]
+        answered = [p for p in proposals if not p.is_pending]
+        # Three tables on one page: each sorts on its own, by its prefix.
+        tables = {
+            "waiting_table": WaitingProposalTable(
+                pending,
+                prefix="waiting-",
+                exclude=() if can_decide else ("answer",),
+            ),
+            "answered_table": AnsweredProposalTable(answered, prefix="answered-"),
+            "withdrawn_table": WithdrawnProposalTable(withdrawn, prefix="withdrawn-"),
+        }
+        for table in tables.values():
+            RequestConfig(self.request, paginate=False).configure(table)
         context.update(
             {
                 "conference": self.conference,
                 "rail_active": "proposals",
-                "pending": [p for p in proposals if p.is_pending],
-                "answered": [p for p in proposals if not p.is_pending],
+                "pending": pending,
+                "answered": answered,
                 "withdrawn": withdrawn,
                 "withdrawn_count": withdrawn_count,
-                "can_decide": can_review_proposals(self.request.user),
+                "can_decide": can_decide,
+                **tables,
             }
         )
         return context

@@ -1,0 +1,11 @@
+{% load i18n %}
+{# Title and their note only, no link. #}
+{{ record.session.title }}
+{% if record.withdrawn_by_team %}
+    <span class="badge text-bg-light border withdrawn-by-team">{% trans "Withdrawn by the team" %}</span>
+{% endif %}
+{% if record.withdrawal_note %}
+    <blockquote class="small bg-warning-subtle fst-italic border-start border-warning border-3 rounded-end px-3 py-1 mt-1 mb-0 withdrawal-note">
+        {{ record.withdrawal_note|linebreaksbr }}
+    </blockquote>
+{% endif %}

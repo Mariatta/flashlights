@@ -1,0 +1,4 @@
+{% load i18n %}
+{% if record.decided_by %}
+    {% blocktranslate with name=record.decided_by.get_full_name|default:record.decided_by.username date=record.decided_at|date:"j M" %}by {{ name }}, {{ date }}{% endblocktranslate %}
+{% endif %}

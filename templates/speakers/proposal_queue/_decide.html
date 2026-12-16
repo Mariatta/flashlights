@@ -1,0 +1,21 @@
+{% load i18n %}
+<div class="d-flex gap-2">
+    <form method="post" action="{% url 'speakers:proposal_decide' record.pk %}">
+        {% csrf_token %}
+        <button class="btn btn-sm btn-success"
+                name="decision"
+                value="APPROVED"
+                type="submit">
+            {% trans "Approve" %}
+        </button>
+    </form>
+    <form method="post" action="{% url 'speakers:proposal_decide' record.pk %}">
+        {% csrf_token %}
+        <button class="btn btn-sm btn-outline-secondary text-nowrap"
+                name="decision"
+                value="REJECTED"
+                type="submit">
+            {% trans "Not this time" %}
+        </button>
+    </form>
+</div>
