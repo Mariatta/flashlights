@@ -291,11 +291,17 @@ for community apps is marked **Breaking**.
   presenter", so a liaison sees and helps with every speaker and
   session, not only the speakers they look after: they can add and edit
   sessions, invite speakers, change the schedule, approve and decline
-  proposals, cancel sessions and remove speakers. They read proposal
-  answers marked "Organizers only", and on an edition with no team
-  address they get the emails that go to whoever manages the program.
-  Publishing, checklist templates, guides and session files stay with
-  the Program and Recordings teams. On upgrade, a migration adds the
+  proposals, cancel sessions and remove speakers. With that come the
+  rest of what managing and reading the program open: confirming the
+  schedule (which emails the speakers it moves and, on a public
+  program, changes what the public sees), rooms, withdrawing a proposal
+  for everyone, the presenter CSV and package and the checklist board
+  for every speaker, looking up and linking a speaker's ticket order,
+  and proposal answers marked "Organizers only". On an edition with no
+  team address they get the emails that go to whoever manages the
+  program. Making the program public, checklist templates, guides, and
+  the files of other liaisons' speakers stay with the Program and
+  Recordings teams. On upgrade, a migration adds the
   two permissions to every team whose set is still exactly what the
   preset gave before; a team you have edited is left alone, and its set
   can be changed on the team's edit form.

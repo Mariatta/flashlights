@@ -207,8 +207,9 @@ PRESETS = {
     "Proposal reviewers": Preset(
         members=("speakers.view_program", "speakers.review_proposal")
     ),
-    # A liaison runs the program like anyone on the Program team; being set
-    # as a presenter's liaison only says who looks after that presenter.
+    # A liaison manages the program for every presenter; being set as a
+    # presenter's liaison only says who looks after that one. Publishing,
+    # templates, guides and files are not in the set.
     "Speaker liaisons": Preset(
         members=(
             "speakers.manage_program",

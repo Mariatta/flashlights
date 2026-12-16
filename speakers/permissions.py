@@ -1,9 +1,10 @@
 """Read-side predicates for the speaker module.
 
 Running the program is ``speakers.manage_program``, reading it
-``speakers.view_program``; the Program team's set carries both, and the
-team backend grants them for the active edition. Liaison access is an
-object-level check on the data model (``Presenter.liaison``), the same
+``speakers.view_program``; the Program and Speaker liaisons sets carry
+both, and the team backend grants them for the active edition. Being a
+presenter's liaison without either is an object-level check on the data
+model (``Presenter.liaison``), which opens only that presenter, the same
 shape as ``TeamLeadRequiredMixin`` looking at ``team.team_leads``, and so
 is carrying an item. The template editor, the guides and the settings
 pages gate on their own labels in ``speakers.mixins``.
