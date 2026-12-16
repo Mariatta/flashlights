@@ -94,7 +94,7 @@ The presets, in `volunteer.permission_presets.PRESETS`:
 | Sponsorship | sponsor add/change/delete, the contract request, unconfirmed statuses, tiers, sponsorship notifications | |
 | Program | manage and view the program, assign items, liaise, templates, guides, review proposals, publish the program, view, upload and edit files, publish session videos | `change_speakersettings`, delete files |
 | Proposal reviewers | view the program, review proposals | |
-| Speaker liaisons | liaise presenters, assign items | |
+| Speaker liaisons | manage and view the program, liaise presenters, assign items | |
 | Recordings | view the program, view, upload and edit files, publish session videos | delete files, assign items |
 
 A team with no set at all is still a team: work reaches it through task

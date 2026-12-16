@@ -186,11 +186,11 @@ publish program ────────────────►  card goes p
 | Role | Sees | Does |
 |---|---|---|
 | **Organizer** | everything in the edition | add sessions and presenters, invite, schedule, publish, edit checklist templates, complete organizer tasks |
-| **Speaker liaison** (volunteer) | only the presenters and sessions assigned to them | edit those presenters' details on their behalf, complete organizer tasks for them, send reminders |
+| **Speaker liaison** (volunteer on the Speaker liaisons team) | everything in the edition | what whoever manages the program does, short of publishing, templates, guides and files; the presenters they are set on are the ones they look after |
 | **Presenter** (speaker, panelist, moderator, host, performer) | their own profile and sessions, co-presenters' names and bios, the schedule, their checklist, and the organizer checklist for them | edit own profile and session content, tick own checklist items, upload their video |
 | **Public** | published sessions and presenters through the widget and API | read |
 
-Liaisons seeing only their assigned speakers is a deliberate change from a shared spreadsheet where every volunteer sees every speaker's email and status. It is enforced in database queries and covered by the portal's tenant-isolation test suite.
+Being set as a presenter's liaison says who looks after that presenter; it is not what lets a liaison in. The Speaker liaisons team's set carries "Manage the program", so a liaison reads and helps with every presenter and session of the edition, like the Program team, without publishing, templates, guides or files. Someone set as a liaison who holds no program permission (they left the team, say) still sees the presenters and sessions they are set on and nothing else, which is enforced in database queries.
 
 Speakers sign in with a one-time code emailed to them. A password is optional: the welcome page offers to set one, the dashboard asks until they do or dismiss the reminder, and the usual reset flow works for those who have one.
 
@@ -242,7 +242,7 @@ Ticking checklist items is never a permission: the assignee, an approved member 
 | Volunteer coordination | view and review volunteer profiles, manage teams, volunteer notifications | |
 | Sponsorship | sponsor add / change / delete, the contract request, unconfirmed statuses, tiers, sponsorship notifications | |
 | Program | manage program, view program, assign items, liaise, templates, handbook | `change_speakersettings` |
-| Speaker liaisons | liaise presenters, assign items | |
+| Speaker liaisons | manage and view the program, liaise presenters, assign items | |
 | Design | view program, view / add / change media assets, publish session video; promo assets when they exist | delete media assets, assign items |
 | Website, Content, Social media | none; work reaches them through task assignment, which is relational | |
 | Infra maintainers | view maintenance (unchanged) | |

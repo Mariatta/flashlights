@@ -24,7 +24,7 @@ from speakers.forms import SessionForm, SessionVideoForm
 from speakers.media import can_delete, can_download, can_upload
 from speakers.models import ActivityLog, ChecklistItem, MediaAsset, Session
 from tests.grants import on_team
-from volunteer.models import Team, VolunteerProfile
+from volunteer.models import Team
 
 from .factories import (
     add_presenter,
@@ -46,14 +46,13 @@ def account(name, team):
 
 def holding(name, *codenames):
     """An approved member of a team granting exactly ``codenames``."""
-    user = account(name, "Speaker liaisons")
-    team = Team.objects.create(
-        conference=Team.objects.get(short_name="Speaker liaisons").conference,
-        short_name=f"Only {name}",
-        description="d",
+    user = on_team(
+        User.objects.create_user(username=name, email=f"{name}@x.org"),
+        f"Only {name}",
+        grants=(),
     )
+    team = Team.objects.get(short_name=f"Only {name}")
     team.permissions.set(Permission.objects.filter(codename__in=codenames))
-    VolunteerProfile.objects.get(user=user).teams.add(team)
     return user
 
 

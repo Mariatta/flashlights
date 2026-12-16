@@ -50,6 +50,7 @@ from speakers.tasks import (
     send_session_cancelled_email_task,
     send_session_restored_email_task,
 )
+from tests.grants import LIAISE_ONLY, on_team
 
 from .factories import (
     add_presenter,
@@ -1173,9 +1174,10 @@ class TestCancelPages:
     def test_only_whoever_runs_the_program(
         self, client, conference, enabled, join_team
     ):
-        liaison = join_team(
+        liaison = on_team(
             User.objects.create_user(username="lena", email="lena@example.com"),
-            "Speaker liaisons",
+            "Liaising only",
+            grants=LIAISE_ONLY,
         )
         reviewer = join_team(
             User.objects.create_user(username="rae", email="rae@example.com"),
