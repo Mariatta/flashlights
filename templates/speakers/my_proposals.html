@@ -90,14 +90,10 @@ view picks, and it brings the rail with it.
                                     <a class="btn btn-sm btn-outline-secondary"
                                        href="{% url 'speakers:proposal_withdraw' proposal.pk %}">{% trans "Withdraw" %}</a>
                                 {% endif %}
-                            {% elif proposal.decision == "APPROVED" %}
-                                {% if proposal.reader_is_on_it %}
-                                    {% if proposal.sent_by_me or on_the_program %}
-                                        {# The session page opens for someone on the session, once they are on the program. #}
-                                        <a class="btn btn-sm btn-outline-primary"
-                                           href="{% url 'speakers:my_session_detail' proposal.session.slug %}">{% trans "Go to the session" %}</a>
-                                    {% endif %}
-                                {% endif %}
+                            {% elif proposal.decision == "APPROVED" and proposal.session_page_opens %}
+                                {# For someone on the session, while the speaker pages show its edition. #}
+                                <a class="btn btn-sm btn-outline-primary"
+                                   href="{% url 'speakers:my_session_detail' proposal.session.slug %}">{% trans "Go to the session" %}</a>
                             {% endif %}
                         </div>
                     </div>

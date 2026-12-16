@@ -3934,11 +3934,17 @@ class MyProposalsView(LoginRequiredMixin, ProposalsOpenMixin, TemplateView):
                 presenter__user=user, session__proposal__in=proposals
             ).values_list("session_id", flat=True)
         )
+        # And it looks the session up in the edition the speaker pages are
+        # showing, which is a newer one for someone planning theirs there.
+        if on_sessions:
+            shown = speaker_edition(user, working_edition(self.request), self.request)
+            if shown != self.conference:
+                on_sessions = set()
         for proposal in proposals:
             # The row says whose it is.
             proposal.sent_by_me = proposal.presenter.user_id == user.pk
             proposal.can_send_again = proposal.pk in sendable
-            proposal.reader_is_on_it = proposal.session_id in on_sessions
+            proposal.session_page_opens = proposal.session_id in on_sessions
         context.update(
             {
                 "conference": self.conference,

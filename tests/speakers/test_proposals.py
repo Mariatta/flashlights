@@ -22,6 +22,7 @@ from speakers.constants import (
     ProposalDecision,
     SessionStatus,
 )
+from speakers.editions import SESSION_KEY
 from speakers.forms import ProposalSessionForm
 from speakers.models import (
     ActivityLog,
@@ -1419,6 +1420,51 @@ class TestTheProposalPage:
         client.force_login(user)
         content = client.get(reverse("speakers:my_proposals")).content.decode()
         assert proposal.session.title in content
+        assert "Go to the session" not in content
+
+    def test_the_session_button_waits_for_the_speaker_pages_to_show_its_edition(
+        self, client, conference, speaker
+    ):
+        """The session page looks the session up in the edition the speaker
+        pages show. Someone also on the program of a newer edition, and
+        planning that one, would be sent to a page that is not there."""
+        user, _, proposal = speaker
+        approve_proposal(proposal)
+        upcoming = Conference.objects.create(year=2099, name="Next", slug="2099")
+        make_settings(upcoming)
+        there = make_presenter(upcoming, display_name="Ada", user=user)
+        add_presenter(make_session(upcoming, title="Next year's"), there, True)
+        session_page = reverse(
+            "speakers:my_session_detail", args=[proposal.session.slug]
+        )
+        client.force_login(user)
+        assert session_page in client.get(MINE).content.decode()
+        session = client.session
+        session[SESSION_KEY] = upcoming.pk
+        session.save()
+        assert client.get(session_page).status_code == 404
+        content = client.get(MINE).content.decode()
+        assert proposal.session.title in content
+        assert "Go to the session" not in content
+
+    def test_a_proposer_not_on_the_program_is_not_sent_to_the_session(
+        self, client, conference, enabled
+    ):
+        """Taken off their accepted session and added back without being
+        confirmed, with no other session, they have no speaker pages."""
+        user = User.objects.create_user(username="ada", email="ada@example.com")
+        presenter = make_presenter(conference, display_name="Ada", user=user)
+        session = make_session(conference, title="The only one")
+        add_presenter(session, presenter)
+        proposal = submit_proposal(presenter, session)
+        approve_proposal(proposal)
+        session.session_presenters.all().delete()
+        add_presenter(session, presenter)
+        client.force_login(user)
+        session_page = reverse("speakers:my_session_detail", args=[session.slug])
+        assert client.get(session_page).status_code == 403
+        content = client.get(MINE).content.decode()
+        assert "The only one" in content
         assert "Go to the session" not in content
 
     def test_the_speaker_pages_link_to_the_proposal_itself(self, client, speaker):

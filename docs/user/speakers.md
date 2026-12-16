@@ -269,7 +269,8 @@ Once you are on the program, the **Speaking** menu opens your speaker area.
   [Your video and files](speaker_files.md).
 - **My proposals:** proposals you sent, and proposals someone else sent that
   you co-present, and where they stand. Each one says who sent it, and an
-  accepted one has **Go to the session**. A proposal
+  accepted one has **Go to the session** when you are on the program with
+  that session. A proposal
   you were added to opens for you once you have accepted the invitation to
   it. From then on you can read it, and edit it while it is waiting for an
   answer, and withdraw from it. Until you accept, and after you withdraw
