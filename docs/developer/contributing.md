@@ -48,8 +48,8 @@ signer's clock still for that test by setting
 
 A stamp ahead of the clock is never expired. To test an expired link, hold
 the signer's clock at a past second the same way. A small negative maximum
-age does not do it: every signature in a test is already at least a second
-ahead of the clock.
+age only expires the first signature of a test, so it stops working as soon
+as anything signs before it.
 
 ## Code style and linting
 

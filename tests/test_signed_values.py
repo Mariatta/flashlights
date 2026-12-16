@@ -1,6 +1,8 @@
 """The suite stamps every signed value a second after the last (the
 ``every_signature_in_a_later_second`` fixture in ``conftest.py``)."""
 
+import time
+
 from django.core import signing
 
 
@@ -11,7 +13,7 @@ def test_two_signatures_of_one_value_differ():
 
 
 def test_each_signature_is_one_second_after_the_last(monkeypatch):
-    monkeypatch.setattr(signing.time, "time", lambda: 1_800_000_000.5)
+    monkeypatch.setattr(time, "time", lambda: 1_800_000_000.5)
     signer = signing.TimestampSigner()
     stamps = [signing.b62_decode(signer.timestamp()) for _ in range(3)]
     # The first is already a second ahead of the clock, so it differs

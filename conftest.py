@@ -44,8 +44,8 @@ def every_signature_in_a_later_second(monkeypatch):
 
     A stamp ahead of the clock is never expired, so a test of an expired
     link holds the signer's clock at a past second, not a small negative
-    maximum age, which no signature of a test can be counted on to
-    outrun.
+    maximum age: that only outruns the first signature of a test, and
+    stops working as soon as anything signs before it.
     """
     seconds = itertools.count(1)
 
