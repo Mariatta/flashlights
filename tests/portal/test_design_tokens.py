@@ -91,7 +91,8 @@ def test_bootstrap_is_mapped_onto_the_tokens():
         # The rail, breadcrumbs and tabs (SideRail, Breadcrumbs, Tabs specs).
         "--bs-nav-pills-link-active-bg: var(--night-950);",
         '--bs-breadcrumb-divider: "\\203A";',
-        "border-bottom: 3px solid transparent;",
+        # Tabs have a light border and join the panel under them.
+        "border-radius: var(--radius-md) var(--radius-md) 0 0;",
         # Forms (Input, Select, Checkbox, Switch specs).
         '.invalid-feedback::before {\n    font-family: "lucide";',
         ".form-switch .form-check-input:checked {",
