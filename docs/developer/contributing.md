@@ -45,6 +45,10 @@ email or the response context. Where a test needs the two to match, hold the
 signer's clock still for that test by setting
 `django.core.signing.TimestampSigner.timestamp` with `monkeypatch`.
 
+A stamp ahead of the clock is never expired. To test an expired link, hold
+the signer's clock at a past second the same way; a small negative maximum
+age stops working after a test's first two signatures.
+
 ## Code style and linting
 
 Run `make reformat` and `make check` before committing. CI runs the same

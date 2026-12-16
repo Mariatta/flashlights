@@ -38,6 +38,10 @@ def every_signature_in_a_later_second(monkeypatch):
     the two. Here it fails every time, so it is caught when written: read
     the value from the page, the email or the context, or hold the
     signer's clock still for that test.
+
+    A stamp ahead of the clock is never expired, so a test of an expired
+    link holds the signer's clock at a past second, not a small negative
+    maximum age: that only outruns the first two signatures of a test.
     """
     seconds = itertools.count()
 
