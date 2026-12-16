@@ -32,71 +32,73 @@ view picks, and it brings the rail with it.
             {% trans "You have not proposed anything yet." %}
         </p>
     {% else %}
-        <ul class="list-group">
-            {% for proposal in proposals %}
-                <li class="list-group-item">
-                    <div class="d-flex flex-wrap align-items-start gap-2">
-                        <div class="flex-grow-1">
-                            <a class="fw-semibold"
-                               href="{% url 'speakers:proposal_detail' proposal.pk %}">{{ proposal.session.title }}</a>
-                            <div class="small text-secondary">
-                                {{ proposal.session.kind.name }} ·
+        {% for proposal in proposals %}
+            <div class="card mb-3">
+                <div class="card-body">
+                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                        <div>
+                            <div class="text-secondary small">
+                                {{ proposal.session.kind.name }} · {{ proposal.session.duration_minutes }} {% trans "min" %} ·
                                 {% if proposal.sent_by_me %}
                                     {% blocktranslate with date=proposal.submitted_at|date:"j M Y" %}sent by you on {{ date }}{% endblocktranslate %}
                                 {% else %}
                                     {% blocktranslate with name=proposal.presenter.display_name date=proposal.submitted_at|date:"j M Y" %}sent by {{ name }} on {{ date }}{% endblocktranslate %}
                                 {% endif %}
                             </div>
-                        </div>
-                        {% if not proposal.sent_by_me %}
-                            <span class="badge text-bg-light border">{% trans "Co-presenter" %}</span>
-                        {% endif %}
-                        <span class="badge {% if proposal.decision == 'APPROVED' %}text-bg-success{% elif proposal.decision == 'REJECTED' or proposal.decision == 'WITHDRAWN' %}text-bg-secondary{% else %}text-bg-light border{% endif %}">
-                            {{ proposal.get_decision_display }}
-                        </span>
-                    </div>
-                    {% if proposal.proposer_can_edit %}
-                        {% if proposal.is_withdrawn %}
-                            <div class="small text-secondary mt-1">
-                                {% if proposal.can_send_again %}
-                                    {% trans "Withdrawn, and kept here. Change anything you like and send it again." %}
-                                {% else %}
-                                    {% trans "Withdrawn, and kept here." %}
-                                {% endif %}
-                            </div>
-                        {% endif %}
-                        <div class="d-flex gap-2 mt-2">
-                            <a class="btn btn-sm btn-outline-primary"
-                               href="{% url 'speakers:proposal_edit' proposal.pk %}">{% trans "Edit" %}</a>
-                            {% if proposal.is_withdrawn and not proposal.can_send_again %}
-                                {# Joined after it was withdrawn: not theirs to send. #}
-                            {% elif proposal.is_withdrawn %}
-                                <form method="post"
-                                      action="{% url 'speakers:proposal_resubmit' proposal.pk %}">
-                                    {% csrf_token %}
-                                    <button class="btn btn-sm btn-primary" type="submit">
-                                        {% trans "Send it again" %}
-                                    </button>
-                                </form>
-                            {% else %}
-                                <a class="btn btn-sm btn-outline-secondary"
-                                   href="{% url 'speakers:proposal_withdraw' proposal.pk %}">{% trans "Withdraw" %}</a>
+                            <h2 class="h5 mb-1">
+                                <a href="{% url 'speakers:proposal_detail' proposal.pk %}">{{ proposal.session.title }}</a>
+                            </h2>
+                            {% if proposal.is_withdrawn %}
+                                <div class="small text-secondary">
+                                    {% if proposal.can_send_again %}
+                                        {% trans "Withdrawn, and kept here. Change anything you like and send it again." %}
+                                    {% else %}
+                                        {% trans "Withdrawn, and kept here." %}
+                                    {% endif %}
+                                </div>
+                            {% elif proposal.is_rejected %}
+                                <div class="small text-secondary">
+                                    {% trans "Not accepted for this edition. It stays here, and the team can still come back to it if a slot opens up." %}
+                                </div>
                             {% endif %}
                         </div>
-                    {% elif proposal.decision == "APPROVED" %}
-                        {% if proposal.sent_by_me or on_the_program %}
-                            {# The speaker pages open once someone is on the program. #}
-                            <div class="small mt-2">
-                                <a href="{% url 'speakers:my_dashboard' %}">{% trans "Your speaker pages" %}</a>
-                            </div>
-                        {% endif %}
-                    {% elif proposal.is_rejected %}
-                        <div class="small text-secondary mt-1">
-                            {% trans "Not accepted for this edition. It stays here, and the team can still come back to it if a slot opens up." %}
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            {% if not proposal.sent_by_me %}
+                                <span class="badge text-bg-light border">{% trans "Co-presenter" %}</span>
+                            {% endif %}
+                            <span class="badge {% if proposal.decision == 'APPROVED' %}text-bg-success{% elif proposal.decision == 'REJECTED' or proposal.decision == 'WITHDRAWN' %}text-bg-secondary{% else %}text-bg-light border{% endif %}">
+                                {{ proposal.get_decision_display }}
+                            </span>
+                            <a class="btn btn-sm btn-outline-primary"
+                               href="{% url 'speakers:proposal_detail' proposal.pk %}">{% trans "View" %}</a>
+                            {% if proposal.proposer_can_edit %}
+                                <a class="btn btn-sm btn-outline-primary"
+                                   href="{% url 'speakers:proposal_edit' proposal.pk %}">{% trans "Edit" %}</a>
+                                {% if proposal.is_withdrawn and not proposal.can_send_again %}
+                                    {# Joined after it was withdrawn: not theirs to send. #}
+                                {% elif proposal.is_withdrawn %}
+                                    <form method="post"
+                                          action="{% url 'speakers:proposal_resubmit' proposal.pk %}">
+                                        {% csrf_token %}
+                                        <button class="btn btn-sm btn-primary" type="submit">
+                                            {% trans "Send it again" %}
+                                        </button>
+                                    </form>
+                                {% else %}
+                                    <a class="btn btn-sm btn-outline-secondary"
+                                       href="{% url 'speakers:proposal_withdraw' proposal.pk %}">{% trans "Withdraw" %}</a>
+                                {% endif %}
+                            {% elif proposal.decision == "APPROVED" %}
+                                {% if proposal.sent_by_me or on_the_program %}
+                                    {# The session page opens once someone is on the program. #}
+                                    <a class="btn btn-sm btn-outline-primary"
+                                       href="{% url 'speakers:my_session_detail' proposal.session.slug %}">{% trans "Go to the session" %}</a>
+                                {% endif %}
+                            {% endif %}
                         </div>
-                    {% endif %}
-                </li>
-            {% endfor %}
-        </ul>
+                    </div>
+                </div>
+            </div>
+        {% endfor %}
     {% endif %}
 {% endblock content %}

@@ -55,6 +55,7 @@ from .constants import (
     DEFAULT_GUIDE_KEY,
     MAX_PENDING_PROPOSALS,
     OPEN_ITEM_STATUSES,
+    UNACCEPTED_STATUSES,
     VIDEO_KINDS,
     WITHDRAWN_PROPOSALS_SHOWN,
     AssigneeDefault,
@@ -1874,6 +1875,10 @@ class SpeakerSessionMixin(LoginRequiredMixin, PresenterRequiredMixin):
 
 
 class SpeakerSessionListView(LoginRequiredMixin, PresenterRequiredMixin, TemplateView):
+    """The presenter's sessions on the program: accepted proposals and the
+    ones the team added them to. A proposal still waiting, withdrawn or not
+    accepted is on My proposals, so nothing is on both lists."""
+
     template_name = "speakers/speaker_session_list.html"
 
     def get_context_data(self, **kwargs):
@@ -1881,9 +1886,10 @@ class SpeakerSessionListView(LoginRequiredMixin, PresenterRequiredMixin, Templat
         today_here = today(self.presenter.tzinfo)
         checklist = _speaker_checklist(self.presenter, today_here)
         links = list(
-            self.presenter.session_presenters.select_related(
-                "session", "session__kind", "session__proposal", "role"
+            self.presenter.session_presenters.exclude(
+                session__status__in=UNACCEPTED_STATUSES
             )
+            .select_related("session", "session__kind", "role")
             .prefetch_related(
                 "session__session_presenters__presenter",
                 # The card names each co-presenter's role, so fetch those
@@ -1898,11 +1904,14 @@ class SpeakerSessionListView(LoginRequiredMixin, PresenterRequiredMixin, Templat
         }
         for link in links:
             link.summary = summaries[link.session_id]
-        _attach_invitations(self.request, links)
         context["conference"] = self.conference
         context["presenter"] = self.presenter
         context["session_links"] = links
-        context.update(_proposal_links(self.request, self.conference))
+        context["has_proposals"] = (
+            Proposal.objects.filter(conference=self.conference)
+            .presented_by(self.request.user)
+            .exists()
+        )
         return context
 
 

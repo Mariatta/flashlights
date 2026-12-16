@@ -985,7 +985,7 @@ class TestWhoTheProposalIsOpenTo:
         client.force_login(ada.user)
         assert client.get(url("detail", proposal)).status_code == 200
 
-    @pytest.mark.parametrize("page", ["my_sessions", "my_dashboard"])
+    @pytest.mark.parametrize("page", ["my_dashboard"])
     def test_their_speaker_pages_say_it_opens_once_they_accept(
         self, client, conference, proposal, bea, unanswered, page
     ):
@@ -997,7 +997,7 @@ class TestWhoTheProposalIsOpenTo:
         assert "Accept the invitation to open this proposal." in content
         assert "See the proposal" not in content
 
-    @pytest.mark.parametrize("page", ["my_sessions", "my_dashboard"])
+    @pytest.mark.parametrize("page", ["my_dashboard"])
     def test_their_speaker_pages_say_they_left_the_proposal(
         self, client, conference, proposal, bea, link, page
     ):

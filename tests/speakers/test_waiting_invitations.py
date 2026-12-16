@@ -507,7 +507,7 @@ class TestAProposalNotOpenYet:
         )
         assert HEADING not in content
 
-    @pytest.mark.parametrize("name", ["my_sessions", "my_dashboard"])
+    @pytest.mark.parametrize("name", ["my_dashboard"])
     def test_the_row_links_to_the_invitation(
         self, client, conference, proposal, invitation, bea, name
     ):
@@ -524,7 +524,7 @@ class TestAProposalNotOpenYet:
         )
         assert client.get(page(found)).status_code == 200
 
-    @pytest.mark.parametrize("name", ["my_sessions", "my_dashboard"])
+    @pytest.mark.parametrize("name", ["my_dashboard"])
     def test_the_row_says_when_the_invitation_has_expired(
         self, client, conference, proposal, invitation, bea, name
     ):
@@ -535,7 +535,7 @@ class TestAProposalNotOpenYet:
         assert "Your invitation to this proposal has expired." in content
         assert "Accept the invitation to open this proposal." not in content
 
-    @pytest.mark.parametrize("name", ["my_sessions", "my_dashboard"])
+    @pytest.mark.parametrize("name", ["my_dashboard"])
     def test_the_row_without_an_invitation_only_names_it(
         self, client, conference, proposal, bea, link, name
     ):

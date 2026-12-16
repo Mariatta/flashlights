@@ -255,8 +255,10 @@ Once you are on the program, the **Speaking** menu opens your speaker area.
   and links. The links are your account's handles, shared with your volunteer
   profile. You can untick **Show my bio, photo and links on the public site**;
   your name still appears on your sessions.
-- **My sessions:** your sessions, where you can check and edit the title,
-  summary and other details. Once your session is scheduled, the title, its web
+- **My sessions:** your sessions on the program, which are your accepted
+  proposals and any session the team added you to. A proposal that is
+  waiting, withdrawn or not accepted is on **My proposals**, not here. This is
+  where you check and edit the title, summary and other details. Once your session is scheduled, the title, its web
   address and your display name are locked, because they are on the schedule
   by then. Ask your liaison if one needs to change. A session page has three
   tabs: **Overview**, **Checklist** and, when the event records sessions,
@@ -265,7 +267,8 @@ Once you are on the program, the **Speaking** menu opens your speaker area.
   session and what they share with you appear; see
   [Your video and files](speaker_files.md).
 - **My proposals:** proposals you sent, and proposals someone else sent that
-  you co-present, and where they stand. Each one says who sent it. A proposal
+  you co-present, and where they stand. Each one says who sent it, and an
+  accepted one has **Go to the session**. A proposal
   you were added to opens for you once you have accepted the invitation to
   it. From then on you can read it, and edit it while it is waiting for an
   answer, and withdraw from it. Until you accept, and after you withdraw

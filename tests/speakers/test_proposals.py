@@ -592,9 +592,9 @@ class TestWhereProposalsLive:
     def test_a_speaker_sees_which_sessions_are_real_and_which_are_asked_for(
         self, client, conference, enabled
     ):
-        """My sessions lists a proposal too, so it has to say which is
-        which: "draft" and "confirmed" are the organizers' words, and a
-        proposal is not a session of the conference's at all yet.
+        """My sessions is the program: a proposal is not a session of the
+        conference's yet, so it is on My proposals and not here. The
+        dashboard still names both, and says which is which.
         """
         user = User.objects.create_user(username="ada", email="ada@example.com")
         presenter = make_presenter(conference, display_name="Ada", user=user)
@@ -606,24 +606,34 @@ class TestWhereProposalsLive:
         submit_proposal(presenter, asked_for)
         client.force_login(user)
         content = client.get(reverse("speakers:my_sessions")).content.decode()
-        assert "Confirmed" in content and "Waiting for an answer" in content
-        # A proposal has no checklist and is edited where it was sent.
-        assert reverse("speakers:my_proposals") in content
-        assert reverse("speakers:my_session_edit", args=[asked_for.slug]) not in content
+        assert "The real one" in content and "Confirmed" in content
         assert reverse("speakers:my_session_edit", args=[confirmed.slug]) in content
-        # The dashboard says the same thing.
+        assert "The asked-for one" not in content
+        assert "Waiting for an answer" not in content
+        # The page says where the proposal is.
+        assert reverse("speakers:my_proposals") in content
+        proposals = client.get(reverse("speakers:my_proposals")).content.decode()
+        assert "The asked-for one" in proposals
         dashboard = client.get(reverse("speakers:my_dashboard")).content.decode()
         assert "Waiting for an answer" in dashboard
-        # And an answer of no reads as one, in both places.
+        # An answer of no does not bring it to My sessions either.
         reject_proposal(Proposal.objects.get(session=asked_for))
-        assert (
-            "Not accepted"
-            in client.get(reverse("speakers:my_sessions")).content.decode()
-        )
+        content = client.get(reverse("speakers:my_sessions")).content.decode()
+        assert "The asked-for one" not in content and "Not accepted" not in content
         assert (
             "Not accepted"
             in client.get(reverse("speakers:my_dashboard")).content.decode()
         )
+
+    def test_my_sessions_points_at_my_proposals_only_with_a_proposal(
+        self, client, conference, enabled
+    ):
+        user = User.objects.create_user(username="ada", email="ada@example.com")
+        presenter = make_presenter(conference, display_name="Ada", user=user)
+        add_presenter(make_session(conference), presenter, confirmed=True)
+        client.force_login(user)
+        content = client.get(reverse("speakers:my_sessions")).content.decode()
+        assert "What you proposed" not in content
 
     def test_a_withdrawn_proposal_says_withdrawn_not_waiting(
         self, client, conference, enabled
@@ -638,13 +648,14 @@ class TestWhereProposalsLive:
         withdraw_proposal(submit_proposal(presenter, taken_back))
         assert taken_back.speaker_status == "Withdrawn"
         client.force_login(user)
-        for name in ("speakers:my_sessions", "speakers:my_dashboard"):
-            content = client.get(reverse(name)).content.decode()
-            before, word, _ = content.split("Taken back</a>")[1].partition("Withdrawn")
-            badge = before.rsplit("<span", 1)[1]
-            assert word and "text-bg-secondary" in badge
-            assert "icon-hourglass" not in badge
-            assert "Waiting for an answer" not in content
+        content = client.get(reverse("speakers:my_dashboard")).content.decode()
+        before, word, _ = content.split("Taken back</a>")[1].partition("Withdrawn")
+        badge = before.rsplit("<span", 1)[1]
+        assert word and "text-bg-secondary" in badge
+        assert "icon-hourglass" not in badge
+        assert "Waiting for an answer" not in content
+        sessions = client.get(reverse("speakers:my_sessions")).content.decode()
+        assert "Taken back" not in sessions
 
     def test_talks_and_workshops_can_be_proposed(self, conference, enabled):
         """What people bring is proposable; the furniture of the program and
@@ -1366,7 +1377,32 @@ class TestTheProposalPage:
         assert session_page in content
         assert reverse("speakers:proposal_edit", args=[proposal.pk]) not in content
 
-    @pytest.mark.parametrize("page", ["my_sessions", "my_dashboard"])
+    def test_the_list_is_cards_and_an_accepted_one_goes_to_its_session(
+        self, client, speaker
+    ):
+        """My proposals uses the card My sessions does: the title and View
+        open the proposal, and once accepted a button opens the session,
+        which is on My sessions from then on."""
+        user, _, proposal = speaker
+        client.force_login(user)
+        listing = reverse("speakers:my_proposals")
+        session_page = reverse(
+            "speakers:my_session_detail", args=[proposal.session.slug]
+        )
+        content = client.get(listing).content.decode()
+        assert '<div class="card mb-3">' in content
+        assert "list-group-item" not in content
+        assert content.count(f'href="{proposal_url(proposal)}"') == 2
+        assert session_page not in content
+        sessions = client.get(reverse("speakers:my_sessions")).content.decode()
+        assert proposal.session.title not in sessions
+        approve_proposal(proposal)
+        content = client.get(listing).content.decode()
+        assert f'href="{session_page}">Go to the session</a>' in content
+        sessions = client.get(reverse("speakers:my_sessions")).content.decode()
+        assert proposal.session.title in sessions
+
+    @pytest.mark.parametrize("page", ["my_dashboard"])
     def test_the_speaker_pages_link_to_the_proposal_itself(self, client, speaker, page):
         """The title and the button both go to the proposal's own page; a
         proposal has no checklist or session page to send them to."""
@@ -1379,7 +1415,7 @@ class TestTheProposalPage:
         assert reverse("speakers:my_session_detail", args=[asked_for]) not in content
         assert reverse("speakers:my_session_detail", args=[confirmed.slug]) in content
 
-    @pytest.mark.parametrize("page", ["my_sessions", "my_dashboard"])
+    @pytest.mark.parametrize("page", ["my_dashboard"])
     def test_a_session_turned_down_still_links_to_its_proposal(
         self, client, speaker, page
     ):
@@ -1389,7 +1425,7 @@ class TestTheProposalPage:
         content = client.get(reverse(f"speakers:{page}")).content.decode()
         assert content.count(f'href="{proposal_url(proposal)}"') == 2
 
-    @pytest.mark.parametrize("page", ["my_sessions", "my_dashboard"])
+    @pytest.mark.parametrize("page", ["my_dashboard"])
     def test_a_proposed_session_with_no_proposal_row_falls_back_to_the_list(
         self, client, conference, speaker, page
     ):
@@ -1405,7 +1441,7 @@ class TestTheProposalPage:
         assert content.count(f'href="{MINE}"') == 3
         assert reverse("speakers:my_session_detail", args=[orphan.slug]) not in content
 
-    @pytest.mark.parametrize("page", ["my_sessions", "my_dashboard"])
+    @pytest.mark.parametrize("page", ["my_dashboard"])
     def test_a_co_presenter_is_linked_to_the_proposal_too(
         self, client, conference, speaker, page
     ):
@@ -1424,7 +1460,7 @@ class TestTheProposalPage:
         assert content.count(f'href="{MINE}"') == 1
         assert client.get(proposal_url(proposal)).status_code == 200
 
-    @pytest.mark.parametrize("page", ["my_sessions", "my_dashboard"])
+    @pytest.mark.parametrize("page", ["my_dashboard"])
     def test_a_proposal_of_an_edition_that_is_not_the_active_one_links_to_the_list(
         self, client, conference, enabled, page
     ):
@@ -1447,7 +1483,7 @@ class TestTheProposalPage:
         assert proposal_url(proposal) not in content
         assert content.count(f'href="{MINE}"') >= 2
 
-    @pytest.mark.parametrize("page", ["my_sessions", "my_dashboard"])
+    @pytest.mark.parametrize("page", ["my_dashboard"])
     def test_a_left_proposal_of_another_edition_says_so(
         self, client, conference, enabled, page
     ):
@@ -1473,7 +1509,7 @@ class TestTheProposalPage:
         assert "You are no longer presenting this proposal." in content
         assert "See the proposal" not in content
 
-    @pytest.mark.parametrize("page", ["my_sessions", "my_dashboard"])
+    @pytest.mark.parametrize("page", ["my_dashboard"])
     def test_the_links_cost_no_query_per_proposal(
         self, client, conference, speaker, page
     ):
