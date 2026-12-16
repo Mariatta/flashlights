@@ -193,9 +193,9 @@ search for the words rather than the start of the line.
    The link is personal to you and works for 14 days. If it expires, ask the
    organizer who invited you to send it again.
    If you already have an account, you do not need the email: once you are
-   signed in, an invitation waiting for your answer is at the top of your
-   home page and of **My proposals**, with **Accept** and **Decline**
-   beside it. One that has expired is listed there too, and says so.
+   signed in, an invitation waiting for your answer is on your home page
+   and on **My proposals**, with **Accept** and **Decline** beside it. One
+   that has expired is listed there too, and says so.
 2. The invitation page shows what you are being invited to: the type of
    session, its title, and the organizer's note. Choose **Accept the
    invitation**, or **Decline** if you cannot make it. If you decline, we
