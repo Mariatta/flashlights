@@ -153,8 +153,8 @@ for community apps is marked **Breaking**.
   next speaker added who has an account, who is emailed that it is
   theirs; the last speaker to leave withdraws it. The team is emailed
   each time, with the message, and the speaker gets a confirmation. The
-  organizers' proposals page and the proposal's page show who withdrew
-  and what they wrote, and whoever runs the program can withdraw the
+  organizers' proposals page marks who withdrew, the proposal's page
+  shows what they wrote, and whoever runs the program can withdraw the
   whole proposal from its page, after a page that says who will be
   emailed. Any speaker who was on a proposal when it was withdrawn, or
   came off it before, can send it again, and becomes its proposer.
@@ -278,7 +278,7 @@ for community apps is marked **Breaking**.
   edition's questions and the note of a speaker who came off a waiting
   proposal are no longer on the list: they are on the proposal's own
   page, and the answers about a speaker are on that speaker's page. The
-  list pages at 50 proposals, like Sessions.
+  list shows 50 proposals to a page, like Sessions.
 
 ## 0.5.1 (2026-11-11)
 
