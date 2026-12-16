@@ -1910,7 +1910,7 @@ class SpeakerSessionListView(LoginRequiredMixin, PresenterRequiredMixin, Templat
         # My proposals lists the active edition's, whichever edition these
         # pages are showing, so the pointer to it asks about that one.
         context["has_proposals"] = (
-            Proposal.objects.filter(conference=Conference.get_active())
+            Proposal.objects.filter(conference=active_edition(self.request))
             .presented_by(self.request.user)
             .exists()
         )
