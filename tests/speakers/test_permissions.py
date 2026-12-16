@@ -7,6 +7,7 @@ from django.contrib.auth.models import User
 from django.urls import reverse
 
 from speakers.constants import SessionStatus
+from tests.grants import LIAISE_ONLY, on_team
 
 from .factories import make_presenter, make_proposal, make_session, make_settings
 
@@ -99,7 +100,45 @@ class TestSpeakerLiaisonsMember:
         queue = reverse("speakers:checklist_queue")
         assert client.get(queue).status_code == 200
         assert queue in client.get(reverse("volunteer:index")).content.decode()
-        # Reading the program is still not theirs.
+
+    def test_manages_the_program_for_every_speaker(
+        self, client, join_team, conference, enabled
+    ):
+        """Being set on a presenter says who looks after them; the team is
+        what lets a liaison in, and it lets them help with everyone."""
+        lena = join_team(User.objects.create_user(username="lena"), "Speaker liaisons")
+        theirs = make_presenter(conference, display_name="Ada", liaison=lena)
+        other = make_presenter(conference, display_name="Grace")
+        session = make_session(conference, title="Not theirs")
+        client.force_login(lena)
+        names = [p.display_name for p in client.get(PRESENTERS).context["table"].data]
+        assert names == ["Ada", "Grace"]
+        for url in (
+            SESSIONS,
+            NEW_SESSION,
+            NEW_PRESENTER,
+            theirs.get_absolute_url(),
+            other.get_absolute_url(),
+            reverse("speakers:presenter_edit", args=[other.slug]),
+            session.get_absolute_url(),
+            reverse("speakers:proposal_queue"),
+        ):
+            assert client.get(url).status_code == 200, url
+        assert client.get(reverse("speakers:proposal_queue")).context["can_decide"]
+        # Publishing, templates, guides and settings stay with other teams.
+        for url in (TEMPLATES, HANDBOOK, TYPES, reverse("speakers:program_publishing")):
+            assert client.get(url).status_code == 403, url
+
+    def test_liaising_without_the_program_opens_only_the_tasks_page(
+        self, client, conference, enabled
+    ):
+        lou = on_team(
+            User.objects.create_user(username="lou"),
+            "Liaising only",
+            grants=LIAISE_ONLY,
+        )
+        client.force_login(lou)
+        assert client.get(reverse("speakers:checklist_queue")).status_code == 200
         assert client.get(SESSIONS).status_code == 403
 
 

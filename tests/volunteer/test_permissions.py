@@ -4,7 +4,7 @@ import importlib
 
 import pytest
 from django.apps import apps
-from django.contrib.auth.models import AnonymousUser, Group, User
+from django.contrib.auth.models import AnonymousUser, Group, Permission, User
 
 from common.permissions import users_with_perm
 from portal.models import Conference
@@ -277,3 +277,49 @@ def test_the_grant_helper_can_make_a_lead(conference):
     team = Team.objects.get(short_name=ORGANIZERS)
     assert [p.user for p in team.team_leads.all()] == [user]
     assert fresh(user).has_perm("portal.start_next_year")
+
+
+liaisons_migration = importlib.import_module(
+    "volunteer.migrations.0017_liaisons_manage_program"
+)
+OLD_LIAISONS_SET = ("speakers.liaise_presenters", "speakers.assign_checklistitem")
+
+
+@pytest.mark.django_db
+class TestLiaisonTeamsGainTheProgram:
+    def test_the_migration_and_the_preset_agree(self):
+        labels = {
+            f"{app}.{codename}"
+            for app, codename in (liaisons_migration.OLD_SET | liaisons_migration.ADDED)
+        }
+        assert labels == set(PRESETS["Speaker liaisons"].members)
+
+    def test_an_untouched_liaisons_team_is_brought_along(self, conference):
+        untouched = team(conference, name="Speaker liaisons", grants=OLD_LIAISONS_SET)
+        renamed = team(conference, name="Speaker care", grants=OLD_LIAISONS_SET)
+        edited = team(
+            conference,
+            name="Liaisons who also invoice",
+            grants=OLD_LIAISONS_SET + (INVOICE,),
+        )
+        other = team(conference, name="Sponsorship", grants=(INVOICE,))
+
+        liaisons_migration.grant_program_to_liaison_teams(apps, None)
+        liaisons_migration.grant_program_to_liaison_teams(apps, None)
+
+        def held(row):
+            return {label_of(p) for p in row.permissions.all()}
+
+        full = set(PRESETS["Speaker liaisons"].members)
+        assert held(untouched) == full
+        assert held(renamed) == full
+        assert held(edited) == set(OLD_LIAISONS_SET) | {INVOICE}
+        assert held(other) == {INVOICE}
+
+    def test_a_database_without_the_permissions_is_left_alone(self, conference):
+        row = team(conference, name="Speaker liaisons", grants=OLD_LIAISONS_SET)
+        Permission.objects.filter(
+            content_type__app_label="speakers", codename="manage_program"
+        ).delete()
+        liaisons_migration.grant_program_to_liaison_teams(apps, None)
+        assert {label_of(p) for p in row.permissions.all()} == set(OLD_LIAISONS_SET)

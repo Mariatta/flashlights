@@ -286,6 +286,19 @@ for community apps is marked **Breaking**.
   program, were refused. They read the whole page, internal notes,
   checklist and activity included, and every action on it keeps its own
   gate.
+- **Speaker liaisons manage the program.** The Speaker liaisons team
+  preset now includes "Manage the program" and "See every session and
+  presenter", so a liaison sees and helps with every speaker and
+  session, not only the speakers they look after: they can add and edit
+  sessions, invite speakers, change the schedule, approve and decline
+  proposals, cancel sessions and remove speakers. They read proposal
+  answers marked "Organizers only", and on an edition with no team
+  address they get the emails that go to whoever manages the program.
+  Publishing, checklist templates, guides and session files stay with
+  the Program and Recordings teams. On upgrade, a migration adds the
+  two permissions to every team whose set is still exactly what the
+  preset gave before; a team you have edited is left alone, and its set
+  can be changed on the team's edit form.
 
 ## 0.5.1 (2026-11-11)
 
