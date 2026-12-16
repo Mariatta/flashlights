@@ -1385,7 +1385,7 @@ class Session(TimestampedModel):
 
     @property
     def liaisons(self):
-        """Distinct liaisons of this session's presenters, for the list."""
+        """Distinct liaisons of this session's presenters, for its page."""
         links = getattr(self, "presenter_links", None)
         if links is None:
             links = self.session_presenters.select_related("presenter__liaison")

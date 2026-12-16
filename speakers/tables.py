@@ -11,11 +11,6 @@ from .models import InvitationStatus, Presenter, Session
 
 # What an empty cell shows, in the muted text the tables use for absence.
 EMPTY_CELL = mark_safe('<span class="text-secondary">—</span>')
-# The clock after a presenter who has not confirmed yet.
-UNCONFIRMED_MARK = mark_safe(
-    ' <i class="icon-clock text-secondary" title="Not yet confirmed"></i>'
-)
-
 # Next to the status of a session one of its speakers withdrew from.
 WITHDREW_BADGE = mark_safe(
     '<span class="badge text-bg-warning">Speaker withdrew</span>'
