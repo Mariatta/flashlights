@@ -1396,6 +1396,40 @@ body > .container:has(> .landing-hero:last-child) {
     color: var(--text-on-accent) !important;
 }
 
+/* Tabs that frame what they hold: each tab has a light border, and the open
+   one joins the bordered panel under it. For a page whose tabs are the whole
+   page, where the underline alone is easy to miss. */
+.nav-tabs.nav-tabs-framed {
+    border-bottom: 1px solid var(--border-default);
+}
+
+.nav-tabs.nav-tabs-framed .nav-link {
+    margin-bottom: -1px;
+    border: 1px solid var(--border-subtle);
+    border-bottom-color: var(--border-default);
+    border-radius: var(--radius-md) var(--radius-md) 0 0;
+    background: var(--surface-sunken);
+}
+
+.nav-tabs.nav-tabs-framed .nav-link:hover,
+.nav-tabs.nav-tabs-framed .nav-link:focus-visible {
+    border-color: var(--border-default);
+}
+
+.nav-tabs.nav-tabs-framed .nav-link.active {
+    border-color: var(--border-default);
+    border-bottom-color: var(--surface-card);
+    background: var(--surface-card);
+}
+
+.nav-tabs.nav-tabs-framed + .tab-content {
+    padding: 20px;
+    border: 1px solid var(--border-default);
+    border-top: 0;
+    border-radius: 0 0 var(--radius-md) var(--radius-md);
+    background: var(--surface-card);
+}
+
 /* Flex items default to min-width:auto, so a wide table would stretch the
    content column past its grid share and make pages with wide vs narrow
    content render at different widths. Let the column shrink to its share; wide
