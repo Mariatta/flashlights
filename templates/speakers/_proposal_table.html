@@ -1,0 +1,64 @@
+{% extends "portal/base-tables-responsive.html" %}
+{% load i18n %}
+{% comment %}
+The proposals list: each proposal is a row about the session proposed, and
+who is on it follows in a row under it, one line per speaker with their
+affiliations beside them. A withdrawn proposal lists its proposer alone.
+{% endcomment %}
+{% block table.tbody.row %}
+    {{ block.super }}
+    <tr class="sub-row proposal-speakers">
+        <td colspan="{{ table.columns|length }}">
+            {% blocktranslate asvar speakers_label with title=row.record.session.title %}Speakers of {{ title }}{% endblocktranslate %}
+            <table class="table table-sm table-borderless mb-0 sub-table"
+                   aria-label="{{ speakers_label }}">
+                <thead>
+                    <tr>
+                        <th scope="col">
+                            {% trans "Speaker" %}
+                        </th>
+                        <th scope="col">
+                            {% trans "Affiliation" %}
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if row.record.is_withdrawn or not row.record.session.presenter_links %}
+                        <tr>
+                            <td>
+                                {{ row.record.presenter.display_name }}
+                                <span class="small text-secondary">{% trans "proposed it" %}</span>
+                            </td>
+                            <td>
+                            </td>
+                        </tr>
+                    {% else %}
+                        {% for link in row.record.session.presenter_links %}
+                            <tr>
+                                <td>
+                                    {{ link.presenter.display_name }}
+                                    <span class="badge text-bg-light border">{{ link.role.name }}</span>
+                                    {% if link.presenter_id == row.record.presenter_id %}
+                                        <span class="small text-secondary">{% trans "proposed it" %}</span>
+                                    {% endif %}
+                                    {% if link.left_off_on_resend %}
+                                        <span class="badge text-bg-warning">{% trans "Left off when sent again" %}</span>
+                                    {% elif link.has_withdrawn %}
+                                        <span class="badge text-bg-warning">{% trans "Speaker withdrew" %}</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% for affiliation in link.presenter.user.affiliations.all %}
+                                        <div>
+                                            {{ affiliation.name }}
+                                        </div>
+                                    {% endfor %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    {% endif %}
+                </tbody>
+            </table>
+        </td>
+    </tr>
+{% endblock table.tbody.row %}

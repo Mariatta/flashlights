@@ -120,9 +120,9 @@ class TestTheSpeakerSide:
         )
         client.force_login(organizer)
         content = client.get(reverse("speakers:proposal_queue")).content.decode()
-        # In the Proposed by cell, the affiliation under the name.
-        cell = content.split("Ada\n", 1)[1].split("</td>", 1)[0]
-        assert "Analytical Engine" in cell
+        # In the speakers row, the affiliation beside the name.
+        line = content.split("proposed it", 1)[1].split("</tr>", 1)[0]
+        assert "Analytical Engine" in line
         presenter = Proposal.objects.get().presenter
         url = reverse("speakers:presenter_detail", args=[presenter.slug])
         content = client.get(url).content.decode()

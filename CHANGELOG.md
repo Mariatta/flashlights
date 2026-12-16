@@ -269,12 +269,17 @@ for community apps is marked **Breaking**.
   beside their own liaison. Someone on several sessions, or a session
   with several presenters, stays readable. The Presenters expanded view
   and the downloads are unchanged.
-- **The organizers' Proposals page is three sortable tables.**
-  Waiting, answered and withdrawn proposals were lists; they are now
-  tables like the Sessions list, each sorted on its own by its
-  headings. A waiting proposal's summary,
-  answers and any withdrawal note stay under its title, and Approve
-  and Not this time are in its last column.
+- **The organizers' Proposals page is one table, like Sessions.**
+  Waiting, answered and withdrawn proposals were three lists; they are
+  now one table that filters by status, type, and title or speaker, and
+  sorts by its headings. The ones waiting for an answer come first and
+  the withdrawn ones last. Each proposal is two rows: the session
+  proposed, then everyone on it with their affiliations. Approve and
+  Not this time are in the last column. The summary, the answers to the
+  edition's questions and a withdrawing speaker's note are no longer on
+  the list: they are on the proposal's own page. Every withdrawn
+  proposal is listed, 50 proposals to a page, where only the latest 50
+  were shown.
 
 ## 0.5.1 (2026-11-11)
 

@@ -1,11 +1,14 @@
+from datetime import UTC
+
 import django_tables2 as tables
 from django.urls import reverse
+from django.utils.formats import date_format
 from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
 
 from portal.people import person_cell
 
-from .constants import SessionStatus
+from .constants import ProposalDecision, SessionStatus
 from .directory import invitation_label
 from .models import InvitationStatus, Presenter, Session
 
@@ -295,14 +298,6 @@ class PresenterDataTable(tables.Table):
         return value.get_full_name() or value.username
 
 
-QUEUE_TABLE_ATTRS = {
-    "class": "table table-hover table-bordered table-sm",
-    "thead": {"class": "table-light"},
-    # A heading and its sort arrows stay on one line.
-    "th": {"class": "text-nowrap"},
-}
-
-
 def queue_cell(name):
     """A proposals page cell as template code that includes its partial.
     A column given the template's name renders it as a page of its own,
@@ -311,28 +306,37 @@ def queue_cell(name):
     return f'{{% include "speakers/proposal_queue/{name}" %}}'
 
 
-class WaitingProposalTable(tables.Table):
-    """Proposals nobody has answered: what it is, who sent it and when,
-    and the answer to give. Rows are Proposal objects the view has given
-    their answers, withdrawn links and affiliation names."""
+PROPOSAL_BADGE_CLASSES = {
+    ProposalDecision.PENDING: "text-bg-warning",
+    ProposalDecision.APPROVED: "text-bg-success",
+    ProposalDecision.REJECTED: "text-bg-secondary",
+    ProposalDecision.WITHDRAWN: "text-bg-light border",
+}
+
+
+class ProposalTable(tables.Table):
+    """The organizers' proposals list: what was proposed, where it stands,
+    when it was sent and answered, and the answer to give. Who is on it is
+    a row of its own under each proposal (the template adds it). Rows come
+    from ``ProposalQuerySet.for_review_queue``."""
 
     title = tables.TemplateColumn(
-        template_code=queue_cell("_title.html"),
-        accessor="session__title",
-        order_by="title_key",
+        template_code=queue_cell("_title.html"), accessor="session__title"
     )
     kind = tables.Column(
         accessor="session__kind__name",
         order_by="session__kind__sort_order",
         verbose_name="Type",
     )
-    proposer = tables.TemplateColumn(
-        template_code=queue_cell("_proposer.html"),
-        accessor="presenter__display_name",
-        order_by="proposer_key",
-        verbose_name="Proposed by",
+    status = tables.Column(
+        accessor="decision", order_by="queue_rank", verbose_name="Status"
     )
     submitted_at = tables.DateColumn(format="j M Y", verbose_name="Sent")
+    decided_at = tables.TemplateColumn(
+        template_code=queue_cell("_decided.html"),
+        verbose_name="Answered",
+        empty_values=(),
+    )
     answer = tables.TemplateColumn(
         template_code=queue_cell("_decide.html"),
         orderable=False,
@@ -340,61 +344,35 @@ class WaitingProposalTable(tables.Table):
     )
 
     class Meta:
-        attrs = {**QUEUE_TABLE_ATTRS, "id": "waiting-proposals"}
+        template_name = "speakers/_proposal_table.html"
+        attrs = {
+            "class": "table table-bordered table-sm table-subrows",
+            "thead": {"class": "table-light"},
+            # A heading and its sort arrows stay on one line.
+            "th": {"class": "text-nowrap"},
+        }
 
-
-class AnsweredProposalTable(tables.Table):
-    """Proposals with an answer, kept as the record."""
-
-    title = tables.Column(accessor="session__title", order_by="title_key")
-    kind = tables.Column(
-        accessor="session__kind__name",
-        order_by="session__kind__sort_order",
-        verbose_name="Type",
-    )
-    proposer = tables.Column(
-        accessor="presenter__display_name",
-        order_by="proposer_key",
-        verbose_name="Proposed by",
-    )
-    decision = tables.TemplateColumn(
-        template_code=queue_cell("_decision.html"),
-        verbose_name="Answer",
-    )
-    decided_at = tables.TemplateColumn(
-        template_code=queue_cell("_decided.html"),
-        verbose_name="Answered",
-        empty_values=(),
-    )
-
-    class Meta:
-        attrs = {**QUEUE_TABLE_ATTRS, "id": "answered-proposals"}
-
-    def render_title(self, value, record):
-        return format_html(
-            '<a href="{}">{}</a>', record.session.get_absolute_url(), value
+    def render_status(self, record):
+        badge = format_html(
+            '<span class="badge {}">{}</span>',
+            PROPOSAL_BADGE_CLASSES[ProposalDecision(record.decision)],
+            record.get_decision_display(),
         )
-
-
-class WithdrawnProposalTable(tables.Table):
-    """Proposals taken back before anyone answered: title, name and what
-    they wrote, with no way in."""
-
-    title = tables.TemplateColumn(
-        template_code=queue_cell("_withdrawn_title.html"),
-        accessor="session__title",
-        order_by="title_key",
-    )
-    proposer = tables.Column(
-        accessor="presenter__display_name",
-        order_by="proposer_key",
-        verbose_name="Proposed by",
-    )
-    decided_at = tables.TemplateColumn(
-        template_code=queue_cell("_withdrawn_at.html"),
-        verbose_name="Withdrawn",
-        empty_values=(),
-    )
-
-    class Meta:
-        attrs = {**QUEUE_TABLE_ATTRS, "id": "withdrawn-proposals"}
+        if record.is_withdrawn:
+            # When it was taken back, in UTC whatever zone is active; one
+            # set in the admin has no time and says nothing.
+            if record.decided_at is None:
+                return badge
+            when = date_format(record.decided_at.astimezone(UTC), "j M Y, H:i")
+            return format_html(
+                '{} <div class="small text-secondary">{} UTC</div>', badge, when
+            )
+        # Someone came off it while it waits: theirs to look at before
+        # answering, the session page has what they wrote.
+        off = [link for link in record.session.presenter_links if link.has_withdrawn]
+        if record.is_pending and off:
+            left_off = all(link.left_off_on_resend for link in off)
+            return format_html(
+                "{} {}", badge, LEFT_OFF_BADGE if left_off else WITHDREW_BADGE
+            )
+        return badge

@@ -9,7 +9,7 @@ from django.contrib.auth import logout, update_session_auth_hash
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import Count, F, Prefetch, Q
+from django.db.models import Count, F, Q
 from django.http import FileResponse, Http404, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -21,7 +21,6 @@ from django.views import View
 from django.views.generic import DetailView, ListView, TemplateView
 from django.views.generic.edit import CreateView, FormView, UpdateView
 from django_filters.views import FilterView
-from django_tables2 import RequestConfig
 from django_tables2.views import SingleTableMixin
 
 from affiliations.views import AffiliationFormsetMixin
@@ -58,7 +57,6 @@ from .constants import (
     OPEN_ITEM_STATUSES,
     UNACCEPTED_STATUSES,
     VIDEO_KINDS,
-    WITHDRAWN_PROPOSALS_SHOWN,
     AssigneeDefault,
     AutoRule,
     ChecklistScope,
@@ -79,7 +77,7 @@ from .editions import (
 )
 from .emails import proposal_standing_note, render_invitation_preview
 from .feeds import presenter_feed_token, subscribe_links
-from .filters import PresenterFilter, SessionFilter
+from .filters import PresenterFilter, ProposalFilter, SessionFilter
 from .forms import (
     AdhocItemForm,
     AssignItemForm,
@@ -235,14 +233,7 @@ from .services import (
     withdraw_proposal_for_everyone,
     withdrawal_refusal,
 )
-from .tables import (
-    AnsweredProposalTable,
-    PresenterDataTable,
-    PresenterTable,
-    SessionTable,
-    WaitingProposalTable,
-    WithdrawnProposalTable,
-)
+from .tables import PresenterDataTable, PresenterTable, ProposalTable, SessionTable
 from .tasks import send_copresenter_suggestion_task
 from .transcription import auto_transcribe
 
@@ -4579,94 +4570,44 @@ class ProposalWithdrawForEveryoneView(
         return redirect(proposal.session.get_absolute_url())
 
 
-class ProposalQueueView(LoginRequiredMixin, ProposalReviewRequiredMixin, TemplateView):
-    """The organizers' side: what people have proposed, pending first."""
+class ProposalQueueView(
+    LoginRequiredMixin, ProposalReviewRequiredMixin, SingleTableMixin, FilterView
+):
+    """The organizers' side: what people have proposed, as one table that
+    filters and sorts like the sessions list. The ones waiting for an
+    answer come first, the withdrawn ones last."""
 
+    model = Proposal
+    table_class = ProposalTable
+    filterset_class = ProposalFilter
     template_name = "speakers/proposal_queue.html"
+    paginate_by = 50
+
+    def get_queryset(self):
+        return Proposal.objects.filter(conference=self.conference).for_review_queue()
+
+    def get_filterset_kwargs(self, filterset_class):
+        kwargs = super().get_filterset_kwargs(filterset_class)
+        kwargs["conference"] = self.conference
+        return kwargs
+
+    def get_table_kwargs(self):
+        kwargs = super().get_table_kwargs()
+        # Someone who only reads the page has no answer to give.
+        if not can_review_proposals(self.request.user):
+            kwargs["exclude"] = ("answer",)
+        return kwargs
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        proposals = (
-            Proposal.objects.filter(conference=self.conference)
-            .exclude(decision=ProposalDecision.WITHDRAWN)
-            .select_related(
-                "session", "session__kind", "presenter", "presenter__user", "decided_by"
-            )
-            .prefetch_related(
-                Prefetch("session__question_answers", queryset=answers_queryset()),
-                Prefetch("presenter__question_answers", queryset=answers_queryset()),
-                "presenter__user__affiliations",
-                Prefetch(
-                    "session__session_presenters",
-                    queryset=SessionPresenter.objects.filter(
-                        withdrew_at__isnull=False
-                    ).select_related("presenter"),
-                    to_attr="withdrawn_links",
-                ),
-            )
-            .order_by("decision", "-submitted_at", "-id")
-        )
-        for proposal in proposals:
-            proposal.session_answers = readable_answers(
-                proposal.session, self.request.user
-            )
-            proposal.speaker_answers = readable_answers(
-                proposal.presenter, self.request.user
-            )
-            user = proposal.presenter.user
-            # Who came off it while it waits, with what they wrote: the
-            # note may ask for the whole proposal to be withdrawn.
-            proposal.withdrawn_links = proposal.session.withdrawn_links
-            proposal.affiliation_names = (
-                ", ".join(a.name for a in user.affiliations.all()) if user else ""
-            )
-        # Taken back before anyone answered. Only the title, the name and
-        # what they wrote are shown, so these rows skip what the review
-        # needs. One set in the admin has no time: it goes last, not first.
-        all_withdrawn = Proposal.objects.filter(
-            conference=self.conference, decision=ProposalDecision.WITHDRAWN
-        )
-        withdrawn = list(
-            all_withdrawn.select_related("session", "presenter").order_by(
-                F("decided_at").desc(nulls_last=True), "-id"
-            )[:WITHDRAWN_PROPOSALS_SHOWN]
-        )
-        withdrawn_count = (
-            all_withdrawn.count()
-            if len(withdrawn) == WITHDRAWN_PROPOSALS_SHOWN
-            else len(withdrawn)
-        )
-        can_decide = can_review_proposals(self.request.user)
-        pending = [p for p in proposals if p.is_pending]
-        answered = [p for p in proposals if not p.is_pending]
-        # The tables sort these rows in Python, where capitals would come
-        # before every lowercase letter: give them keys that ignore case,
-        # as the database does for the sessions list.
-        for proposal in (*pending, *answered, *withdrawn):
-            proposal.title_key = proposal.session.title.casefold()
-            proposal.proposer_key = proposal.presenter.display_name.casefold()
-        # Three tables on one page: each sorts on its own, by its prefix.
-        tables = {
-            "waiting_table": WaitingProposalTable(
-                pending,
-                prefix="waiting-",
-                exclude=() if can_decide else ("answer",),
-            ),
-            "answered_table": AnsweredProposalTable(answered, prefix="answered-"),
-            "withdrawn_table": WithdrawnProposalTable(withdrawn, prefix="withdrawn-"),
-        }
-        for table in tables.values():
-            RequestConfig(self.request, paginate=False).configure(table)
         context.update(
             {
                 "conference": self.conference,
                 "rail_active": "proposals",
-                "pending": pending,
-                "answered": answered,
-                "withdrawn": withdrawn,
-                "withdrawn_count": withdrawn_count,
-                "can_decide": can_decide,
-                **tables,
+                "waiting_count": Proposal.objects.filter(
+                    conference=self.conference, decision=ProposalDecision.PENDING
+                ).count(),
+                "can_decide": can_review_proposals(self.request.user),
             }
         )
         return context

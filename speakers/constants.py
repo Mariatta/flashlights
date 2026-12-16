@@ -189,10 +189,6 @@ CO_PRESENTER_INVITATION_STATES = {
     "EXPIRED": "Invitation expired",
 }
 
-# Withdrawn proposals do not count towards that cap, so their list on the
-# organizers' Proposals page could grow without end: it shows the latest.
-WITHDRAWN_PROPOSALS_SHOWN = 50
-
 
 class SessionLevel(models.TextChoices):
     ALL = "ALL", "All levels"

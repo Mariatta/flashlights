@@ -1,21 +1,26 @@
 {% load i18n %}
-<div class="d-flex gap-2">
-    <form method="post" action="{% url 'speakers:proposal_decide' record.pk %}">
-        {% csrf_token %}
-        <button class="btn btn-sm btn-success"
-                name="decision"
-                value="APPROVED"
-                type="submit">
-            {% trans "Approve" %}
-        </button>
-    </form>
-    <form method="post" action="{% url 'speakers:proposal_decide' record.pk %}">
-        {% csrf_token %}
-        <button class="btn btn-sm btn-outline-secondary text-nowrap"
-                name="decision"
-                value="REJECTED"
-                type="submit">
-            {% trans "Not this time" %}
-        </button>
-    </form>
-</div>
+{# Yes or no while it waits; yes alone on one turned down, in case a slot opens up. #}
+{% if record.can_be_approved %}
+    <div class="d-flex gap-2">
+        <form method="post" action="{% url 'speakers:proposal_decide' record.pk %}">
+            {% csrf_token %}
+            <button class="btn btn-sm {% if record.is_pending %}btn-success{% else %}btn-outline-success{% endif %}"
+                    name="decision"
+                    value="APPROVED"
+                    type="submit">
+                {% trans "Approve" %}
+            </button>
+        </form>
+        {% if record.is_pending %}
+            <form method="post" action="{% url 'speakers:proposal_decide' record.pk %}">
+                {% csrf_token %}
+                <button class="btn btn-sm btn-outline-secondary text-nowrap"
+                        name="decision"
+                        value="REJECTED"
+                        type="submit">
+                    {% trans "Not this time" %}
+                </button>
+            </form>
+        {% endif %}
+    </div>
+{% endif %}
