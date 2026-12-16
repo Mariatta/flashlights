@@ -394,6 +394,30 @@ class TestNaming:
 
 @pytest.mark.django_db
 class TestWhoIsOnIt:
+    def test_the_proposals_page_reads_like_a_sessions(self, client, proposal, ada):
+        """The heading and its actions, then tabs: the proposal's details,
+        and who presents it with them once someone is named."""
+        client.force_login(ada.user)
+        content = client.get(url("detail", proposal)).content.decode()
+        tabs = re.findall(r'data-bs-target="#(tab-[a-z-]+)"', content)
+        # Nobody named and no question answered: the details alone.
+        assert tabs == ["tab-details"]
+        assert 'id="co-presenters"' not in content
+        name_co_presenter(proposal, ada, "Bea", "bea@example.com")
+        content = client.get(url("detail", proposal)).content.decode()
+        tabs = re.findall(r'data-bs-target="#(tab-[a-z-]+)"', content)
+        assert tabs == ["tab-details", "tab-co-presenters"]
+        details, others = content.split('id="tab-co-presenters"', 1)
+        details = details.split('id="tab-details"', 1)[1]
+        assert 'id="description"' in details and "Bea" not in details
+        assert 'id="co-presenters"' in others and "Bea" in others
+        # Read only: who is named, with nothing to cancel from here.
+        assert "Cancel the invitation to" not in others
+        # The hooks the tab script reads, so #co-presenters opens the tab.
+        assert "js/session-tabs" in content
+        assert 'id="session-tabs"' in content
+        assert 'data-anchor="co-presenters"' in content
+
     def test_each_invitation_says_where_it_stands(self, conference, proposal, ada):
         invited = name_co_presenter(proposal, ada, "Bea", "bea@example.com")
         declined = name_co_presenter(proposal, ada, "Cy", "cy@example.com")

@@ -1349,38 +1349,56 @@ body > .container:has(> .landing-hero:last-child) {
     font-weight: var(--weight-bold);
 }
 
-/* Tabs inside a page (Tabs spec): underline tabs on a 2px subtle rule, the
-   selected one on a 3px Night rule; counts are mono pills. */
+/* Tabs inside a page: each tab has a light border. The open one sits on the
+   surface under it and joins it; the others are tinted. Where the tabs switch
+   panes on the same page, the panes are a bordered panel the open tab joins.
+   Counts are mono pills. */
 .nav-tabs {
     --bs-nav-tabs-border-width: 0;
     --bs-nav-link-color: var(--text-muted);
     --bs-nav-link-hover-color: var(--text-strong);
     --bs-nav-tabs-link-active-color: var(--text-strong);
-    --bs-nav-tabs-link-active-bg: transparent;
+    --bs-nav-tabs-link-active-bg: var(--surface-page);
     --bs-nav-link-font-weight: var(--weight-semibold);
     --bs-nav-link-padding-y: 10px;
     --bs-nav-link-padding-x: 14px;
     gap: 4px;
-    border-bottom: 2px solid var(--border-subtle);
+    border-bottom: 1px solid var(--border-default);
 }
 
 .nav-tabs .nav-link {
-    margin-bottom: -2px;
-    border: 0;
-    border-bottom: 3px solid transparent;
-    border-radius: 0;
+    margin-bottom: -1px;
+    border: 1px solid var(--border-subtle);
+    border-bottom-color: var(--border-default);
+    border-radius: var(--radius-md) var(--radius-md) 0 0;
+    background: var(--surface-sunken);
     white-space: nowrap;
 }
 
 .nav-tabs .nav-link:hover,
 .nav-tabs .nav-link:focus-visible {
-    border-color: transparent;
+    border-color: var(--border-default);
     isolation: auto;
 }
 
 .nav-tabs .nav-link.active {
     font-weight: var(--weight-bold);
-    border-bottom-color: var(--night-950);
+    border-color: var(--border-default);
+    border-bottom-color: var(--bs-nav-tabs-link-active-bg);
+    background: var(--bs-nav-tabs-link-active-bg);
+}
+
+/* Tabs with their panes right under them: one white panel, joined. */
+.nav-tabs:has(+ .tab-content) {
+    --bs-nav-tabs-link-active-bg: var(--surface-card);
+}
+
+.nav-tabs + .tab-content {
+    padding: 24px;
+    border: 1px solid var(--border-default);
+    border-top: 0;
+    border-radius: 0 0 var(--radius-md) var(--radius-md);
+    background: var(--surface-card);
 }
 
 .nav-tabs .nav-link .badge {
@@ -1394,40 +1412,6 @@ body > .container:has(> .landing-hero:last-child) {
 .nav-tabs .nav-link.active .badge {
     background: var(--accent) !important;
     color: var(--text-on-accent) !important;
-}
-
-/* Tabs that frame what they hold: each tab has a light border, and the open
-   one joins the bordered panel under it. For a page whose tabs are the whole
-   page, where the underline alone is easy to miss. */
-.nav-tabs.nav-tabs-framed {
-    border-bottom: 1px solid var(--border-default);
-}
-
-.nav-tabs.nav-tabs-framed .nav-link {
-    margin-bottom: -1px;
-    border: 1px solid var(--border-subtle);
-    border-bottom-color: var(--border-default);
-    border-radius: var(--radius-md) var(--radius-md) 0 0;
-    background: var(--surface-sunken);
-}
-
-.nav-tabs.nav-tabs-framed .nav-link:hover,
-.nav-tabs.nav-tabs-framed .nav-link:focus-visible {
-    border-color: var(--border-default);
-}
-
-.nav-tabs.nav-tabs-framed .nav-link.active {
-    border-color: var(--border-default);
-    border-bottom-color: var(--surface-card);
-    background: var(--surface-card);
-}
-
-.nav-tabs.nav-tabs-framed + .tab-content {
-    padding: 20px;
-    border: 1px solid var(--border-default);
-    border-top: 0;
-    border-radius: 0 0 var(--radius-md) var(--radius-md);
-    background: var(--surface-card);
 }
 
 /* Flex items default to min-width:auto, so a wide table would stretch the

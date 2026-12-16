@@ -62,7 +62,7 @@ older `--brand-*` names and Bootstrap's `--bs-primary` alias it.
 |---|---|
 | Navbar | `base.html`; `.edition-chip`, `.avatar-initial`, the active tab's underline |
 | SideRail | `base_sidebar.html` and `_sidebar_item.html`; `.app-sidebar .nav-pills` |
-| Breadcrumbs, Tabs | `.breadcrumb`, `.nav-tabs` |
+| Breadcrumbs, Tabs | `.breadcrumb`; `.nav-tabs`, bordered tabs, with the panes in a `.tab-content` right after them, which becomes the panel the open tab joins |
 | Toast, Alert, Progress | `_toast_messages.html` and `_toast.html`; `.alert-*` incl. `.alert-beam`; `.progress` |
 | Input, Select, Checkbox, Switch | `.form-control`, `.form-select`, `.form-check`, `.form-switch`; allauth's elements in `templates/allauth/elements/` |
 | Card, StatCard | `.card`, `.card-strong`, `.stat-card` |

@@ -371,6 +371,10 @@ class TestWhoReadsAnswers:
         assert "Your answers" in content
         assert "secret" in content and "shared" in content and "open" in content
         assert "Left blank" not in content
+        # On a tab of their own, beside the proposal's details.
+        answers = content.split('id="tab-answers"', 1)[1]
+        assert "secret" in answers and "shared" in answers and "open" in answers
+        assert 'data-anchor="answers"' in content
 
     def test_queue_queries_do_not_grow_with_the_proposals(
         self, client, answered, organizer

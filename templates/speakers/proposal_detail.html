@@ -1,15 +1,23 @@
 {% extends shell %}
 {% load i18n %}
 {% load speakers_extras %}
+{% load static %}
 {% comment %}
 One proposal as its proposer sent it, and what came of it. The same frame
 as My proposals (``shell`` and ``on_the_program`` come from the view), and
 the same actions: edit, withdraw or send again while nobody has answered.
-A co-presenter (``is_proposer`` false) has the same actions.
+A co-presenter (``is_proposer`` false) has the same actions. Laid out like
+an accepted session's page: the heading and its actions, then tabs
+(Details, Answers, Co-presenters), so a proposal and the session it
+becomes read the same way.
 {% endcomment %}
 {% block head_title %}
     {{ session.title }}
 {% endblock head_title %}
+{% block extra_head %}
+    {{ block.super }}
+    <script src="{% static 'js/session-tabs.js' %}" defer></script>
+{% endblock extra_head %}
 {% block breadcrumb %}
     {% trans "My proposals" as bc_section %}
     {% url 'speakers:my_proposals' as bc_url %}
@@ -38,7 +46,7 @@ A co-presenter (``is_proposer`` false) has the same actions.
         </div>
         {% if proposal.proposer_can_edit %}
             <div class="d-flex flex-wrap gap-2" id="proposal-actions">
-                <a class="btn btn-sm btn-outline-primary"
+                <a class="btn btn-outline-primary"
                    href="{% url 'speakers:proposal_edit' proposal.pk %}">
                     <i class="icon-pen"></i> {% trans "Edit" %}
                 </a>
@@ -48,12 +56,12 @@ A co-presenter (``is_proposer`` false) has the same actions.
                     <form method="post"
                           action="{% url 'speakers:proposal_resubmit' proposal.pk %}">
                         {% csrf_token %}
-                        <button class="btn btn-sm btn-primary" type="submit">
+                        <button class="btn btn-primary" type="submit">
                             {% trans "Send it again" %}
                         </button>
                     </form>
                 {% else %}
-                    <a class="btn btn-sm btn-outline-secondary"
+                    <a class="btn btn-outline-danger"
                        href="{% url 'speakers:proposal_withdraw' proposal.pk %}">{% trans "Withdraw" %}</a>
                 {% endif %}
             </div>
@@ -84,57 +92,159 @@ A co-presenter (``is_proposer`` false) has the same actions.
             {% trans "Not accepted for this edition. It stays here, and the team can still come back to it if a slot opens up." %}
         </p>
     {% endif %}
-    <div class="mb-4" id="description">
-        {% if session.summary_md %}
-            <h2 class="h6 text-uppercase text-secondary">
-                {% trans "Summary" %}
-            </h2>
-            <div class="mb-3">
-                {{ session.summary_md|speaker_md }}
+    {% if is_proposer %}
+        {% trans "Your answers" as answers_tab %}
+    {% else %}
+        {% trans "Answers" as answers_tab %}
+    {% endif %}
+    <ul class="nav nav-tabs" id="session-tabs" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active"
+                    id="tab-details-link"
+                    data-bs-toggle="tab"
+                    data-bs-target="#tab-details"
+                    data-anchor="details"
+                    type="button"
+                    role="tab"
+                    aria-controls="tab-details"
+                    aria-selected="true">
+                {% trans "Details" %}
+            </button>
+        </li>
+        {% if session_answers %}
+            <li class="nav-item" role="presentation">
+                <button class="nav-link"
+                        id="tab-answers-link"
+                        data-bs-toggle="tab"
+                        data-bs-target="#tab-answers"
+                        data-anchor="answers"
+                        type="button"
+                        role="tab"
+                        aria-controls="tab-answers"
+                        aria-selected="false">
+                    {{ answers_tab }}
+                </button>
+            </li>
+        {% endif %}
+        {% if co_presenters %}
+            <li class="nav-item" role="presentation">
+                <button class="nav-link"
+                        id="tab-co-presenters-link"
+                        data-bs-toggle="tab"
+                        data-bs-target="#tab-co-presenters"
+                        data-anchor="co-presenters"
+                        type="button"
+                        role="tab"
+                        aria-controls="tab-co-presenters"
+                        aria-selected="false">
+                    {% trans "Co-presenters" %}
+                    <span class="badge">{{ co_presenters|length }}</span>
+                </button>
+            </li>
+        {% endif %}
+    </ul>
+    <div class="tab-content">
+        <div class="tab-pane fade show active"
+             id="tab-details"
+             role="tabpanel"
+             aria-labelledby="tab-details-link"
+             tabindex="0">
+            <div class="row g-4" id="details">
+                <div class="col-lg-8">
+                    <div id="description">
+                        <h2 class="h5 mb-3">
+                            {% trans "Description" %}
+                        </h2>
+                        {% if session.summary_md %}
+                            <h3 class="h6 text-uppercase text-secondary">
+                                {% trans "Summary" %}
+                            </h3>
+                            <div class="mb-3">
+                                {{ session.summary_md|speaker_md }}
+                            </div>
+                        {% endif %}
+                        {% if session.outline_md %}
+                            <h3 class="h6 text-uppercase text-secondary">
+                                {% trans "Outline" %}
+                            </h3>
+                            <div class="mb-3">
+                                {{ session.outline_md|speaker_md }}
+                            </div>
+                        {% endif %}
+                        {% if session.prerequisites_md and "prerequisites_md" not in unasked %}
+                            <h3 class="h6 text-uppercase text-secondary">
+                                {% trans "Prerequisites" %}
+                            </h3>
+                            <div class="mb-3">
+                                {{ session.prerequisites_md|speaker_md }}
+                            </div>
+                        {% endif %}
+                        {% if session.audience_md %}
+                            <h3 class="h6 text-uppercase text-secondary">
+                                {% trans "Audience" %}
+                            </h3>
+                            <div class="mb-3">
+                                {{ session.audience_md|speaker_md }}
+                            </div>
+                        {% endif %}
+                        {% if not has_description %}
+                            <p class="text-secondary">
+                                {% trans "No description yet." %}
+                            </p>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="col-lg-4">
+                    <div class="card">
+                        <div class="card-header">
+                            {% trans "Details" %}
+                        </div>
+                        <div class="card-body small">
+                            <div>
+                                <strong>{% trans "Type" %}:</strong> {{ session.kind.name }}
+                            </div>
+                            <div>
+                                <strong>{% trans "Length" %}:</strong> {{ session.duration_minutes }} {% trans "min" %}
+                            </div>
+                            {% if session.level %}
+                                <div>
+                                    <strong>{% trans "Level" %}:</strong> {{ session.get_level_display }}
+                                </div>
+                            {% endif %}
+                            {% if session.language and "language" not in unasked %}
+                                <div>
+                                    <strong>{% trans "Language" %}:</strong> {{ session.language }}
+                                </div>
+                            {% endif %}
+                            <div>
+                                <strong>{% trans "Sent" %}:</strong> {{ proposal.submitted_at|date:"j M Y" }}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% if session_answers %}
+            <div class="tab-pane fade"
+                 id="tab-answers"
+                 role="tabpanel"
+                 aria-labelledby="tab-answers-link"
+                 tabindex="0">
+                <div id="answers">
+                    {% include "speakers/_answers.html" with answers=session_answers presenters_read=True %}
+                </div>
             </div>
         {% endif %}
-        {% if session.outline_md %}
-            <h2 class="h6 text-uppercase text-secondary">
-                {% trans "Outline" %}
-            </h2>
-            <div class="mb-3">
-                {{ session.outline_md|speaker_md }}
+        {% if co_presenters %}
+            <div class="tab-pane fade"
+                 id="tab-co-presenters"
+                 role="tabpanel"
+                 aria-labelledby="tab-co-presenters-link"
+                 tabindex="0">
+                <div id="co-presenters">
+                    {% include "speakers/_proposal_co_presenters.html" %}
+                </div>
             </div>
-        {% endif %}
-        {% if session.prerequisites_md and "prerequisites_md" not in unasked %}
-            <h2 class="h6 text-uppercase text-secondary">
-                {% trans "Prerequisites" %}
-            </h2>
-            <div class="mb-3">
-                {{ session.prerequisites_md|speaker_md }}
-            </div>
-        {% endif %}
-        {% if session.audience_md %}
-            <h2 class="h6 text-uppercase text-secondary">
-                {% trans "Audience" %}
-            </h2>
-            <div class="mb-3">
-                {{ session.audience_md|speaker_md }}
-            </div>
-        {% endif %}
-        {% if not has_description %}
-            <p class="text-secondary">
-                {% trans "No description yet." %}
-            </p>
         {% endif %}
     </div>
-    {% if co_presenters %}
-        <div class="mb-4" id="co-presenters">
-            <h2 class="h6 text-uppercase text-secondary">
-                {% trans "Co-presenters" %}
-            </h2>
-            {% include "speakers/_proposal_co_presenters.html" %}
-        </div>
-    {% endif %}
-    {% if is_proposer %}
-        {% trans "Your answers" as answers_heading %}
-    {% else %}
-        {% trans "Answers" as answers_heading %}
-    {% endif %}
-    {% include "speakers/_answers.html" with answers=session_answers heading=answers_heading presenters_read=True %}
 {% endblock content %}
