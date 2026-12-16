@@ -34,6 +34,17 @@ make test
 Flashlights keeps 100% test coverage. The coverage report is generated after
 running the tests, and can be viewed in the `htmlcov` directory.
 
+## Signed links in tests
+
+A signed link or token (an invitation link, a calendar feed, a program
+preview) carries the second it was made in. In the test suite, each one is
+stamped a second later than the last, so a test that signs a value of its own
+and expects it to equal the one the code made fails every time, not only when
+the clock happens to tick between the two. Read the value from the page, the
+email or the response context. Where a test needs the two to match, hold the
+signer's clock still for that test by setting
+`django.core.signing.TimestampSigner.timestamp` with `monkeypatch`.
+
 ## Code style and linting
 
 Run `make reformat` and `make check` before committing. CI runs the same

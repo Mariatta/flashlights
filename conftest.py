@@ -1,8 +1,11 @@
+import itertools
+import time
 import unittest
 from datetime import date, timedelta
 
 import pytest
 from captcha.models import CaptchaStore
+from django.core import signing
 
 from portal import branding
 from portal.models import Conference
@@ -23,6 +26,25 @@ def default_brand(settings):
     ``Brand`` with ``branding.from_env`` and override this one.
     """
     settings.BRAND = branding.from_env({})
+
+
+@pytest.fixture(autouse=True)
+def every_signature_in_a_later_second(monkeypatch):
+    """Each signed link or token is stamped one second after the last.
+
+    A signed value carries the second it was made in. A test that signs
+    one of its own and expects it to equal the one the code under test
+    made passes almost every time, and fails when the clock ticks between
+    the two. Here it fails every time, so it is caught when written: read
+    the value from the page, the email or the context, or hold the
+    signer's clock still for that test.
+    """
+    seconds = itertools.count()
+
+    def timestamp(self):
+        return signing.b62_encode(int(time.time()) + next(seconds))
+
+    monkeypatch.setattr(signing.TimestampSigner, "timestamp", timestamp)
 
 
 @pytest.fixture(autouse=True)
