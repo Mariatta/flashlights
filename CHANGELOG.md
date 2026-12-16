@@ -286,10 +286,11 @@ for community apps is marked **Breaking**.
   program. Making the program public, checklist templates, guides, and
   session files beyond downloading those of the speakers they look
   after stay with the Program and Recordings teams. **A team that
-  already exists is not changed by the upgrade**, because a team copies
-  its set from the preset when it is made: to give your liaisons the
-  same, open the team's edit form and tick "Manage the program" and
-  "See every session and presenter".
+  already exists is not changed by the upgrade**, and the next edition
+  copies it as it is: to give your liaisons the same, someone on the
+  Organizers team opens the team's edit form and ticks "Manage the
+  program" and "See every session and presenter" under Team
+  permissions.
 
 ## 0.5.1 (2026-11-11)
 
