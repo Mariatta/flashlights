@@ -119,10 +119,9 @@ class TestTheSpeakerSide:
             User.objects.create_user(username="org", email="org@example.com")
         )
         client.force_login(organizer)
+        # Not on the proposals list, which names the speakers only.
         content = client.get(reverse("speakers:proposal_queue")).content.decode()
-        # In the speakers row, the affiliation beside the name.
-        line = content.split("proposed it", 1)[1].split("</tr>", 1)[0]
-        assert "Analytical Engine" in line
+        assert "Ada" in content and "Analytical Engine" not in content
         presenter = Proposal.objects.get().presenter
         url = reverse("speakers:presenter_detail", args=[presenter.slug])
         content = client.get(url).content.decode()

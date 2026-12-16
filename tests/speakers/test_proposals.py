@@ -1027,7 +1027,7 @@ class TestDeciding:
     def test_the_speakers_are_a_row_under_the_proposal(
         self, client, conference, enabled, organizer
     ):
-        """Everyone on it, one line each, the proposer marked; a withdrawn
+        """Everyone on it, one line each and linked, the proposer marked; a withdrawn
         proposal names its proposer alone. Summary and answers are on the
         proposal's own page."""
         ada = make_presenter(conference, display_name="Ada Lovelace")
@@ -1042,14 +1042,19 @@ class TestDeciding:
         row = row.split("</table>", 1)[0]
         assert 'aria-label="Speakers of Engines"' in row
         assert row.index("Ada Lovelace") < row.index("Bea Arthur")
-        assert row.count("proposed it") == 1
-        assert row.index("proposed it") < row.index("Bea Arthur")
+        assert row.count("Primary presenter") == 1
+        assert row.index("Primary presenter") < row.index("Bea Arthur")
+        # Each name is a link to the speaker's page.
+        for presenter in (ada, bea):
+            assert f'href="{presenter.get_absolute_url()}"' in row
+        assert "Affiliation" not in row
         assert "All of it." not in content and "Their answers" not in content
         withdraw_proposal(proposal)
         content = client.get(QUEUE).content.decode()
         row = content.split('class="sub-row proposal-speakers"', 1)[1]
         row = row.split("</table>", 1)[0]
         assert "Ada Lovelace" in row and "Bea Arthur" not in row
+        assert "Primary presenter" in row
 
     def test_a_speaker_who_came_off_a_waiting_proposal_is_flagged(
         self, client, conference, enabled, organizer

@@ -183,10 +183,8 @@ class ProposalQuerySet(models.QuerySet):
                 models.Prefetch(
                     "session__session_presenters",
                     queryset=SessionPresenter.objects.select_related(
-                        "presenter", "presenter__user", "role"
-                    )
-                    .prefetch_related("presenter__user__affiliations")
-                    .order_by("order", "id"),
+                        "presenter", "role"
+                    ).order_by("order", "id"),
                     to_attr="presenter_links",
                 )
             )

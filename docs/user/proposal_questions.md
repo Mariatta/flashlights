@@ -101,6 +101,5 @@ A person's affiliations (workplace, project, community, school) are kept
 once on their account and shown with their volunteer profile and their
 speaker profile. They are edited on **Update profile**, on **My speaker
 profile**, and in the **About you** half of the proposal form, and they
-appear on the proposal queue beside each speaker's name and on the
-presenter page. They are not published: the public program and its API do
+appear on the presenter page. They are not published: the public program and its API do
 not carry them.

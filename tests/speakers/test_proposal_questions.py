@@ -383,8 +383,8 @@ class TestWhoReadsAnswers:
     def test_queue_queries_do_not_grow_with_the_proposals(
         self, client, answered, organizer
     ):
-        """Every row prints the proposer's affiliations and the answers it
-        may show; all of it is prefetched."""
+        """A row prints neither affiliations nor answers, so neither costs
+        a query."""
         conference = answered.conference
         client.force_login(organizer)
 
@@ -413,8 +413,7 @@ class TestWhoReadsAnswers:
                 )
         assert count() == before
         content = client.get(QUEUE).content.decode()
-        # The affiliations are on the list; the answers are a click away.
-        assert "Project 3" in content and "v3" not in content
+        assert "Project 3" not in content and "v3" not in content
 
     def test_the_session_and_presenter_pages_print_them(
         self, client, answered, organizer

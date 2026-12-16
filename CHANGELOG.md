@@ -273,12 +273,16 @@ for community apps is marked **Breaking**.
   now one table that filters by status, type, and title or speaker, and
   sorts by its headings. The ones waiting for an answer come first and
   the withdrawn ones last. Each proposal is two rows: the session
-  proposed, then everyone on it with their affiliations. Approve and
+  proposed, then everyone on it, each name linked to that speaker's
+  page for whoever reads the program. Approve and
   Not this time are in the last column. The summary, the answers to the
   edition's questions and the note of a speaker who came off a waiting
   proposal are no longer on the list: they are on the proposal's own
   page, and the answers about a speaker are on that speaker's page. The
-  list shows 50 proposals to a page, like Sessions.
+  list shows 50 proposals to a page, like Sessions. Whoever may open
+  the list may now open the page of a proposal on it: a liaison who
+  looks after someone else, and a reviewer who does not read the rest
+  of the program, were refused.
 
 ## 0.5.1 (2026-11-11)
 
