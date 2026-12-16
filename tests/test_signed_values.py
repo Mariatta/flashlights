@@ -10,10 +10,19 @@ def test_two_signatures_of_one_value_differ():
     assert signing.dumps({"i": 1}) != signing.dumps({"i": 1})
 
 
+def test_each_signature_is_one_second_after_the_last(monkeypatch):
+    monkeypatch.setattr(signing.time, "time", lambda: 1_800_000_000.5)
+    signer = signing.TimestampSigner()
+    stamps = [signing.b62_decode(signer.timestamp()) for _ in range(3)]
+    # The first is already a second ahead of the clock, so it differs
+    # from a value signed before the test began.
+    assert stamps == [1_800_000_001, 1_800_000_002, 1_800_000_003]
+
+
 def test_a_signed_value_still_reads_back():
     for _ in range(4):
         token = signing.dumps({"i": 1}, salt="a")
-    # The fourth of this test, so stamped three seconds ahead of the
+    # The fourth of this test, so stamped four seconds ahead of the
     # clock: it reads back, and is not expired however short its life,
     # even when a second ticks over before it is read.
     assert signing.loads(token, salt="a") == {"i": 1}

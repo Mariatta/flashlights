@@ -38,7 +38,8 @@ running the tests, and can be viewed in the `htmlcov` directory.
 
 A signed link or token (an invitation link, a calendar feed, a program
 preview) carries the second it was made in. In the test suite, each one is
-stamped a second later than the last, so a test that signs a value of its own
+stamped a second later than the last, starting a second ahead of the clock,
+so a test that signs a value of its own
 and expects it to equal the one the code made fails every time, not only when
 the clock happens to tick between the two. Read the value from the page, the
 email or the response context. Where a test needs the two to match, hold the
@@ -46,8 +47,9 @@ signer's clock still for that test by setting
 `django.core.signing.TimestampSigner.timestamp` with `monkeypatch`.
 
 A stamp ahead of the clock is never expired. To test an expired link, hold
-the signer's clock at a past second the same way; a small negative maximum
-age stops working after a test's first two signatures.
+the signer's clock at a past second the same way. A small negative maximum
+age does not do it: every signature in a test is already at least a second
+ahead of the clock.
 
 ## Code style and linting
 

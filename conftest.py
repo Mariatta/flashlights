@@ -30,7 +30,10 @@ def default_brand(settings):
 
 @pytest.fixture(autouse=True)
 def every_signature_in_a_later_second(monkeypatch):
-    """Each signed link or token is stamped one second after the last.
+    """Each signed link or token is stamped one second after the last,
+    and the first of a test one second ahead of the clock, so it also
+    differs from a value signed before the test began (in a fixture of a
+    wider scope, or in ``setUpTestData``).
 
     A signed value carries the second it was made in. A test that signs
     one of its own and expects it to equal the one the code under test
@@ -41,9 +44,10 @@ def every_signature_in_a_later_second(monkeypatch):
 
     A stamp ahead of the clock is never expired, so a test of an expired
     link holds the signer's clock at a past second, not a small negative
-    maximum age: that only outruns the first two signatures of a test.
+    maximum age, which no signature of a test can be counted on to
+    outrun.
     """
-    seconds = itertools.count()
+    seconds = itertools.count(1)
 
     def timestamp(self):
         return signing.b62_encode(int(time.time()) + next(seconds))
