@@ -78,8 +78,12 @@ automatic items get a dashed box nobody can click.
                 </form>
             {% endif %}
             <div class="min-w-0">
-                <a href="{% url 'speakers:item_detail' item.pk %}"
-                   class="link-body-emphasis text-decoration-none {% if item.is_done %}checklist-title-done{% endif %}">{{ item.title }}</a>
+                {% if proposal_guest %}
+                    <span class="{% if item.is_done %}checklist-title-done{% endif %}">{{ item.title }}</span>
+                {% else %}
+                    <a href="{% url 'speakers:item_detail' item.pk %}"
+                       class="link-body-emphasis text-decoration-none {% if item.is_done %}checklist-title-done{% endif %}">{{ item.title }}</a>
+                {% endif %}
                 {% if item.is_automatic %}
                     <span class="small text-secondary">· {{ auto_label|lower }}</span>
                 {% endif %}

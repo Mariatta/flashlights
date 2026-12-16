@@ -452,6 +452,13 @@ class SessionDetailView(LoginRequiredMixin, SpeakerStaffRequiredMixin, DetailVie
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["conference"] = self.conference
+        # Here only because the proposals list links this page: nothing
+        # else of the program opens for them, so no link leads there.
+        context["proposal_guest"] = not (
+            Session.objects.filter(pk=self.object.pk)
+            .visible_to(self.request.user)
+            .exists()
+        )
         context["presenter_links"] = self.object.presenter_links
         context["activity"] = ActivityLog.for_target(self.object)[:20]
         context["waiting_on"] = waiting_on_labels(self.object)
@@ -533,7 +540,9 @@ class SessionDetailView(LoginRequiredMixin, SpeakerStaffRequiredMixin, DetailVie
         context["owner_choices"] = owner_choices(self.conference)
         # A liaison reaches this page but may not hand work to someone else
         # unless they hold assign_checklistitem, so offer the select on that.
-        context["can_assign"] = can_assign_items(self.request.user)
+        context["can_assign"] = (
+            can_assign_items(self.request.user) and not context["proposal_guest"]
+        )
         # Each item has its box for whoever may act on it, the rule the
         # status view applies: organizers, whoever carries it in person or
         # through a team, and its presenter's liaison. Someone who only

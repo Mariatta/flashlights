@@ -101,14 +101,41 @@ class TestProposalReviewers:
         add_presenter(proposed, presenter)
         proposal = make_proposal(proposed, presenter)
         ordinary = make_session(conference, title="Not a proposal")
-        for user in (liaison, reviewer):
-            client.force_login(user)
-            assert client.get(reverse("speakers:proposal_queue")).status_code == 200
-            page = client.get(proposed.get_absolute_url())
-            assert page.status_code == 200 and "All of it." in page.content.decode()
-            assert client.get(ordinary.get_absolute_url()).status_code == 404
-            edit = reverse("speakers:session_edit", args=[proposed.slug])
-            assert client.get(edit).status_code in (403, 404)
+        item = ChecklistItem.objects.create(
+            conference=conference,
+            session=proposed,
+            presenter=presenter,
+            owner=ItemOwner.ORGANIZER,
+            title="Check the slides",
+        )
+        # Waiting, declined and approved ones open: the list links them all.
+        for decision in ("PENDING", "REJECTED", "APPROVED"):
+            proposal.decision = decision
+            proposal.save()
+            for user in (liaison, reviewer):
+                client.force_login(user)
+                queue = client.get(reverse("speakers:proposal_queue"))
+                assert queue.status_code == 200
+                page = client.get(proposed.get_absolute_url())
+                assert page.status_code == 200 and page.context["proposal_guest"]
+                content = page.content.decode()
+                assert "All of it." in content and "Check the slides" in content
+                # Nothing on it leads where they would be refused.
+                crumbs = content.split('aria-label="breadcrumb"')[1].split("</nav>")[0]
+                assert reverse("speakers:proposal_queue") in crumbs
+                assert reverse("speakers:session_list") not in crumbs
+                assert presenter.get_absolute_url() not in content
+                assert reverse("speakers:item_detail", args=[item.pk]) not in content
+                assert reverse("speakers:item_assign", args=[item.pk]) not in content
+                assert client.get(ordinary.get_absolute_url()).status_code == 404
+                edit = reverse("speakers:session_edit", args=[proposed.slug])
+                assert client.get(edit).status_code == 403
+        # Whoever reads the program keeps every link.
+        reader = holding("rey", "view_program")
+        client.force_login(reader)
+        page = client.get(proposed.get_absolute_url())
+        assert not page.context["proposal_guest"]
+        assert presenter.get_absolute_url() in page.content.decode()
         # A withdrawn proposal has no link on the list, and no way in.
         proposal.decision = ProposalDecision.WITHDRAWN
         proposal.save()

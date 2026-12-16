@@ -25,6 +25,8 @@ class SessionQuerySet(models.QuerySet):
         organizers' proposals list links to: whoever reads that list may
         open the page with the whole proposal on it. A withdrawn proposal
         has no link there and opens for nobody new."""
+        if user.has_perm(VIEW_PROGRAM) or user.has_perm(MANAGE_PROGRAM):
+            return self
         return self.filter(
             models.Q(pk__in=self.visible_to(user).values("pk"))
             | models.Q(proposal__isnull=False)

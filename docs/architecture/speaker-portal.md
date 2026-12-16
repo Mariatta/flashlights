@@ -190,7 +190,7 @@ publish program ────────────────►  card goes p
 | **Presenter** (speaker, panelist, moderator, host, performer) | their own profile and sessions, co-presenters' names and bios, the schedule, their checklist, and the organizer checklist for them | edit own profile and session content, tick own checklist items, upload their video |
 | **Public** | published sessions and presenters through the widget and API | read |
 
-Liaisons seeing only their assigned speakers is a deliberate change from a shared spreadsheet where every volunteer sees every speaker's email and status. It is enforced in database queries and covered by the portal's tenant-isolation test suite.
+Liaisons seeing only their assigned speakers is a deliberate change from a shared spreadsheet where every volunteer sees every speaker's email and status. It is enforced in database queries and covered by the portal's tenant-isolation test suite. One exception: the proposals list is the whole edition's, and whoever may open it (a liaison, or a reviewer who reads nothing else of the program) may read the session page of a proposal on it, approved and declined ones included, without any link from there to a presenter's page.
 
 Speakers sign in with a one-time code emailed to them. A password is optional: the welcome page offers to set one, the dashboard asks until they do or dismiss the reminder, and the usual reset flow works for those who have one.
 
