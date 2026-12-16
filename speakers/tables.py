@@ -50,43 +50,26 @@ def status_badge(session):
 
 
 class SessionTable(tables.Table):
-    """The sessions list (design mockup §3.1): what it is, who is on it,
-    where it stands, when it runs, who looks after it."""
+    """The sessions list: what it is, where it stands, when it runs. Who is
+    on it, and who looks after each of them, is a row of its own under each
+    session (the template adds it)."""
 
     title = tables.Column(linkify=True)
     kind = tables.Column(
         accessor="kind__name", order_by="kind__sort_order", verbose_name="Type"
     )
-    presenters = tables.Column(empty_values=(), orderable=False)
     status = tables.Column()
     slot = tables.Column(empty_values=(), orderable=False, verbose_name="Slot")
     videos = tables.Column(empty_values=(), orderable=False, verbose_name="Videos")
-    liaison = tables.Column(empty_values=(), orderable=False)
 
     class Meta:
         model = Session
-        fields = ("title", "kind", "presenters", "status", "slot", "videos", "liaison")
+        template_name = "speakers/_session_table.html"
+        fields = ("title", "kind", "status", "slot", "videos")
         attrs = {
-            "class": "table table-hover table-bordered table-sm",
+            "class": "table table-bordered table-sm table-subrows",
             "thead": {"class": "table-light"},
         }
-
-    def render_presenters(self, record):
-        links = record.presenter_links
-        if not links:
-            return EMPTY_CELL
-        return format_html_join(
-            ", ",
-            '{} <span class="badge text-bg-light border">{}</span>{}',
-            (
-                (
-                    link.presenter.display_name,
-                    link.role.name,
-                    ("" if link.is_confirmed else UNCONFIRMED_MARK),
-                )
-                for link in links
-            ),
-        )
 
     def render_status(self, record):
         badge = status_badge(record)
@@ -146,12 +129,6 @@ class SessionTable(tables.Table):
                 text,
             )
         return text
-
-    def render_liaison(self, record):
-        liaisons = record.liaisons
-        if not liaisons:
-            return ""
-        return ", ".join(u.get_full_name() or u.username for u in liaisons)
 
     def render_title(self, value, record):
         return format_html('<a href="{}">{}</a>', record.get_absolute_url(), value)
@@ -222,7 +199,7 @@ class PresenterTable(tables.Table):
             "liaison",
         )
         attrs = {
-            "class": "table table-bordered table-sm presenter-table",
+            "class": "table table-bordered table-sm table-subrows",
             "thead": {"class": "table-light"},
         }
 

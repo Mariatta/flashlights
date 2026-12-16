@@ -536,19 +536,40 @@ a.card:hover {
     --bs-table-hover-bg: var(--night-100);
 }
 
-/* The presenters list: a presenter's sessions are a row under their own,
-   tinted and indented, with no rule between the two so they read as one. */
-.presenter-table tr:has(+ .presenter-sessions) {
+/* A table whose rows each have a second row under them (a presenter's
+   sessions, a session's presenters). The two read as one record: no rule
+   between them, the second row tinted and indented, and a heavier rule
+   before the next record. */
+.table-subrows tr:has(+ .sub-row) {
     border-bottom-color: transparent;
 }
 
-.presenter-table .presenter-sessions > td {
-    padding: 4px 12px 10px 28px;
+/* The last row of every record, with or without a second row. */
+.table-subrows > tbody > tr:not(:has(+ .sub-row)) {
+    border-bottom: 2px solid var(--border-default);
+}
+
+.table-subrows .sub-row > td {
+    padding: 4px 12px 12px 32px;
     background: var(--surface-sunken);
 }
 
-.presenter-table .presenter-sessions li + li {
-    margin-top: 4px;
+.table-subrows .sub-table {
+    --bs-table-bg: transparent;
+    width: auto;
+}
+
+/* The first column is as wide in every row's table, so the second lines up
+   down the page. */
+.table-subrows .sub-table th:first-child,
+.table-subrows .sub-table td:first-child {
+    min-width: 20rem;
+}
+
+.table-subrows .sub-table th,
+.table-subrows .sub-table td {
+    padding: 2px 32px 2px 0;
+    background: transparent;
 }
 
 .list-group {

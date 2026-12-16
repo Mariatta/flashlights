@@ -118,9 +118,10 @@ class TestDataView:
         assert "ada_l" in content and "Lena" in content and "Django 101" in content
         # No Session column: the sessions are a row of their own under the
         # presenter, spanning the table, each with its role, type and status.
-        assert not re.search(r"<th[^>]*>\s*Session\s*</th>", content)
+        columns = [column.name for column in response.context["table"].columns]
+        assert "sessions" not in columns
         rows = re.findall(
-            r'<tr class="presenter-sessions">\s*<td colspan="(\d+)">(.*?)</td>',
+            r'<tr class="sub-row presenter-sessions">\s*<td colspan="(\d+)">(.*?)</table>',
             content,
             re.S,
         )
@@ -134,14 +135,16 @@ class TestDataView:
         assert people["panel"].get_status_display() in ada
         # The list says whose sessions these are, for a screen reader.
         assert 'aria-label="Sessions of Ada"' in ada
-        assert ada.count("<li") == 1
+        assert ada.count("<tr>") == 2  # the headings and one session
+        headers = re.findall(r'<th scope="col">\s*(\w+)\s*</th>', ada)
+        assert headers == ["Session", "Role", "Type", "Status"]
         # A second session is a second line of the same row.
         add_presenter(make_session(conference, title="Zen of tests"), people["ada"])
         content = client.get(LIST).content.decode()
         ada = re.search(
-            r'<tr class="presenter-sessions">.*?</tr>', content, re.S
+            r'<tr class="sub-row presenter-sessions">.*?</table>', content, re.S
         ).group()
-        assert ada.count("<li") == 2
+        assert ada.count("<tr>") == 3
         assert ada.index("Django 101") < ada.index("Zen of tests")
         assert re.search(r">\s*Invitation\s*<", content)
         assert "github.com/ada" not in content and "Europe/London" not in content

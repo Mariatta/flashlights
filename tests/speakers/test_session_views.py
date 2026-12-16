@@ -1,3 +1,4 @@
+import re
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -132,7 +133,23 @@ class TestSessionList:
         assert "Ada" in content and "Presenter" in content
         assert "Not yet confirmed" in content
         assert "Grace" in content and "Panelist" in content
-        assert "Lena" in content  # liaison column
+        # The session's own row has no Presenters or Liaison column: who is
+        # on it is a row under it, each presenter beside their own liaison.
+        headers = re.findall(r'<th scope="col"[^>]*>\s*(\w+)\s*</th>', content)
+        assert headers == ["Presenter", "Liaison"] * 2
+        rows = re.findall(
+            r'<tr class="sub-row session-presenters">\s*<td colspan="(\d+)">(.*?)</table>',
+            content,
+            re.S,
+        )
+        # The break has nobody on it, so no second row.
+        assert [span for span, _ in rows] == ["5", "5"]
+        mine = next(body for _, body in rows if "Ada" in body)
+        assert 'aria-label="Presenters of Liaised workshop"' in mine
+        assert "Lena" in mine and "Not yet confirmed" in mine
+        theirs = next(body for _, body in rows if "Grace" in body)
+        assert "Panelist" in theirs and "None yet" in theirs
+        assert "Lena" not in theirs and "Not yet confirmed" not in theirs
         assert 'text-bg-secondary">Draft</span>' in content
         assert "14:00 UTC · stage" in content
         assert "15:00 UTC · all rooms" in content

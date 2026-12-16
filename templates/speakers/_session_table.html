@@ -1,0 +1,52 @@
+{% extends "portal/base-tables-responsive.html" %}
+{% load i18n %}
+{% comment %}
+The sessions list: each session is a row about the session itself, and
+who presents it follows in a row under it, one line per presenter with
+their liaison beside them (a liaison looks after a presenter, not a
+session).
+{% endcomment %}
+{% block table.tbody.row %}
+    {{ block.super }}
+    {% if row.record.presenter_links %}
+        <tr class="sub-row session-presenters">
+            <td colspan="{{ table.columns|length }}">
+                {% blocktranslate asvar presenters_label with title=row.record.title %}Presenters of {{ title }}{% endblocktranslate %}
+                <table class="table table-sm table-borderless mb-0 sub-table"
+                       aria-label="{{ presenters_label }}">
+                    <thead>
+                        <tr>
+                            <th scope="col">
+                                {% trans "Presenter" %}
+                            </th>
+                            <th scope="col">
+                                {% trans "Liaison" %}
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for link in row.record.presenter_links %}
+                            <tr>
+                                <td>
+                                    {{ link.presenter.display_name }}
+                                    <span class="badge text-bg-light border">{{ link.role.name }}</span>
+                                    {% if not link.is_confirmed %}
+                                        {% trans "Not yet confirmed" as unconfirmed %}
+                                        <i class="icon-clock text-secondary" title="{{ unconfirmed }}"></i>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if link.presenter.liaison %}
+                                        {{ link.presenter.liaison.get_full_name|default:link.presenter.liaison.username }}
+                                    {% else %}
+                                        <span class="text-secondary">{% trans "None yet" %}</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </td>
+        </tr>
+    {% endif %}
+{% endblock table.tbody.row %}
