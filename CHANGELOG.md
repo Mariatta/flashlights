@@ -244,8 +244,11 @@ for community apps is marked **Breaking**.
   the same.** My sessions lists a speaker's sessions on the
   program: accepted proposals and sessions the team added them to. A
   proposal that is waiting, withdrawn or not accepted is on My proposals
-  only, and an accepted one there has a button to its session. Both
-  lists use the same card. The speaker dashboard still names both.
+  only. An accepted one there has a button to its session, and so does
+  the proposal's own page, for someone on that session while their
+  speaker pages show its edition: before, the proposal page's link
+  could lead to a page that refused them or was not found. Both lists
+  use the same card. The speaker dashboard still names both.
 
 ## 0.5.1 (2026-11-11)
 
