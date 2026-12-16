@@ -905,8 +905,10 @@ class TestTheEditPage:
         client.force_login(ada.user)
         content = client.get(url("edit", proposal)).content.decode()
         assert 'id="co-presenters"' not in content
-        # Nothing to put on a second tab, so no tabs: the form alone.
-        assert 'role="tablist"' not in content
+        # Nothing to put on a second tab, so Details is the only one, as
+        # on the proposal's own page.
+        tabs = re.findall(r'data-bs-target="#(tab-[a-z-]+)"', content)
+        assert tabs == ["tab-details"]
         assert 'name="session-title"' in content
 
     def test_a_withdrawn_proposal_does_not_offer_it(self, client, proposal, ada):

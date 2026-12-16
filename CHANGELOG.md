@@ -255,7 +255,8 @@ for community apps is marked **Breaking**.
   has two: Details holds the form and its Save, and Co-presenters holds
   who presents it with you and the invitation form, which act on their
   own. Sending or cancelling an invitation comes back to the
-  Co-presenters tab.
+  Co-presenters tab. A tab with nothing on it is left out, so either
+  page can show Details alone.
 - **Tabs have a light border everywhere.** The open tab joins the panel
   that holds its content, and the others are tinted. Before, tabs were
   an underline that was easy to miss.
