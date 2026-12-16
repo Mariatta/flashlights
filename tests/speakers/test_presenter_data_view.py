@@ -106,16 +106,40 @@ class TestDataView:
         assert "Download CSV" in content and "Collapse" in content
         assert not hasattr(response.context["table"], "page")  # unpaginated
 
-    def test_the_default_is_the_basic_list(self, client, organizer, people):
-        """Name, email, sessions one per line, Discord, the invitation's
-        state, liaison; no links; Expand offered."""
+    def test_the_default_is_the_basic_list(self, client, conference, organizer, people):
+        """Name, email, Discord, the invitation's state, liaison, and the
+        sessions in a row under the presenter, one per line; no links;
+        Expand offered."""
         client.force_login(organizer)
         response = client.get(LIST)
         content = response.content.decode()
         assert response.context["view"] == "basic"
         assert "page-wide" not in content
         assert "ada_l" in content and "Lena" in content and "Django 101" in content
-        assert re.search(r"<li><a [^>]+>Django 101</a>", content)  # a list item
+        # No Session column: the sessions are a row of their own under the
+        # presenter, spanning the table, each with its role, type and status.
+        assert not re.search(r"<th[^>]*>\s*Session\s*</th>", content)
+        rows = re.findall(
+            r'<tr class="presenter-sessions">\s*<td colspan="(\d+)">(.*?)</td>',
+            content,
+            re.S,
+        )
+        # Grace is on nothing, so only Ada has one.
+        assert [span for span, _ in rows] == [
+            str(len(response.context["table"].columns))
+        ]
+        ada = rows[0][1]
+        assert re.search(r"<a [^>]+>Django 101</a>", ada)
+        assert "Moderator" in ada and "Panel" in ada
+        assert ada.count("<li") == 1
+        # A second session is a second line of the same row.
+        add_presenter(make_session(conference, title="Zen of tests"), people["ada"])
+        content = client.get(LIST).content.decode()
+        ada = re.search(
+            r'<tr class="presenter-sessions">.*?</tr>', content, re.S
+        ).group()
+        assert ada.count("<li") == 2
+        assert ada.index("Django 101") < ada.index("Zen of tests")
         assert re.search(r">\s*Invitation\s*<", content)
         assert "github.com/ada" not in content and "Europe/London" not in content
         assert "Expand" in content and "?view=data" in content

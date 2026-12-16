@@ -536,6 +536,21 @@ a.card:hover {
     --bs-table-hover-bg: var(--night-100);
 }
 
+/* The presenters list: a presenter's sessions are a row under their own,
+   tinted and indented, with no rule between the two so they read as one. */
+.presenter-table tr:has(+ .presenter-sessions) > td {
+    border-bottom-color: transparent;
+}
+
+.presenter-table .presenter-sessions > td {
+    padding: 4px 12px 10px 28px;
+    background: var(--surface-sunken);
+}
+
+.presenter-table .presenter-sessions li + li {
+    margin-top: 4px;
+}
+
 .list-group {
     --bs-list-group-border-color: var(--border-subtle);
     --bs-list-group-border-radius: var(--radius-lg);

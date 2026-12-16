@@ -201,36 +201,33 @@ def invitation_badge(invitation, links=()):
 
 class PresenterTable(tables.Table):
     """The presenter list's basic view: who, how to reach them (email and
-    Discord), what they are on, where their invitation stands, who looks
-    after them."""
+    Discord), where their invitation stands, who looks after them. What
+    they are on is a row of its own under each presenter, one line per
+    session (the template adds it), so several sessions stay readable."""
 
     display_name = tables.Column(verbose_name="Name")
     email = tables.Column()
-    sessions = tables.Column(verbose_name="Session", empty_values=(), orderable=False)
     discord_username = tables.Column(verbose_name="Discord", orderable=False)
     invitation = tables.Column(empty_values=(), orderable=False)
     liaison = tables.Column(accessor="liaison", orderable=False)
 
     class Meta:
         model = Presenter
+        template_name = "speakers/_presenter_table.html"
         fields = (
             "display_name",
             "email",
-            "sessions",
             "discord_username",
             "invitation",
             "liaison",
         )
         attrs = {
-            "class": "table table-hover table-bordered table-sm",
+            "class": "table table-bordered table-sm presenter-table",
             "thead": {"class": "table-light"},
         }
 
     def render_display_name(self, value, record):
         return person_cell(value, href=record.get_absolute_url())
-
-    def render_sessions(self, record):
-        return session_list(record)
 
     def render_invitation(self, record):
         return invitation_badge(record.latest_invitation, record.session_links)
