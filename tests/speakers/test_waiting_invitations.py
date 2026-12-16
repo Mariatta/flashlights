@@ -507,13 +507,12 @@ class TestAProposalNotOpenYet:
         )
         assert HEADING not in content
 
-    @pytest.mark.parametrize("name", ["my_dashboard"])
     def test_the_row_links_to_the_invitation(
-        self, client, conference, proposal, invitation, bea, name
+        self, client, conference, proposal, invitation, bea
     ):
         add_presenter(make_session(conference), bea, confirmed=True)
         client.force_login(bea.user)
-        response = client.get(reverse(f"speakers:{name}"))
+        response = client.get(reverse("speakers:my_dashboard"))
         # The link is signed with the second it was made in: read the one
         # this page made, since one built here can fall in the next second.
         (found,) = response.context["my_speaker_invitations"]
@@ -524,24 +523,22 @@ class TestAProposalNotOpenYet:
         )
         assert client.get(page(found)).status_code == 200
 
-    @pytest.mark.parametrize("name", ["my_dashboard"])
     def test_the_row_says_when_the_invitation_has_expired(
-        self, client, conference, proposal, invitation, bea, name
+        self, client, conference, proposal, invitation, bea
     ):
         add_presenter(make_session(conference), bea, confirmed=True)
         expire(invitation)
         client.force_login(bea.user)
-        content = client.get(reverse(f"speakers:{name}")).content.decode()
+        content = client.get(reverse("speakers:my_dashboard")).content.decode()
         assert "Your invitation to this proposal has expired." in content
         assert "Accept the invitation to open this proposal." not in content
 
-    @pytest.mark.parametrize("name", ["my_dashboard"])
     def test_the_row_without_an_invitation_only_names_it(
-        self, client, conference, proposal, bea, link, name
+        self, client, conference, proposal, bea, link
     ):
         add_presenter(make_session(conference), bea, confirmed=True)
         client.force_login(bea.user)
-        content = client.get(reverse(f"speakers:{name}")).content.decode()
+        content = client.get(reverse("speakers:my_dashboard")).content.decode()
         assert "Accept the invitation to open this proposal." in content
         assert "/invitations/" not in content
 
