@@ -169,10 +169,11 @@ they can read and edit it like you. If they decline, you get an email saying
 so.
 
 You can also invite someone later: open the proposal, choose **Edit**, and
-use **Co-presenters** below the form. That works while the proposal is
-waiting for an answer, for you and for any co-presenter who has accepted.
-**Cancel** beside an invitation nobody has accepted cancels it, and the place
-is free for someone else.
+open the **Co-presenters** tab. That works while the proposal is waiting for
+an answer, for you and for any co-presenter who has accepted. **Cancel**
+beside an invitation nobody has accepted cancels it, and the place is free
+for someone else. Nothing on that tab needs **Save**: that button is for the
+**Details** tab.
 
 Each edition sets how many co-presenters a proposal's speakers can invite.
 If you need more, ask the organizers, who can add people without a limit.

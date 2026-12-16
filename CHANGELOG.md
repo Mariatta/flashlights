@@ -249,6 +249,11 @@ for community apps is marked **Breaking**.
   speaker pages show its edition: before, the proposal page's link
   could lead to a page that refused them or was not found. Both lists
   use the same card. The speaker dashboard still names both.
+- **A proposal's edit page has two tabs.** Details holds the form and
+  its Save. Co-presenters holds who presents it with you and the
+  invitation form, which act on their own. Before, co-presenters sat
+  under the form, below a Save they did not need. Sending or cancelling
+  an invitation comes back to the Co-presenters tab.
 
 ## 0.5.1 (2026-11-11)
 

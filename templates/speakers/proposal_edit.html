@@ -1,13 +1,21 @@
 {% extends shell %}
 {% load i18n %}
 {% load django_bootstrap5 %}
+{% load static %}
 {% comment %}
 The same frame as My proposals and the proposal's own page (``shell``
-comes from the view).
+comes from the view). Two tabs while the proposal waits for an answer:
+Details is the form with its Save, Co-presenters is who presents it
+with them, each row and the invitation a form of its own. A link to
+#co-presenters opens that tab (static/js/session-tabs.js).
 {% endcomment %}
 {% block head_title %}
     {% trans "Edit proposal" %}
 {% endblock head_title %}
+{% block extra_head %}
+    {{ block.super }}
+    <script src="{% static 'js/session-tabs.js' %}" defer></script>
+{% endblock extra_head %}
 {% block breadcrumb %}
     {% trans "My proposals" as bc_section %}
     {% url 'speakers:my_proposals' as bc_url %}
@@ -20,45 +28,79 @@ comes from the view).
     <p class="text-secondary">
         {% trans "Change anything you like while we are still deciding." %}
     </p>
-    <form method="post" enctype="multipart/form-data">
-        {% csrf_token %}
-        <input type="hidden" name="version" value="{{ version }}">
-        <input type="hidden" name="opened" value="{{ opened }}">
-        {% bootstrap_form session_form %}
-        {% if answers_form %}
-            {% bootstrap_form answers_form %}
-        {% endif %}
-        <button class="btn btn-primary" type="submit">
-            {% trans "Save" %}
-        </button>
-        <a class="btn btn-link" href="{% url 'speakers:my_proposals' %}">{% trans "Cancel" %}</a>
-    </form>
     {% if co_presenters or co_presenter_limit %}
-        {% comment %}Outside the form above: each of these is a form of its own, and only while the proposal waits for an answer.{% endcomment %}
-        <section class="mt-5" id="co-presenters">
-            <h2 class="h5">
-                {% trans "Co-presenters" %}
-            </h2>
-            {% if co_presenters %}
-                {% include "speakers/_proposal_co_presenters.html" with manage=True %}
-            {% endif %}
-            {% if co_presenter_places %}
-                <p class="text-secondary small">
-                    {% trans "Presenting with someone? Give their name and email address. We write to them straight away, and they join the proposal once they accept. Save your changes above first: inviting someone reloads this page." %}
-                </p>
-                <form method="post"
-                      action="{% url 'speakers:proposal_co_presenter_invite' proposal.pk %}">
-                    {% csrf_token %}
-                    {% include "speakers/_co_presenter_row.html" with row=co_presenter_form %}
-                    <button class="btn btn-outline-primary" type="submit">
-                        {% trans "Send the invitation" %}
-                    </button>
-                </form>
-            {% elif co_presenter_limit %}
-                <p class="text-secondary small">
-                    {% blocktranslate count counter=co_presenter_limit %}A proposal's speakers can invite {{ counter }} co-presenter, and you have. Ask the organizers if you need to add someone else.{% plural %}A proposal's speakers can invite {{ counter }} co-presenters, and you have. Ask the organizers if you need to add someone else.{% endblocktranslate %}
-                </p>
-            {% endif %}
-        </section>
+        <ul class="nav nav-tabs mb-3" id="session-tabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active"
+                        id="tab-details-link"
+                        data-bs-toggle="tab"
+                        data-bs-target="#tab-details"
+                        data-anchor="details"
+                        type="button"
+                        role="tab"
+                        aria-controls="tab-details"
+                        aria-selected="true">
+                    {% trans "Details" %}
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link"
+                        id="tab-co-presenters-link"
+                        data-bs-toggle="tab"
+                        data-bs-target="#tab-co-presenters"
+                        data-anchor="co-presenters"
+                        type="button"
+                        role="tab"
+                        aria-controls="tab-co-presenters"
+                        aria-selected="false">
+                    {% trans "Co-presenters" %}
+                </button>
+            </li>
+        </ul>
+        <div class="tab-content">
+            <div class="tab-pane fade show active"
+                 id="tab-details"
+                 role="tabpanel"
+                 aria-labelledby="tab-details-link"
+                 tabindex="0">
+                <div id="details">
+                    {% include "speakers/_proposal_edit_form.html" %}
+                </div>
+            </div>
+            <div class="tab-pane fade"
+                 id="tab-co-presenters"
+                 role="tabpanel"
+                 aria-labelledby="tab-co-presenters-link"
+                 tabindex="0">
+                {% comment %}Each of these is a form of its own, and none of them needs the Save on the other tab.{% endcomment %}
+                <section id="co-presenters">
+                    <h2 class="visually-hidden">
+                        {% trans "Co-presenters" %}
+                    </h2>
+                    {% if co_presenters %}
+                        {% include "speakers/_proposal_co_presenters.html" with manage=True %}
+                    {% endif %}
+                    {% if co_presenter_places %}
+                        <p class="text-secondary small">
+                            {% trans "Presenting with someone? Give their name and email address. We write to them straight away, and they join the proposal once they accept. Save your changes on the Details tab first: sending an invitation reloads this page." %}
+                        </p>
+                        <form method="post"
+                              action="{% url 'speakers:proposal_co_presenter_invite' proposal.pk %}">
+                            {% csrf_token %}
+                            {% include "speakers/_co_presenter_row.html" with row=co_presenter_form %}
+                            <button class="btn btn-outline-primary" type="submit">
+                                {% trans "Send the invitation" %}
+                            </button>
+                        </form>
+                    {% elif co_presenter_limit %}
+                        <p class="text-secondary small">
+                            {% blocktranslate count counter=co_presenter_limit %}A proposal's speakers can invite {{ counter }} co-presenter, and you have. Ask the organizers if you need to add someone else.{% plural %}A proposal's speakers can invite {{ counter }} co-presenters, and you have. Ask the organizers if you need to add someone else.{% endblocktranslate %}
+                        </p>
+                    {% endif %}
+                </section>
+            </div>
+        </div>
+    {% else %}
+        {% include "speakers/_proposal_edit_form.html" %}
     {% endif %}
 {% endblock content %}

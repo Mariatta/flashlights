@@ -1,5 +1,6 @@
 /* The organizer's session page is split into tabs (templates/speakers/
- * session_detail.html). Links into the page (#checklist, #files, #add-file,
+ * session_detail.html), and so are the speaker's own session page and a
+ * proposal's edit page. Links into the page (#checklist, #files, #add-file,
  * #presenters, #details, ...) predate the tabs and are used by redirects,
  * the strip's tiles and the quick actions, so a hash that points inside a
  * hidden tab pane opens that pane first, then scrolls. Choosing a tab

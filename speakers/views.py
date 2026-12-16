@@ -4355,6 +4355,12 @@ class ProposalEditView(ProposalActionMixin, TemplateView):
         return redirect("speakers:my_proposals")
 
 
+def _co_presenters_tab(proposal):
+    """Back to the proposal's edit page, on its Co-presenters tab."""
+    edit = reverse("speakers:proposal_edit", args=[proposal.pk])
+    return redirect(f"{edit}#co-presenters")
+
+
 class ProposalCoPresenterInviteView(ProposalActionMixin, View):
     """A speaker on a proposal invites a co-presenter to it from its edit
     page: a name and an address, and the invitation goes out at once."""
@@ -4366,11 +4372,11 @@ class ProposalCoPresenterInviteView(ProposalActionMixin, View):
             messages.error(
                 request, "Give the co-presenter's name and a valid email address."
             )
-            return redirect("speakers:proposal_edit", pk=proposal.pk)
+            return _co_presenters_tab(proposal)
         reader = self.reader(proposal)
         if form.cleaned_data["email"] in own_addresses(request.user, reader):
             messages.error(request, "That is your own address.")
-            return redirect("speakers:proposal_edit", pk=proposal.pk)
+            return _co_presenters_tab(proposal)
         try:
             name_co_presenter(
                 proposal,
@@ -4383,7 +4389,7 @@ class ProposalCoPresenterInviteView(ProposalActionMixin, View):
             messages.error(request, str(exc))
         else:
             messages.success(request, "Invitation sent.")
-        return redirect("speakers:proposal_edit", pk=proposal.pk)
+        return _co_presenters_tab(proposal)
 
 
 class ProposalCoPresenterTakeBackView(ProposalActionMixin, View):
@@ -4400,7 +4406,7 @@ class ProposalCoPresenterTakeBackView(ProposalActionMixin, View):
             messages.error(request, str(exc))
         else:
             messages.success(request, "Invitation cancelled.")
-        return redirect("speakers:proposal_edit", pk=proposal.pk)
+        return _co_presenters_tab(proposal)
 
 
 class ProposalWithdrawView(ProposalActionMixin, View):
