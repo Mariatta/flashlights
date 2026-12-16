@@ -1392,6 +1392,14 @@ body > .container:has(> .landing-hero:last-child) {
     isolation: auto;
 }
 
+/* The strip clips what is outside a tab, so a focused tab's ring is drawn
+   inside it. */
+.nav-tabs .nav-link:focus-visible {
+    box-shadow: none;
+    outline: 2px solid var(--night-950);
+    outline-offset: -2px;
+}
+
 .nav-tabs .nav-link.active {
     font-weight: var(--weight-bold);
     border-color: var(--border-default);
