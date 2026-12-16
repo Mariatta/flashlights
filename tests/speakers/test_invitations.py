@@ -6,7 +6,7 @@ from allauth.account.models import EmailAddress
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser, User
 from django.contrib.sites.models import Site
-from django.core import mail
+from django.core import mail, signing
 from django.core.exceptions import ValidationError
 from django.template.loader import render_to_string
 from django.urls import reverse
@@ -182,7 +182,11 @@ class TestResolveInvitation:
 
     def test_signature_expiry(self, invitation, monkeypatch):
         send_invitation(invitation)
-        monkeypatch.setattr(Invitation, "TOKEN_MAX_AGE", timedelta(seconds=-1))
+        # The link was signed a day past its life ago: the signer's clock
+        # is held there, as the suite stamps signatures ahead of the clock.
+        signed_at = timezone.now() - Invitation.TOKEN_MAX_AGE - timedelta(days=1)
+        stamp = signing.b62_encode(int(signed_at.timestamp()))
+        monkeypatch.setattr(signing.TimestampSigner, "timestamp", lambda self: stamp)
         with pytest.raises(InvitationError, match="expired"):
             resolve_invitation(
                 signed_invitation_token(invitation), invitation.conference
