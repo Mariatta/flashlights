@@ -240,8 +240,8 @@ for community apps is marked **Breaking**.
   and also a full copy of the proposal. The copy now goes only to the
   proposer and the co-presenters who have accepted, and its subject for
   a co-presenter reads "You are a co-presenter on a proposal".
-- **My sessions and My proposals no longer list the same things, and
-  look the same.** My sessions lists a speaker's sessions on the
+- **My sessions and My proposals now list different things and look
+  the same.** My sessions lists a speaker's sessions on the
   program: accepted proposals and sessions the team added them to. A
   proposal that is waiting, withdrawn or not accepted is on My proposals
   only, and an accepted one there has a button to its session. Both

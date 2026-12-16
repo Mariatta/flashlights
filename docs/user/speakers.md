@@ -258,10 +258,11 @@ Once you are on the program, the **Speaking** menu opens your speaker area.
 - **My sessions:** your sessions on the program, which are your accepted
   proposals and any session the team added you to. A proposal that is
   waiting, withdrawn or not accepted is on **My proposals**, not here. This is
-  where you check and edit the title, summary and other details. Once your session is scheduled, the title, its web
-  address and your display name are locked, because they are on the schedule
-  by then. Ask your liaison if one needs to change. A session page has three
-  tabs: **Overview**, **Checklist** and, when the event records sessions,
+  where you check and edit the title, summary and other details. Once your
+  session is scheduled, the title, its web address and your display name are
+  locked, because they are on the schedule by then. Ask your liaison if one
+  needs to change. A session page has three tabs: **Overview**,
+  **Checklist** and, when the event records sessions,
   **Files**. If your session is pre-recorded, Files is where you upload your
   video; if the team records the event, it is where their recording of your
   session and what they share with you appear; see

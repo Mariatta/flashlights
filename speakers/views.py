@@ -1907,8 +1907,10 @@ class SpeakerSessionListView(LoginRequiredMixin, PresenterRequiredMixin, Templat
         context["conference"] = self.conference
         context["presenter"] = self.presenter
         context["session_links"] = links
+        # My proposals lists the active edition's, whichever edition these
+        # pages are showing, so the pointer to it asks about that one.
         context["has_proposals"] = (
-            Proposal.objects.filter(conference=self.conference)
+            Proposal.objects.filter(conference=Conference.get_active())
             .presented_by(self.request.user)
             .exists()
         )
@@ -3925,10 +3927,18 @@ class MyProposalsView(LoginRequiredMixin, ProposalsOpenMixin, TemplateView):
             .sendable_again_by(presenter)
             .values_list("pk", flat=True)
         )
+        # The session page opens only for someone on the session: the team
+        # may have taken a proposer off theirs after accepting it.
+        on_sessions = set(
+            SessionPresenter.objects.filter(
+                presenter__user=user, session__proposal__in=proposals
+            ).values_list("session_id", flat=True)
+        )
         for proposal in proposals:
             # The row says whose it is.
             proposal.sent_by_me = proposal.presenter.user_id == user.pk
             proposal.can_send_again = proposal.pk in sendable
+            proposal.reader_is_on_it = proposal.session_id in on_sessions
         context.update(
             {
                 "conference": self.conference,

@@ -23,7 +23,9 @@ view picks, and it brings the rail with it.
             {% trans "My proposals" %}
         </h1>
         {% if open_for_proposals %}
-            <a class="btn btn-sm btn-primary" href="{% url 'speakers:propose' %}">{% trans "Propose another" %}</a>
+            <a class="btn btn-sm btn-primary" href="{% url 'speakers:propose' %}">
+                <i class="icon-send"></i> {% trans "Propose another session" %}
+            </a>
         {% endif %}
     </div>
     {% include "speakers/_waiting_invitations.html" %}
@@ -89,10 +91,12 @@ view picks, and it brings the rail with it.
                                        href="{% url 'speakers:proposal_withdraw' proposal.pk %}">{% trans "Withdraw" %}</a>
                                 {% endif %}
                             {% elif proposal.decision == "APPROVED" %}
-                                {% if proposal.sent_by_me or on_the_program %}
-                                    {# The session page opens once someone is on the program. #}
-                                    <a class="btn btn-sm btn-outline-primary"
-                                       href="{% url 'speakers:my_session_detail' proposal.session.slug %}">{% trans "Go to the session" %}</a>
+                                {% if proposal.reader_is_on_it %}
+                                    {% if proposal.sent_by_me or on_the_program %}
+                                        {# The session page opens for someone on the session, once they are on the program. #}
+                                        <a class="btn btn-sm btn-outline-primary"
+                                           href="{% url 'speakers:my_session_detail' proposal.session.slug %}">{% trans "Go to the session" %}</a>
+                                    {% endif %}
                                 {% endif %}
                             {% endif %}
                         </div>

@@ -611,7 +611,7 @@ class TestWhereProposalsLive:
         assert "The asked-for one" not in content
         assert "Waiting for an answer" not in content
         # The page says where the proposal is.
-        assert reverse("speakers:my_proposals") in content
+        assert "What you proposed" in content
         proposals = client.get(reverse("speakers:my_proposals")).content.decode()
         assert "The asked-for one" in proposals
         dashboard = client.get(reverse("speakers:my_dashboard")).content.decode()
@@ -1392,6 +1392,13 @@ class TestTheProposalPage:
         content = client.get(listing).content.decode()
         assert '<div class="card mb-3">' in content
         assert "list-group-item" not in content
+        # The same button as on My sessions.
+        propose = re.escape(reverse("speakers:propose"))
+        assert re.search(
+            rf'<a class="btn btn-sm btn-primary" href="{propose}">\s*'
+            r'<i class="icon-send"></i> Propose another session',
+            content,
+        )
         assert content.count(f'href="{proposal_url(proposal)}"') == 2
         assert session_page not in content
         sessions = client.get(reverse("speakers:my_sessions")).content.decode()
@@ -1401,6 +1408,18 @@ class TestTheProposalPage:
         assert f'href="{session_page}">Go to the session</a>' in content
         sessions = client.get(reverse("speakers:my_sessions")).content.decode()
         assert proposal.session.title in sessions
+
+    def test_a_proposer_taken_off_the_session_is_not_sent_to_it(self, client, speaker):
+        """The team can take the proposer off an accepted session. Its page
+        would refuse them, so the list does not offer it."""
+        user, _, proposal = speaker
+        approve_proposal(proposal)
+        # Still on the program through their other session.
+        proposal.session.session_presenters.filter(presenter__user=user).delete()
+        client.force_login(user)
+        content = client.get(reverse("speakers:my_proposals")).content.decode()
+        assert proposal.session.title in content
+        assert "Go to the session" not in content
 
     @pytest.mark.parametrize("page", ["my_dashboard"])
     def test_the_speaker_pages_link_to_the_proposal_itself(self, client, speaker, page):
