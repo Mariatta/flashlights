@@ -851,6 +851,8 @@ class TestTheEditPage:
         assert re.search(r"<button[^>]*>\s*Save\s*</button>", details)
         # A link to #co-presenters opens the second tab.
         assert "js/session-tabs" in content
+        assert 'id="session-tabs"' in content
+        assert 'data-anchor="co-presenters"' in content
         assert 'id="co-presenters"' in others
 
     def test_taking_one_back_returns_to_the_co_presenters_tab(
@@ -917,6 +919,10 @@ class TestTheEditPage:
                 follow=True,
             )
             assert "That is your own address." in response.content.decode()
+            # A refusal comes back to the tab the form is on.
+            assert response.redirect_chain[-1][0] == url("edit", proposal) + (
+                "#co-presenters"
+            )
         assert not Invitation.objects.filter(session=proposal.session).exists()
         assert proposal.session.session_presenters.count() == 1
 
@@ -926,6 +932,9 @@ class TestTheEditPage:
             url("co_presenter_invite", proposal), {"with-name": "Bea"}, follow=True
         )
         assert "name and a valid email address" in response.content.decode()
+        assert response.redirect_chain[-1][0] == url("edit", proposal) + (
+            "#co-presenters"
+        )
         assert not Invitation.objects.exists()
 
     def test_a_refusal_is_said_on_the_page(self, client, proposal, ada):
