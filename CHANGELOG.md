@@ -46,8 +46,8 @@ for community apps is marked **Breaking**.
   a withdrawn proposal "withdrawn", a proposal nobody has answered
   "waiting for an answer" and a cancelled session "cancelled", and
   leaves out a proposal that was not accepted. The speaker's dashboard
-  and My sessions use the same words, so a withdrawn proposal reads
-  "Withdrawn" there instead of "Waiting for an answer".
+  uses the same words, so a withdrawn proposal reads "Withdrawn" there
+  instead of "Waiting for an answer".
 - **Speaker emails no longer use em dashes.** The session lines in the
   checklist reminder, the todo list notice and the "added to a session"
   email put a colon before the status. The checklist lines separate
@@ -229,7 +229,7 @@ for community apps is marked **Breaking**.
   their home page and on My proposals, with Accept and Decline. An
   expired one says to ask the organizers to send it again. The note on
   a proposal that opens once you accept, and its row on the speaker
-  dashboard and My sessions, point at the invitation.
+  dashboard, point at the invitation.
 - **Declining an invitation sends two short emails.** Whoever sent the
   invitation gets an email saying it was declined: the speaker who
   named a co-presenter, or the organizer who invited. The person who

@@ -1467,6 +1467,32 @@ class TestTheProposalPage:
         assert "The only one" in content
         assert "Go to the session" not in content
 
+    @pytest.mark.parametrize("page", ["my_proposals", "my_sessions"])
+    def test_the_lists_cost_no_query_per_row(self, client, conference, speaker, page):
+        """One more proposal, waiting or accepted, costs neither list a
+        query: My proposals gains a card either way, My sessions one for
+        the accepted."""
+        user, _, proposal = speaker
+        approve_proposal(proposal)
+        client.force_login(user)
+        url = reverse(f"speakers:{page}")
+
+        def count():
+            with CaptureQueriesContext(connection) as context:
+                client.get(url)
+            return len(context)
+
+        before = count()
+        for n in range(4):
+            session = make_session(conference, title=f"Another {n}")
+            add_presenter(session, proposal.presenter)
+            another = submit_proposal(proposal.presenter, session)
+            if n % 2:
+                approve_proposal(another)
+        content = client.get(url).content.decode()
+        assert "Another 3" in content
+        assert count() == before
+
     def test_the_speaker_pages_link_to_the_proposal_itself(self, client, speaker):
         """The title and the button both go to the proposal's own page; a
         proposal has no checklist or session page to send them to."""

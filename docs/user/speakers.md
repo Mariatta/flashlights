@@ -276,7 +276,8 @@ Once you are on the program, the **Speaking** menu opens your speaker area.
   answer, and withdraw from it. Until you accept, and after you withdraw
   from it while it is still waiting, the
   proposal is not on this list, and a link to it brings you back here with a
-  note saying why. An invitation you have not answered yet is at the top of
+  note saying why. It is not on **My sessions** either: your dashboard is
+  where it is still named. An invitation you have not answered yet is at the top of
   this page, where you can accept or decline it.
 - **Speaker guide:** the guide for your kind of session. Open it, then tick the
   "I have read" box at the end when you have. If you have more than one kind of
