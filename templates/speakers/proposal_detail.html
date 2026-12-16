@@ -138,7 +138,7 @@ becomes read the same way.
                         aria-controls="tab-co-presenters"
                         aria-selected="false">
                     {% trans "Co-presenters" %}
-                    <span class="badge">{{ co_presenters|length }}</span>
+                    <span class="badge text-bg-light border ms-1">{{ co_presenters|length }}</span>
                 </button>
             </li>
         {% endif %}
@@ -200,12 +200,6 @@ becomes read the same way.
                             {% trans "Details" %}
                         </div>
                         <div class="card-body small">
-                            <div>
-                                <strong>{% trans "Type" %}:</strong> {{ session.kind.name }}
-                            </div>
-                            <div>
-                                <strong>{% trans "Length" %}:</strong> {{ session.duration_minutes }} {% trans "min" %}
-                            </div>
                             {% if session.level %}
                                 <div>
                                     <strong>{% trans "Level" %}:</strong> {{ session.get_level_display }}

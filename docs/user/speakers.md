@@ -100,7 +100,7 @@ volunteered with us in a previous year.
       read the answer: the organizers only, the organizers and the people
       reviewing proposals, or everyone once the program is public. Whichever
       it is, anyone presenting the session with you reads it too, on the
-      answers tab of the proposal's page.
+      **Answers** tab of the proposal's page.
 5. Choose **Send the proposal**.
 6. You land on **My proposals**, where your proposal shows as **Pending
    review**. From there you can **Edit** it or **Withdraw** it while nobody has

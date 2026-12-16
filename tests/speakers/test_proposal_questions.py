@@ -18,6 +18,7 @@ from speakers.models import (
     Proposal,
     ProposalAnswer,
     ProposalQuestion,
+    Session,
     SpeakerSettings,
     unasked_session_fields,
 )
@@ -691,6 +692,16 @@ class TestBuiltInFields:
         assert session.language != "fr"
         url = reverse("speakers:proposal_edit", args=[Proposal.objects.get().pk])
         assert 'name="session-language"' not in client.get(url).content.decode()
+        # The proposal's page prints the level and the language in its
+        # details, and the language only while the edition asks for it.
+        Session.objects.filter(pk=session.pk).update(language="pt-br", level="ALL")
+        page = reverse("speakers:proposal_detail", args=[Proposal.objects.get().pk])
+        content = client.get(page).content.decode()
+        assert "<strong>Level:</strong>" in content
+        assert "<strong>Language:</strong>" not in content and "pt-br" not in content
+        SpeakerSettings.objects.filter(conference=conference).update(asks_language=True)
+        content = client.get(page).content.decode()
+        assert "<strong>Language:</strong> pt-br" in content
 
     def test_the_session_forms_and_pages_follow(
         self, client, conference, enabled, organizer
