@@ -285,10 +285,11 @@ for community apps is marked **Breaking**.
   team address they get the emails that go to whoever manages the
   program. Making the program public, checklist templates, guides, and
   session files beyond downloading those of the speakers they look
-  after stay with the Program and Recordings teams. On upgrade, a
-  migration adds the two permissions to every team whose set is still
-  exactly what the preset gave before; a team you have edited is left
-  alone, and its set can be changed on the team's edit form.
+  after stay with the Program and Recordings teams. **A team that
+  already exists is not changed by the upgrade**, because a team copies
+  its set from the preset when it is made: to give your liaisons the
+  same, open the team's edit form and tick "Manage the program" and
+  "See every session and presenter".
 
 ## 0.5.1 (2026-11-11)
 
