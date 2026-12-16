@@ -1121,8 +1121,8 @@ class Session(TimestampedModel):
                 fields=["conference", "slug"], name="speakers_session_slug_per_edition"
             )
         ]
-        # Design §7.1: running the program is a capability of the Program
-        # and Speaker liaisons teams, reading it belongs to more people;
+        # Running the program is a capability of the Program and Speaker
+        # liaisons teams, reading it belongs to more people;
         # a liaison who holds neither stays scoped through
         # Presenter.liaison.
         permissions = [
