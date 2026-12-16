@@ -424,25 +424,30 @@ def _note_identity_change(request, form, fields, action):
     )
 
 
-class SessionScopedMixin(LoginRequiredMixin, SpeakerStaffRequiredMixin):
-    """Detail/edit views over the sessions this user may see. Sessions are
-    addressed by slug (unique per edition), never by number."""
+class SessionDetailView(LoginRequiredMixin, SpeakerStaffRequiredMixin, DetailView):
+    """A session's page, for the sessions this user may see. Sessions are
+    addressed by slug (unique per edition), never by number.
+
+    Whoever may open the proposals list may also read the page of a
+    proposal on it: a liaison who looks after someone else, or a reviewer
+    who reads nothing else of the program. Every action on the page keeps
+    its own gate."""
 
     model = Session
     slug_field = "slug"
     slug_url_kwarg = "slug"
+    template_name = "speakers/session_detail.html"
+    context_object_name = "session"
+
+    def test_func(self):
+        return super().test_func() or can_review_proposals(self.request.user)
 
     def get_queryset(self):
         return (
             Session.objects.for_conference(self.conference)
-            .visible_to(self.request.user)
+            .readable_from_proposals(self.request.user)
             .with_listing_data()
         )
-
-
-class SessionDetailView(SessionScopedMixin, DetailView):
-    template_name = "speakers/session_detail.html"
-    context_object_name = "session"
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)

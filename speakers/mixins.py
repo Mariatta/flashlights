@@ -79,7 +79,8 @@ class SessionVideoRequiredMixin(SpeakerModuleRequiredMixin, UserPassesTestMixin)
 class ProposalReviewRequiredMixin(SpeakerModuleRequiredMixin, UserPassesTestMixin):
     """The proposal queue: program readers and liaisons read it, and a
     reviewer (``speakers.review_proposal``) who reads nothing else of the
-    program may open it too."""
+    program may open it too. The same people may open the page of a
+    proposal on it (``SessionDetailView``)."""
 
     def test_func(self):
         user = self.request.user

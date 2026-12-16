@@ -87,6 +87,35 @@ class TestProposalReviewers:
         queue = client.get(reverse("speakers:proposal_queue"))
         assert queue.status_code == 200 and not queue.context["can_decide"]
 
+    def test_whoever_reads_the_queue_opens_a_proposal_s_page(
+        self, client, conference, enabled
+    ):
+        """The list has titles and names only: a liaison who looks after
+        someone else, and a reviewer who reads nothing else of the
+        program, read the proposal on its page. Nothing else opens."""
+        liaison = account("lia", "Speaker liaisons")
+        make_presenter(conference, display_name="Theirs", liaison=liaison)
+        reviewer = holding("ron", "review_proposal")
+        presenter = make_presenter(conference, display_name="Ada")
+        proposed = make_session(conference, title="Engines", summary_md="All of it.")
+        add_presenter(proposed, presenter)
+        proposal = make_proposal(proposed, presenter)
+        ordinary = make_session(conference, title="Not a proposal")
+        for user in (liaison, reviewer):
+            client.force_login(user)
+            assert client.get(reverse("speakers:proposal_queue")).status_code == 200
+            page = client.get(proposed.get_absolute_url())
+            assert page.status_code == 200 and "All of it." in page.content.decode()
+            assert client.get(ordinary.get_absolute_url()).status_code == 404
+            edit = reverse("speakers:session_edit", args=[proposed.slug])
+            assert client.get(edit).status_code in (403, 404)
+        # A withdrawn proposal has no link on the list, and no way in.
+        proposal.decision = ProposalDecision.WITHDRAWN
+        proposal.save()
+        for user in (liaison, reviewer):
+            client.force_login(user)
+            assert client.get(proposed.get_absolute_url()).status_code == 404
+
 
 @pytest.mark.django_db
 class TestPublishing:

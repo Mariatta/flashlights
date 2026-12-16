@@ -593,7 +593,12 @@ sees only their own presenters; the proposal queue shows them the whole
 edition's. Someone proposing for the first time has no liaison, so scoping
 by one would leave a liaison staring at an empty queue while proposals
 waited. Deciding stays organizer-only (`can_decide`), so what a liaison has
-is a reading of the program's inbox.
+is a reading of the program's inbox. The list shows titles and names only,
+so whoever may open it may also open the page of a proposal on it
+(`SessionQuerySet.readable_from_proposals`): a liaison who looks after
+someone else, and a reviewer who holds `review_proposal` without reading
+the program. A withdrawn proposal has no link and opens for nobody new.
+Every action on that page keeps its own gate.
 
 ### Items nobody can start yet (readiness)
 

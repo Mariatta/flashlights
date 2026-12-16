@@ -20,6 +20,17 @@ class SessionQuerySet(models.QuerySet):
             return self
         return self.filter(session_presenters__presenter__liaison=user).distinct()
 
+    def readable_from_proposals(self, user):
+        """What ``visible_to`` gives, and every session whose proposal the
+        organizers' proposals list links to: whoever reads that list may
+        open the page with the whole proposal on it. A withdrawn proposal
+        has no link there and opens for nobody new."""
+        return self.filter(
+            models.Q(pk__in=self.visible_to(user).values("pk"))
+            | models.Q(proposal__isnull=False)
+            & ~models.Q(proposal__decision=ProposalDecision.WITHDRAWN)
+        )
+
     def with_video_status(self):
         """Annotate the newest READY raw and processed video of each session
         (version, and the raw one's length), for the list's Videos column."""
