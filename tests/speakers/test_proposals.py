@@ -1421,6 +1421,8 @@ class TestTheProposalPage:
         content = client.get(reverse("speakers:my_proposals")).content.decode()
         assert proposal.session.title in content
         assert "Go to the session" not in content
+        own = client.get(proposal_url(proposal)).content.decode()
+        assert "Accepted." in own and "Go to the session page" not in own
 
     def test_the_session_button_waits_for_the_speaker_pages_to_show_its_edition(
         self, client, conference, speaker
@@ -1439,6 +1441,8 @@ class TestTheProposalPage:
         )
         client.force_login(user)
         assert session_page in client.get(MINE).content.decode()
+        own = client.get(proposal_url(proposal)).content.decode()
+        assert f'href="{session_page}">Go to the session page</a>' in own
         session = client.session
         session[SESSION_KEY] = upcoming.pk
         session.save()
@@ -1446,6 +1450,9 @@ class TestTheProposalPage:
         content = client.get(MINE).content.decode()
         assert proposal.session.title in content
         assert "Go to the session" not in content
+        # The proposal's own page does not offer it either.
+        own = client.get(proposal_url(proposal)).content.decode()
+        assert "Accepted." in own and "Go to the session page" not in own
 
     def test_a_proposer_not_on_the_program_is_not_sent_to_the_session(
         self, client, conference, enabled
@@ -1466,6 +1473,8 @@ class TestTheProposalPage:
         content = client.get(MINE).content.decode()
         assert "The only one" in content
         assert "Go to the session" not in content
+        own = client.get(proposal_url(proposal)).content.decode()
+        assert "Accepted." in own and "Go to the session page" not in own
 
     @pytest.mark.parametrize("page", ["my_proposals", "my_sessions"])
     def test_the_lists_cost_no_query_per_row(self, client, conference, speaker, page):

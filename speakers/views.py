@@ -3903,6 +3903,15 @@ def _proposals_shell(presenter):
     return {"on_the_program": on_the_program, "shell": shell}
 
 
+def _speaker_pages_show(request, conference):
+    """Whether this person's speaker pages are showing ``conference``: they
+    are on its program, and are not planning a newer edition they are also
+    on. A session's page looks the session up in the edition those pages
+    show, so a link to it is offered only then."""
+    shown = speaker_edition(request.user, working_edition(request), request)
+    return shown is not None and shown.pk == conference.pk
+
+
 class MyProposalsView(LoginRequiredMixin, ProposalsOpenMixin, TemplateView):
     """What this person has proposed or co-presents, and what came of it."""
 
@@ -3936,10 +3945,8 @@ class MyProposalsView(LoginRequiredMixin, ProposalsOpenMixin, TemplateView):
         )
         # And it looks the session up in the edition the speaker pages are
         # showing, which is a newer one for someone planning theirs there.
-        if on_sessions:
-            shown = speaker_edition(user, working_edition(self.request), self.request)
-            if shown != self.conference:
-                on_sessions = set()
+        if on_sessions and not _speaker_pages_show(self.request, self.conference):
+            on_sessions = set()
         for proposal in proposals:
             # The row says whose it is.
             proposal.sent_by_me = proposal.presenter.user_id == user.pk
@@ -4072,6 +4079,13 @@ class ProposalDetailView(ProposalActionMixin, TemplateView):
                 "conference": self.conference,
                 "proposal": proposal,
                 "is_proposer": is_proposer,
+                # Offered to someone on the session, while their speaker
+                # pages show its edition.
+                "session_page_opens": proposal.decision == ProposalDecision.APPROVED
+                and session.session_presenters.filter(
+                    presenter__user=self.request.user
+                ).exists()
+                and _speaker_pages_show(self.request, self.conference),
                 "can_send_again": Proposal.objects.filter(pk=proposal.pk)
                 .sendable_again_by(reader)
                 .exists(),

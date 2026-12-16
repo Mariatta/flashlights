@@ -74,8 +74,8 @@ A co-presenter (``is_proposer`` false) has the same actions.
     {% elif proposal.decision == "APPROVED" %}
         <p class="small">
             {% trans "Accepted." %}
-            {% if is_proposer or on_the_program %}
-                {# The session page opens once someone is on the program. #}
+            {% if session_page_opens %}
+                {# For someone on the session, while the speaker pages show its edition. #}
                 <a href="{% url 'speakers:my_session_detail' session.slug %}">{% trans "Go to the session page" %}</a>
             {% endif %}
         </p>
