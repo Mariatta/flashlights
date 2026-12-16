@@ -11,10 +11,11 @@ def test_two_signatures_of_one_value_differ():
 
 
 def test_a_signed_value_still_reads_back():
-    for _ in range(3):
+    for _ in range(4):
         token = signing.dumps({"i": 1}, salt="a")
-    # The third of this test, so stamped ahead of the clock: it reads
-    # back, and is not expired however short its life.
+    # The fourth of this test, so stamped three seconds ahead of the
+    # clock: it reads back, and is not expired however short its life,
+    # even when a second ticks over before it is read.
     assert signing.loads(token, salt="a") == {"i": 1}
     assert signing.loads(token, salt="a", max_age=1) == {"i": 1}
     assert signing.loads(token, salt="a", max_age=-1) == {"i": 1}
