@@ -9,6 +9,7 @@ from django.core import mail
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import timezone
 
 from common.markdown_emails import MarkdownEmailRenderer, text_keeping_verbatim
 from common.send_emails import send_email
@@ -52,7 +53,7 @@ def receipts():
         m
         for m in mail.outbox
         if "We have your proposal" in m.subject
-        or "You were invited as a co-presenter" in m.subject
+        or "You are a co-presenter on a proposal" in m.subject
     ]
 
 
@@ -180,7 +181,7 @@ class TestWhoGetsIt:
         # Robin comes first in the session's own order, so the copies'
         # "proposer first" cannot pass by following that order alone.
         proposal.session.session_presenters.update(order=1)
-        add_presenter(proposal.session, other, order=0)
+        add_presenter(proposal.session, other, order=0, agreed_at=timezone.now())
         handle = ask(conference, "Handle", about=QuestionAbout.SPEAKER)
         ProposalAnswer.objects.create(
             question=handle, presenter=proposal.presenter, value="@sam"
@@ -192,7 +193,7 @@ class TestWhoGetsIt:
         assert mine.to == ["sam@example.com"]
         assert theirs.to == [other.email]
         assert mine.subject.endswith("We have your proposal: Testing")
-        assert theirs.subject.endswith("You were invited as a co-presenter: Testing")
+        assert theirs.subject.endswith("You are a co-presenter on a proposal: Testing")
         assert "What testing is for." in theirs.body
         # Both copies name everyone on the session, the proposer first.
         assert "Presenters: Sam, Robin" in mine.body
@@ -201,7 +202,7 @@ class TestWhoGetsIt:
         assert MINE in mine.body
         assert MINE not in theirs.body
         assert (
-            f"You were invited as a co-presenter in this proposal for "
+            f"You are a co-presenter on this proposal for "
             f"{proposal.conference.name}. Here is a copy of what was sent."
             in " ".join(theirs.body.split())
         )
@@ -212,6 +213,32 @@ class TestWhoGetsIt:
         # Each copy carries the recipient's own speaker answers only.
         assert "@sam" in mine.body and "@robin" not in mine.body
         assert "@robin" in theirs.body and "@sam" not in theirs.body
+
+    def test_someone_who_has_not_accepted_gets_no_copy(
+        self, conference, enabled, stranger
+    ):
+        """They have the invitation email, with its link to say yes or no.
+        A copy of the proposal is for the people on it."""
+        proposal = proposed(conference, stranger)
+        invited = make_presenter(conference, display_name="Robin")
+        add_presenter(proposal.session, invited)
+        mail.outbox.clear()
+        assert send_proposal_received_email(proposal) == 1
+        (mine,) = receipts()
+        assert mine.to == ["sam@example.com"]
+        assert invited.email not in [to for m in mail.outbox for to in m.to]
+        # The proposer's copy still shows who they named.
+        assert "Presenters: Sam, Robin" in mine.body
+
+    def test_a_co_presenter_confirmed_on_it_gets_a_copy(
+        self, conference, enabled, stranger
+    ):
+        proposal = proposed(conference, stranger)
+        other = make_presenter(conference, display_name="Robin")
+        add_presenter(proposal.session, other, confirmed=True)
+        mail.outbox.clear()
+        assert send_proposal_received_email(proposal) == 2
+        assert [m.to for m in receipts()] == [["sam@example.com"], [other.email]]
 
     def test_editing_a_submitted_proposal_sends_nothing(
         self, client, conference, enabled, stranger
@@ -252,7 +279,7 @@ class TestWhoGetsIt:
 
         def queries_outside_the_emails():
             other = make_presenter(conference, display_name="Robin")
-            add_presenter(proposal.session, other)
+            add_presenter(proposal.session, other, agreed_at=timezone.now())
             ProposalAnswer.objects.create(question=handle, presenter=other, value="@r")
             inside.clear()
             with CaptureQueriesContext(connection) as captured:

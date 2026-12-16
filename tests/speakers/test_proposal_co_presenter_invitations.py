@@ -585,6 +585,11 @@ class TestTheProposalForm:
             "cy@example.com",
         ]
         assert "by Sam Newcomer." in to_them[0].body
+        # The invitation is the only email they get. The copy of the
+        # proposal goes to the people on it, and they have not said yes.
+        assert any("We have your proposal" in m.subject for m in mail.outbox)
+        for address in ("bea@example.com", "cy@example.com"):
+            assert len([m for m in mail.outbox if m.to == [address]]) == 1
         # They show as invited on the proposal's page.
         content = client.get(url("detail", proposal)).content.decode()
         assert "Co-presenters" in content and "Invited" in content
