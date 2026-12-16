@@ -11,7 +11,8 @@ several sessions stays readable.
     {% if row.record.session_links %}
         <tr class="presenter-sessions">
             <td colspan="{{ table.columns|length }}">
-                <ul class="list-unstyled mb-0">
+                {% blocktranslate asvar sessions_label with name=row.record.display_name %}Sessions of {{ name }}{% endblocktranslate %}
+                <ul class="list-unstyled mb-0" aria-label="{{ sessions_label }}">
                     {% for link in row.record.session_links %}
                         <li class="d-flex flex-wrap align-items-center gap-2">
                             <a href="{{ link.session.get_absolute_url }}">{{ link.session.title }}</a>

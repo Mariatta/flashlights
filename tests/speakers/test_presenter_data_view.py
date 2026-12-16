@@ -131,6 +131,9 @@ class TestDataView:
         ada = rows[0][1]
         assert re.search(r"<a [^>]+>Django 101</a>", ada)
         assert "Moderator" in ada and "Panel" in ada
+        assert people["panel"].get_status_display() in ada
+        # The list says whose sessions these are, for a screen reader.
+        assert 'aria-label="Sessions of Ada"' in ada
         assert ada.count("<li") == 1
         # A second session is a second line of the same row.
         add_presenter(make_session(conference, title="Zen of tests"), people["ada"])

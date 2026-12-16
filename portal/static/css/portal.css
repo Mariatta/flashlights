@@ -538,7 +538,7 @@ a.card:hover {
 
 /* The presenters list: a presenter's sessions are a row under their own,
    tinted and indented, with no rule between the two so they read as one. */
-.presenter-table tr:has(+ .presenter-sessions) > td {
+.presenter-table tr:has(+ .presenter-sessions) {
     border-bottom-color: transparent;
 }
 
