@@ -319,11 +319,17 @@ class WaitingProposalTable(tables.Table):
     title = tables.TemplateColumn(
         template_code=queue_cell("_title.html"),
         accessor="session__title",
+        order_by="title_key",
     )
-    kind = tables.Column(accessor="session__kind__name", verbose_name="Type")
+    kind = tables.Column(
+        accessor="session__kind__name",
+        order_by="session__kind__sort_order",
+        verbose_name="Type",
+    )
     proposer = tables.TemplateColumn(
         template_code=queue_cell("_proposer.html"),
         accessor="presenter__display_name",
+        order_by="proposer_key",
         verbose_name="Proposed by",
     )
     submitted_at = tables.DateColumn(format="j M Y", verbose_name="Sent")
@@ -340,10 +346,16 @@ class WaitingProposalTable(tables.Table):
 class AnsweredProposalTable(tables.Table):
     """Proposals with an answer, kept as the record."""
 
-    title = tables.Column(accessor="session__title")
-    kind = tables.Column(accessor="session__kind__name", verbose_name="Type")
+    title = tables.Column(accessor="session__title", order_by="title_key")
+    kind = tables.Column(
+        accessor="session__kind__name",
+        order_by="session__kind__sort_order",
+        verbose_name="Type",
+    )
     proposer = tables.Column(
-        accessor="presenter__display_name", verbose_name="Proposed by"
+        accessor="presenter__display_name",
+        order_by="proposer_key",
+        verbose_name="Proposed by",
     )
     decision = tables.TemplateColumn(
         template_code=queue_cell("_decision.html"),
@@ -371,9 +383,12 @@ class WithdrawnProposalTable(tables.Table):
     title = tables.TemplateColumn(
         template_code=queue_cell("_withdrawn_title.html"),
         accessor="session__title",
+        order_by="title_key",
     )
     proposer = tables.Column(
-        accessor="presenter__display_name", verbose_name="Proposed by"
+        accessor="presenter__display_name",
+        order_by="proposer_key",
+        verbose_name="Proposed by",
     )
     decided_at = tables.TemplateColumn(
         template_code=queue_cell("_withdrawn_at.html"),

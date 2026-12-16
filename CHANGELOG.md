@@ -271,8 +271,8 @@ for community apps is marked **Breaking**.
   and the downloads are unchanged.
 - **The organizers' Proposals page is three sortable tables.**
   Waiting, answered and withdrawn proposals were lists; they are now
-  tables like the Sessions list, each sorted on its own by title,
-  type, who proposed it or its date. A waiting proposal's summary,
+  tables like the Sessions list, each sorted on its own by its
+  headings. A waiting proposal's summary,
   answers and any withdrawal note stay under its title, and Approve
   and Not this time are in its last column.
 

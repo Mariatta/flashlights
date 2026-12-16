@@ -4639,6 +4639,12 @@ class ProposalQueueView(LoginRequiredMixin, ProposalReviewRequiredMixin, Templat
         can_decide = can_review_proposals(self.request.user)
         pending = [p for p in proposals if p.is_pending]
         answered = [p for p in proposals if not p.is_pending]
+        # The tables sort these rows in Python, where capitals would come
+        # before every lowercase letter: give them keys that ignore case,
+        # as the database does for the sessions list.
+        for proposal in (*pending, *answered, *withdrawn):
+            proposal.title_key = proposal.session.title.casefold()
+            proposal.proposer_key = proposal.presenter.display_name.casefold()
         # Three tables on one page: each sorts on its own, by its prefix.
         tables = {
             "waiting_table": WaitingProposalTable(

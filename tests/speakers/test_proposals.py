@@ -942,7 +942,8 @@ class TestDeciding:
     ):
         """Waiting, answered and withdrawn are tables like the sessions
         list, and sorting one leaves the other two as they were."""
-        for title, name in (("Bees", "Zed"), ("Ants", "Yan"), ("Cats", "Xia")):
+        # A lowercase title and name sort among the others, not after them.
+        for title, name in (("Bees", "Zed"), ("ants", "yan"), ("Cats", "Xia")):
             presenter = make_presenter(conference, display_name=name)
             session = make_session(conference, title=title)
             add_presenter(session, presenter)
@@ -965,13 +966,13 @@ class TestDeciding:
         assert 'href="?waiting-sort=title"' in content
         assert 'href="?answered-sort=title"' in content
         assert titles("waiting_table", **{"waiting-sort": "title"}) == [
-            "Ants",
+            "ants",
             "Bees",
             "Cats",
         ]
         assert titles("waiting_table", **{"waiting-sort": "-proposer"}) == [
             "Bees",
-            "Ants",
+            "ants",
             "Cats",
         ]
         unsorted = titles("answered_table")
@@ -1037,6 +1038,28 @@ class TestDeciding:
         response = client.get(QUEUE)
         assert not response.context["withdrawn"]
         assert "Last year's second thoughts" not in response.content.decode()
+
+    def test_answered_rows_cost_no_query_each(
+        self, client, conference, enabled, organizer
+    ):
+        presenter = make_presenter(conference)
+
+        def answer_one(n):
+            session = make_session(conference, title=f"Answered {n}")
+            add_presenter(session, presenter)
+            reject_proposal(submit_proposal(presenter, session), actor=organizer)
+
+        def count():
+            with CaptureQueriesContext(connection) as context:
+                client.get(QUEUE)
+            return len(context)
+
+        client.force_login(organizer)
+        answer_one(0)
+        before = count()
+        for n in range(1, 4):
+            answer_one(n)
+        assert count() == before
 
     def test_withdrawn_rows_cost_no_query_each(
         self, client, conference, enabled, organizer
