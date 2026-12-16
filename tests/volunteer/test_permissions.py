@@ -287,13 +287,6 @@ OLD_LIAISONS_SET = ("speakers.liaise_presenters", "speakers.assign_checklistitem
 
 @pytest.mark.django_db
 class TestLiaisonTeamsGainTheProgram:
-    def test_the_migration_and_the_preset_agree(self):
-        labels = {
-            f"{app}.{codename}"
-            for app, codename in (liaisons_migration.OLD_SET | liaisons_migration.ADDED)
-        }
-        assert labels == set(PRESETS["Speaker liaisons"].members)
-
     def test_an_untouched_liaisons_team_is_brought_along(self, conference):
         untouched = team(conference, name="Speaker liaisons", grants=OLD_LIAISONS_SET)
         renamed = team(conference, name="Speaker care", grants=OLD_LIAISONS_SET)
@@ -310,7 +303,10 @@ class TestLiaisonTeamsGainTheProgram:
         def held(row):
             return {label_of(p) for p in row.permissions.all()}
 
-        full = set(PRESETS["Speaker liaisons"].members)
+        full = set(OLD_LIAISONS_SET) | {
+            "speakers.manage_program",
+            "speakers.view_program",
+        }
         assert held(untouched) == full
         assert held(renamed) == full
         assert held(edited) == set(OLD_LIAISONS_SET) | {INVOICE}

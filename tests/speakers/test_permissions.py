@@ -7,6 +7,7 @@ from django.contrib.auth.models import User
 from django.urls import reverse
 
 from speakers.constants import SessionStatus
+from speakers.emails import organizer_recipients
 from tests.grants import LIAISE_ONLY, on_team
 
 from .factories import make_presenter, make_proposal, make_session, make_settings
@@ -128,6 +129,20 @@ class TestSpeakerLiaisonsMember:
         # Publishing, templates, guides and settings stay with other teams.
         for url in (TEMPLATES, HANDBOOK, TYPES, reverse("speakers:program_publishing")):
             assert client.get(url).status_code == 403, url
+
+    def test_gets_the_emails_that_go_to_whoever_manages_the_program(
+        self, join_team, enabled
+    ):
+        join_team(
+            User.objects.create_user(username="lena", email="lena@x.org"),
+            "Speaker liaisons",
+        )
+        on_team(
+            User.objects.create_user(username="lou", email="lou@x.org"),
+            "Liaising only",
+            grants=LIAISE_ONLY,
+        )
+        assert organizer_recipients() == ["lena@x.org"]
 
     def test_liaising_without_the_program_opens_only_the_tasks_page(
         self, client, conference, enabled

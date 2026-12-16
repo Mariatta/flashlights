@@ -1122,8 +1122,9 @@ class Session(TimestampedModel):
             )
         ]
         # Design §7.1: running the program is a capability of the Program
-        # team, reading it belongs to more people; liaisons stay scoped
-        # through Presenter.liaison.
+        # and Speaker liaisons teams, reading it belongs to more people;
+        # a liaison who holds neither stays scoped through
+        # Presenter.liaison.
         permissions = [
             ("manage_program", "Can manage the program"),
             ("view_program", "Can view every session and presenter"),
