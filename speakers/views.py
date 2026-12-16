@@ -642,7 +642,8 @@ class SessionDetailView(LoginRequiredMixin, SpeakerStaffRequiredMixin, DetailVie
 
 
 class SessionUpdateView(LoginRequiredMixin, SpeakerOrganizerRequiredMixin, UpdateView):
-    """Organizers only: liaisons read sessions but do not change them."""
+    """Whoever manages the program: a liaison who does not reads the
+    sessions of their presenters but does not change them."""
 
     model = Session
     form_class = SessionForm
@@ -962,8 +963,9 @@ class PresenterDetailView(PresenterScopedMixin, DetailView):
 class PresenterUpdateView(
     LoginRequiredMixin, SpeakerOrganizerRequiredMixin, UpdateView
 ):
-    """Organizers only. A liaison must not change the email an invitation
-    goes to, nor hand the presenter to another liaison."""
+    """Whoever manages the program. A liaison who does not must not change
+    the email an invitation goes to, nor hand the presenter to another
+    liaison."""
 
     model = Presenter
     form_class = PresenterForm
@@ -2908,9 +2910,10 @@ class ItemStatusView(ItemActionMixin, View):
 
 
 class ItemAssignView(ItemActionMixin, View):
-    """Organizers only: a liaison ticks and skips their presenter's items but
-    does not hand organizer work to someone else (#412 settled that liaisons
-    do not change organizer-side data)."""
+    """Whoever may assign items: a liaison who may not ticks and skips their
+    presenter's items but does not hand organizer work to someone else
+    (#412 settled that being a liaison does not by itself change
+    organizer-side data)."""
 
     def post(self, request, pk):
         if not can_assign_items(request.user):
