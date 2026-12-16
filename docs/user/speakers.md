@@ -255,23 +255,29 @@ Once you are on the program, the **Speaking** menu opens your speaker area.
   and links. The links are your account's handles, shared with your volunteer
   profile. You can untick **Show my bio, photo and links on the public site**;
   your name still appears on your sessions.
-- **My sessions:** your sessions, where you can check and edit the title,
-  summary and other details. Once your session is scheduled, the title, its web
-  address and your display name are locked, because they are on the schedule
-  by then. Ask your liaison if one needs to change. A session page has three
-  tabs: **Overview**, **Checklist** and, when the event records sessions,
+- **My sessions:** your sessions on the program, which are your accepted
+  proposals and any session the team added you to. A proposal that is
+  waiting, withdrawn or not accepted is on **My proposals**, not here. This is
+  where you check and edit the title, summary and other details. Once your
+  session is scheduled, the title, its web address and your display name are
+  locked, because they are on the schedule by then. Ask your liaison if one
+  needs to change. A session page has three tabs: **Overview**,
+  **Checklist** and, when the event records sessions,
   **Files**. If your session is pre-recorded, Files is where you upload your
   video; if the team records the event, it is where their recording of your
   session and what they share with you appear; see
   [Your video and files](speaker_files.md).
 - **My proposals:** proposals you sent, and proposals someone else sent that
-  you co-present, and where they stand. Each one says who sent it. A proposal
+  you co-present, and where they stand. Each one says who sent it, and an
+  accepted one has **Go to the session** when you are on the program with
+  that session. A proposal
   you were added to opens for you once you have accepted the invitation to
   it. From then on you can read it, and edit it while it is waiting for an
   answer, and withdraw from it. Until you accept, and after you withdraw
   from it while it is still waiting, the
   proposal is not on this list, and a link to it brings you back here with a
-  note saying why. An invitation you have not answered yet is at the top of
+  note saying why. It is not on **My sessions** either: your dashboard is
+  where it is still named. An invitation you have not answered yet is at the top of
   this page, where you can accept or decline it.
 - **Speaker guide:** the guide for your kind of session. Open it, then tick the
   "I have read" box at the end when you have. If you have more than one kind of

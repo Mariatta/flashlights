@@ -985,27 +985,25 @@ class TestWhoTheProposalIsOpenTo:
         client.force_login(ada.user)
         assert client.get(url("detail", proposal)).status_code == 200
 
-    @pytest.mark.parametrize("page", ["my_sessions", "my_dashboard"])
     def test_their_speaker_pages_say_it_opens_once_they_accept(
-        self, client, conference, proposal, bea, unanswered, page
+        self, client, conference, proposal, bea, unanswered
     ):
         on_the_program(conference, bea)
         client.force_login(bea.user)
-        content = client.get(reverse(f"speakers:{page}")).content.decode()
+        content = client.get(reverse("speakers:my_dashboard")).content.decode()
         assert "Pairing on tests" in content
         assert url("detail", proposal) not in content
         assert "Accept the invitation to open this proposal." in content
         assert "See the proposal" not in content
 
-    @pytest.mark.parametrize("page", ["my_sessions", "my_dashboard"])
     def test_their_speaker_pages_say_they_left_the_proposal(
-        self, client, conference, proposal, bea, link, page
+        self, client, conference, proposal, bea, link
     ):
         on_the_program(conference, bea)
         link.withdrew_at = proposal.submitted_at
         link.save()
         client.force_login(bea.user)
-        content = client.get(reverse(f"speakers:{page}")).content.decode()
+        content = client.get(reverse("speakers:my_dashboard")).content.decode()
         assert "Pairing on tests" in content
         assert url("detail", proposal) not in content
         assert "You are no longer presenting this proposal." in content

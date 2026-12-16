@@ -55,6 +55,7 @@ from .constants import (
     DEFAULT_GUIDE_KEY,
     MAX_PENDING_PROPOSALS,
     OPEN_ITEM_STATUSES,
+    UNACCEPTED_STATUSES,
     VIDEO_KINDS,
     WITHDRAWN_PROPOSALS_SHOWN,
     AssigneeDefault,
@@ -1874,6 +1875,10 @@ class SpeakerSessionMixin(LoginRequiredMixin, PresenterRequiredMixin):
 
 
 class SpeakerSessionListView(LoginRequiredMixin, PresenterRequiredMixin, TemplateView):
+    """The presenter's sessions on the program: accepted proposals and the
+    ones the team added them to. A proposal still waiting, withdrawn or not
+    accepted is on My proposals, so nothing is on both lists."""
+
     template_name = "speakers/speaker_session_list.html"
 
     def get_context_data(self, **kwargs):
@@ -1881,9 +1886,10 @@ class SpeakerSessionListView(LoginRequiredMixin, PresenterRequiredMixin, Templat
         today_here = today(self.presenter.tzinfo)
         checklist = _speaker_checklist(self.presenter, today_here)
         links = list(
-            self.presenter.session_presenters.select_related(
-                "session", "session__kind", "session__proposal", "role"
+            self.presenter.session_presenters.exclude(
+                session__status__in=UNACCEPTED_STATUSES
             )
+            .select_related("session", "session__kind", "role")
             .prefetch_related(
                 "session__session_presenters__presenter",
                 # The card names each co-presenter's role, so fetch those
@@ -1898,11 +1904,16 @@ class SpeakerSessionListView(LoginRequiredMixin, PresenterRequiredMixin, Templat
         }
         for link in links:
             link.summary = summaries[link.session_id]
-        _attach_invitations(self.request, links)
         context["conference"] = self.conference
         context["presenter"] = self.presenter
         context["session_links"] = links
-        context.update(_proposal_links(self.request, self.conference))
+        # My proposals lists the active edition's, whichever edition these
+        # pages are showing, so the pointer to it asks about that one.
+        context["has_proposals"] = (
+            Proposal.objects.filter(conference=active_edition(self.request))
+            .presented_by(self.request.user)
+            .exists()
+        )
         return context
 
 
@@ -3892,6 +3903,15 @@ def _proposals_shell(presenter):
     return {"on_the_program": on_the_program, "shell": shell}
 
 
+def _speaker_pages_show(request, conference):
+    """Whether this person's speaker pages are showing ``conference``: they
+    are on its program, and are not planning a newer edition they are also
+    on. A session's page looks the session up in the edition those pages
+    show, so a link to it is offered only then."""
+    shown = speaker_edition(request.user, working_edition(request), request)
+    return shown is not None and shown.pk == conference.pk
+
+
 class MyProposalsView(LoginRequiredMixin, ProposalsOpenMixin, TemplateView):
     """What this person has proposed or co-presents, and what came of it."""
 
@@ -3916,10 +3936,22 @@ class MyProposalsView(LoginRequiredMixin, ProposalsOpenMixin, TemplateView):
             .sendable_again_by(presenter)
             .values_list("pk", flat=True)
         )
+        # The session page opens only for someone on the session: the team
+        # may have taken a proposer off theirs after accepting it.
+        on_sessions = set(
+            SessionPresenter.objects.filter(
+                presenter__user=user, session__proposal__in=proposals
+            ).values_list("session_id", flat=True)
+        )
+        # And it looks the session up in the edition the speaker pages are
+        # showing, which is a newer one for someone planning theirs there.
+        if on_sessions and not _speaker_pages_show(self.request, self.conference):
+            on_sessions = set()
         for proposal in proposals:
             # The row says whose it is.
             proposal.sent_by_me = proposal.presenter.user_id == user.pk
             proposal.can_send_again = proposal.pk in sendable
+            proposal.session_page_opens = proposal.session_id in on_sessions
         context.update(
             {
                 "conference": self.conference,
@@ -4047,6 +4079,13 @@ class ProposalDetailView(ProposalActionMixin, TemplateView):
                 "conference": self.conference,
                 "proposal": proposal,
                 "is_proposer": is_proposer,
+                # Offered to someone on the session, while their speaker
+                # pages show its edition.
+                "session_page_opens": proposal.decision == ProposalDecision.APPROVED
+                and session.session_presenters.filter(
+                    presenter__user=self.request.user
+                ).exists()
+                and _speaker_pages_show(self.request, self.conference),
                 "can_send_again": Proposal.objects.filter(pk=proposal.pk)
                 .sendable_again_by(reader)
                 .exists(),

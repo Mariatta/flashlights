@@ -1089,7 +1089,7 @@ class TestSendingAgain:
             ]
 
         assert emailed_state() == "sent again without you"
-        listing = client.get(reverse("speakers:my_sessions")).content.decode()
+        listing = client.get(reverse("speakers:my_dashboard")).content.decode()
         assert "Sent again without you; ask the team to be put back" in listing
         assert "You withdrew" not in listing
         approve_proposal(proposal)
