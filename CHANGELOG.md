@@ -33,12 +33,11 @@ for community apps is marked **Breaking**.
 - **Organizers see withdrawn proposals.** A speaker who withdrew a
   proposal before anyone answered left no trace on the organizers' side:
   the "New session proposal" email had arrived, and the proposal was no
-  longer under Waiting for an answer. The Proposals page now ends with a
-  **Withdrawn** list: the title, the speaker's name and when it was
-  withdrawn, with no link to what they wrote. It shows the latest 50,
-  with the full count next to the heading. A proposal sent again moves
-  back to Waiting for an answer. Withdrawing still sends the organizers
-  no email.
+  longer waiting for an answer. The Proposals page now keeps it, with
+  the status **Withdrawn**, after every other proposal: the title, the
+  speaker's name and when it was withdrawn, with no link to what they
+  wrote. A proposal sent again goes back to waiting for an answer.
+  Withdrawing still sends the organizers no email.
 - **Speaker emails say what each session's status is.** The list of
   sessions that opens the checklist reminder and the todo list notice
   called every session without a published time "not scheduled yet", so
@@ -276,10 +275,10 @@ for community apps is marked **Breaking**.
   the withdrawn ones last. Each proposal is two rows: the session
   proposed, then everyone on it with their affiliations. Approve and
   Not this time are in the last column. The summary, the answers to the
-  edition's questions and a withdrawing speaker's note are no longer on
-  the list: they are on the proposal's own page. Every withdrawn
-  proposal is listed, 50 proposals to a page, where only the latest 50
-  were shown.
+  edition's questions and the note of a speaker who came off a waiting
+  proposal are no longer on the list: they are on the proposal's own
+  page, and the answers about a speaker are on that speaker's page. The
+  list pages at 50 proposals, like Sessions.
 
 ## 0.5.1 (2026-11-11)
 
