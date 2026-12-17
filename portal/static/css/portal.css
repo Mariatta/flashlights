@@ -1396,7 +1396,7 @@ body > .container:has(> .landing-hero:last-child) {
    inside it. */
 .nav-tabs .nav-link:focus-visible {
     box-shadow: none;
-    outline: 2px solid var(--night-950);
+    outline: 2px solid var(--focus-ring);
     outline-offset: -2px;
 }
 

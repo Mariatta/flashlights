@@ -235,9 +235,12 @@ becomes read the same way.
                  role="tabpanel"
                  aria-labelledby="tab-co-presenters-link"
                  tabindex="0">
-                <div id="co-presenters">
+                <section id="co-presenters">
+                    <h2 class="visually-hidden">
+                        {% trans "Co-presenters" %}
+                    </h2>
                     {% include "speakers/_proposal_co_presenters.html" %}
-                </div>
+                </section>
             </div>
         {% endif %}
     </div>
