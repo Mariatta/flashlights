@@ -249,6 +249,18 @@ for community apps is marked **Breaking**.
   speaker pages show its edition: before, the proposal page's link
   could lead to a page that refused them or was not found. Both lists
   use the same card. The speaker dashboard still names both.
+- **A proposal's pages use tabs, like an accepted session's.** A
+  proposal's page has Details, your answers and Co-presenters on tabs,
+  under the same heading and actions as a session's page. Its edit page
+  has two: Details holds the form and its Save, and Co-presenters holds
+  who presents it with you and the invitation form, which act on their
+  own. Sending or cancelling an invitation comes back to the
+  Co-presenters tab. A tab with nothing on it is left out, so either
+  page can show Details alone.
+- **Tabs have a light border everywhere.** The open tab joins the panel
+  that holds its content, and the others are tinted. Before, tabs were
+  an underline that was easy to miss. Tabs stay on one row: on a narrow
+  screen the row scrolls sideways.
 
 ## 0.5.1 (2026-11-11)
 

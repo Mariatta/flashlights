@@ -6,6 +6,7 @@ proposal, with who named them on it; the edition's speaker settings say
 how many a proposal's speakers may send.
 """
 
+import re
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -393,6 +394,30 @@ class TestNaming:
 
 @pytest.mark.django_db
 class TestWhoIsOnIt:
+    def test_the_proposals_page_reads_like_a_sessions(self, client, proposal, ada):
+        """The heading and its actions, then tabs: the proposal's details,
+        and who presents it with them once someone is named."""
+        client.force_login(ada.user)
+        content = client.get(url("detail", proposal)).content.decode()
+        tabs = re.findall(r'data-bs-target="#(tab-[a-z-]+)"', content)
+        # Nobody named and no question answered: the details alone.
+        assert tabs == ["tab-details"]
+        assert 'id="co-presenters"' not in content
+        name_co_presenter(proposal, ada, "Bea", "bea@example.com")
+        content = client.get(url("detail", proposal)).content.decode()
+        tabs = re.findall(r'data-bs-target="#(tab-[a-z-]+)"', content)
+        assert tabs == ["tab-details", "tab-co-presenters"]
+        details, others = content.split('id="tab-co-presenters"', 1)
+        details = details.split('id="tab-details"', 1)[1]
+        assert 'id="description"' in details and "Bea" not in details
+        assert 'id="co-presenters"' in others and "Bea" in others
+        # Read only: who is named, with nothing to cancel from here.
+        assert "Cancel the invitation to" not in others
+        # The hooks the tab script reads, so #co-presenters opens the tab.
+        assert "js/session-tabs" in content
+        assert 'id="session-tabs"' in content
+        assert 'data-anchor="co-presenters"' in content
+
     def test_each_invitation_says_where_it_stands(self, conference, proposal, ada):
         invited = name_co_presenter(proposal, ada, "Bea", "bea@example.com")
         declined = name_co_presenter(proposal, ada, "Cy", "cy@example.com")
@@ -831,6 +856,38 @@ class TestTheEditPage:
         assert url("co_presenter_invite", proposal) in content
         assert 'name="with-email"' in content
 
+    def test_details_and_co_presenters_are_two_tabs(self, client, proposal, ada):
+        """The form and its one Save on the first; who presents it with
+        them, and the invitation, on the second."""
+        name_co_presenter(proposal, ada, "Bea", "bea@example.com")
+        client.force_login(ada.user)
+        content = client.get(url("edit", proposal)).content.decode()
+        tabs = re.findall(r'data-bs-target="#(tab-[a-z-]+)"', content)
+        assert tabs == ["tab-details", "tab-co-presenters"]
+        details, others = content.split('id="tab-co-presenters"', 1)
+        details = details.split('id="tab-details"', 1)[1]
+        assert 'name="session-title"' in details
+        assert 'name="with-email"' not in details
+        assert 'name="with-email"' in others and "Bea" in others
+        assert 'name="session-title"' not in others
+        # One Save, with the details: the rest act on their own.
+        assert len(re.findall(r"<button[^>]*>\s*Save\s*</button>", content)) == 1
+        assert re.search(r"<button[^>]*>\s*Save\s*</button>", details)
+        # A link to #co-presenters opens the second tab.
+        assert "js/session-tabs" in content
+        assert 'id="session-tabs"' in content
+        assert 'data-anchor="co-presenters"' in content
+        assert 'id="co-presenters"' in others
+
+    def test_taking_one_back_returns_to_the_co_presenters_tab(
+        self, client, proposal, ada
+    ):
+        invitation = name_co_presenter(proposal, ada, "Bea", "bea@example.com")
+        link = proposal.session.session_presenters.get(presenter=invitation.presenter)
+        client.force_login(ada.user)
+        response = client.post(url("co_presenter_take_back", proposal, link.pk))
+        assert response.url == url("edit", proposal) + "#co-presenters"
+
     def test_at_the_limit_it_says_who_to_ask(self, client, enabled, proposal, ada):
         enabled.max_co_presenter_invitations = 1
         enabled.save()
@@ -848,6 +905,11 @@ class TestTheEditPage:
         client.force_login(ada.user)
         content = client.get(url("edit", proposal)).content.decode()
         assert 'id="co-presenters"' not in content
+        # Nothing to put on a second tab, so Details is the only one, as
+        # on the proposal's own page.
+        tabs = re.findall(r'data-bs-target="#(tab-[a-z-]+)"', content)
+        assert tabs == ["tab-details"]
+        assert 'name="session-title"' in content
 
     def test_a_withdrawn_proposal_does_not_offer_it(self, client, proposal, ada):
         withdraw_proposal(proposal)
@@ -863,7 +925,10 @@ class TestTheEditPage:
             {"with-name": "Bea", "with-email": "bea@example.com"},
             follow=True,
         )
-        assert response.redirect_chain[-1][0] == url("edit", proposal)
+        # Back on the tab they sent it from.
+        assert response.redirect_chain[-1][0] == url("edit", proposal) + (
+            "#co-presenters"
+        )
         assert "Invitation sent." in response.content.decode()
         (message,) = [m for m in mail.outbox if m.to == ["bea@example.com"]]
         assert "by Ada." in message.body
@@ -880,6 +945,10 @@ class TestTheEditPage:
                 follow=True,
             )
             assert "That is your own address." in response.content.decode()
+            # A refusal comes back to the tab the form is on.
+            assert response.redirect_chain[-1][0] == url("edit", proposal) + (
+                "#co-presenters"
+            )
         assert not Invitation.objects.filter(session=proposal.session).exists()
         assert proposal.session.session_presenters.count() == 1
 
@@ -889,6 +958,9 @@ class TestTheEditPage:
             url("co_presenter_invite", proposal), {"with-name": "Bea"}, follow=True
         )
         assert "name and a valid email address" in response.content.decode()
+        assert response.redirect_chain[-1][0] == url("edit", proposal) + (
+            "#co-presenters"
+        )
         assert not Invitation.objects.exists()
 
     def test_a_refusal_is_said_on_the_page(self, client, proposal, ada):

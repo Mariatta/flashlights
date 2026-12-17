@@ -1349,38 +1349,75 @@ body > .container:has(> .landing-hero:last-child) {
     font-weight: var(--weight-bold);
 }
 
-/* Tabs inside a page (Tabs spec): underline tabs on a 2px subtle rule, the
-   selected one on a 3px Night rule; counts are mono pills. */
+/* Tabs inside a page: each tab has a light border. The open one sits on the
+   surface under it and joins it; the others are tinted. Where the tabs switch
+   panes on the same page, the panes are a bordered panel the open tab joins.
+   Counts are mono pills. The strip stays on one row: tabs that do not fit
+   scroll sideways, so the open tab never leaves the panel it joins. A
+   scrolling box clips what hangs over its edge, so the line under the strip
+   is an inset shadow the open tab covers, not a border a tab overlaps. */
 .nav-tabs {
     --bs-nav-tabs-border-width: 0;
     --bs-nav-link-color: var(--text-muted);
     --bs-nav-link-hover-color: var(--text-strong);
     --bs-nav-tabs-link-active-color: var(--text-strong);
-    --bs-nav-tabs-link-active-bg: transparent;
+    --bs-nav-tabs-link-active-bg: var(--surface-page);
     --bs-nav-link-font-weight: var(--weight-semibold);
     --bs-nav-link-padding-y: 10px;
     --bs-nav-link-padding-x: 14px;
     gap: 4px;
-    border-bottom: 2px solid var(--border-subtle);
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    box-shadow: inset 0 -1px 0 var(--border-default);
+}
+
+.nav-tabs .nav-item {
+    flex: 0 0 auto;
 }
 
 .nav-tabs .nav-link {
-    margin-bottom: -2px;
-    border: 0;
-    border-bottom: 3px solid transparent;
-    border-radius: 0;
+    margin-bottom: 0;
+    border: 1px solid var(--border-subtle);
+    border-bottom-color: var(--border-default);
+    border-radius: var(--radius-md) var(--radius-md) 0 0;
+    background: var(--surface-sunken);
     white-space: nowrap;
 }
 
 .nav-tabs .nav-link:hover,
 .nav-tabs .nav-link:focus-visible {
-    border-color: transparent;
+    border-color: var(--border-default);
     isolation: auto;
+}
+
+/* The strip clips what is outside a tab, so a focused tab's ring is drawn
+   inside it. */
+.nav-tabs .nav-link:focus-visible {
+    box-shadow: none;
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -2px;
 }
 
 .nav-tabs .nav-link.active {
     font-weight: var(--weight-bold);
-    border-bottom-color: var(--night-950);
+    border-color: var(--border-default);
+    border-bottom-color: var(--bs-nav-tabs-link-active-bg);
+    background: var(--bs-nav-tabs-link-active-bg);
+}
+
+/* Tabs with their panes right under them: one white panel, joined. */
+.nav-tabs:has(+ .tab-content) {
+    --bs-nav-tabs-link-active-bg: var(--surface-card);
+}
+
+.nav-tabs + .tab-content {
+    padding: 24px;
+    border: 1px solid var(--border-default);
+    border-top: 0;
+    border-radius: 0 0 var(--radius-md) var(--radius-md);
+    background: var(--surface-card);
 }
 
 .nav-tabs .nav-link .badge {

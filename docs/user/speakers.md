@@ -100,7 +100,7 @@ volunteered with us in a previous year.
       read the answer: the organizers only, the organizers and the people
       reviewing proposals, or everyone once the program is public. Whichever
       it is, anyone presenting the session with you reads it too, on the
-      proposal's page.
+      **Answers** tab of the proposal's page.
 5. Choose **Send the proposal**.
 6. You land on **My proposals**, where your proposal shows as **Pending
    review**. From there you can **Edit** it or **Withdraw** it while nobody has
@@ -164,15 +164,16 @@ If you present with someone, give their **name** and **email address** in the
 **Co-presenters** part of the proposal form. We write to them when you send the
 proposal, saying you invited them to collaborate on it. Your proposal goes to
 the team straight away: it does not wait for their answer. They show as
-**Invited** on the proposal's page and join it once they accept, after which
-they can read and edit it like you. If they decline, you get an email saying
-so.
+**Invited** on the **Co-presenters** tab of the proposal's page and join it
+once they accept, after which they can read and edit it like you. If they
+decline, you get an email saying so.
 
 You can also invite someone later: open the proposal, choose **Edit**, and
-use **Co-presenters** below the form. That works while the proposal is
-waiting for an answer, for you and for any co-presenter who has accepted.
-**Cancel** beside an invitation nobody has accepted cancels it, and the place
-is free for someone else.
+open the **Co-presenters** tab. That works while the proposal is waiting for
+an answer, for you and for any co-presenter who has accepted. **Cancel**
+beside an invitation nobody has accepted cancels it, and the place is free
+for someone else. Nothing on that tab needs **Save**: that button is for the
+**Details** tab.
 
 Each edition sets how many co-presenters a proposal's speakers can invite.
 If you need more, ask the organizers, who can add people without a limit.

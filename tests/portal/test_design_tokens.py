@@ -88,10 +88,14 @@ def test_bootstrap_is_mapped_onto_the_tokens():
         "--bs-warning: var(--status-warn);",
         "--bs-card-border-radius: var(--radius-lg);",
         "min-height: var(--control-h-md);",
-        # The rail, breadcrumbs and tabs (SideRail, Breadcrumbs, Tabs specs).
+        # The rail and breadcrumbs (SideRail, Breadcrumbs specs).
         "--bs-nav-pills-link-active-bg: var(--night-950);",
         '--bs-breadcrumb-divider: "\\203A";',
-        "border-bottom: 3px solid transparent;",
+        # Tabs have a light border and join the panel under them.
+        "border-radius: var(--radius-md) var(--radius-md) 0 0;",
+        # The strip stays on one row and scrolls sideways when it is full.
+        "flex-wrap: nowrap;",
+        "overflow-x: auto;",
         # Forms (Input, Select, Checkbox, Switch specs).
         '.invalid-feedback::before {\n    font-family: "lucide";',
         ".form-switch .form-check-input:checked {",
