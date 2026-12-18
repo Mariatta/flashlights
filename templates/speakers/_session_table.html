@@ -32,7 +32,10 @@ session).
                                     <span class="badge text-bg-light border">{{ link.role.name }}</span>
                                     {% if not link.is_confirmed %}
                                         {% trans "Not yet confirmed" as unconfirmed %}
-                                        <i class="icon-clock text-secondary" title="{{ unconfirmed }}"></i>
+                                        <i class="icon-clock text-secondary"
+                                           title="{{ unconfirmed }}"
+                                           aria-hidden="true"></i>
+                                        <span class="visually-hidden">{{ unconfirmed }}</span>
                                     {% endif %}
                                 </td>
                                 <td>

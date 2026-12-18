@@ -129,7 +129,8 @@ class TestSessionList:
         # An hour later: a band may not run under the stage slot (§8.5).
         make_slot(sessions["coffee"], start_utc=stage_slot.end_utc)
         client.force_login(organizer)
-        content = client.get(LIST).content.decode()
+        response = client.get(LIST)
+        content = response.content.decode()
         assert "Ada" in content and "Presenter" in content
         assert "Not yet confirmed" in content
         assert "Grace" in content and "Panelist" in content
@@ -143,10 +144,14 @@ class TestSessionList:
             re.S,
         )
         # The break has nobody on it, so no second row.
-        assert [span for span, _ in rows] == ["5", "5"]
+        assert [span for span, _ in rows] == [
+            str(len(response.context["table"].columns))
+        ] * 2
         mine = next(body for _, body in rows if "Ada" in body)
         assert 'aria-label="Presenters of Liaised workshop"' in mine
-        assert "Lena" in mine and "Not yet confirmed" in mine
+        assert "Lena" in mine
+        # The clock is decoration: the words are there for a screen reader.
+        assert '<span class="visually-hidden">Not yet confirmed</span>' in mine
         theirs = next(body for _, body in rows if "Grace" in body)
         assert "Panelist" in theirs and "None yet" in theirs
         assert "Lena" not in theirs and "Not yet confirmed" not in theirs
