@@ -159,11 +159,13 @@ class TestSpeakerLiaisonsMember:
         client.force_login(lena)
         preview = reverse("speakers:program_preview")
         page = client.get(editor).content.decode()
-        assert confirm not in page and preview not in page
+        assert confirm not in page
+        assert preview not in page
         assert client.post(confirm, {"notify": "on"}).status_code == 403
         client.force_login(grant_organizer(User.objects.create_user(username="ola")))
         page = client.get(editor).content.decode()
-        assert confirm in page and preview in page
+        assert confirm in page
+        assert preview in page
 
     def test_gets_the_emails_that_go_to_whoever_manages_the_program(
         self, join_team, enabled

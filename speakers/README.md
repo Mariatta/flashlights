@@ -1457,8 +1457,9 @@ installed; this app keeps small factory functions in `tests/speakers/factories.p
   `slot.removed` (drafting); the session-level `session.scheduled`/
   `session.rescheduled`/`session.unscheduled` entries are written by the
   publish (the editor's **Confirm schedule** button: it shares the
-  schedule with speakers and makes no session public, though on a
-  program that is already public the public times follow it, which is
+  schedule with speakers and makes no talk public, though on a program
+  that is already public the public schedule follows it (the times,
+  and program items placed or taken off), which is
   why it also asks for `publish_program`; "publish" in the UI means the
   public program only). "Email the affected speakers" (default on) sends one recorded
   mail per affected presenter via `send_schedule_update_task`; the
