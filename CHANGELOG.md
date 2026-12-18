@@ -292,22 +292,30 @@ for community apps is marked **Breaking**.
   session, not only the speakers they look after: they can add and edit
   sessions, invite speakers, change the schedule, approve and decline
   proposals, cancel sessions and remove speakers. With that come the
-  rest of what managing and reading the program open: confirming the
-  schedule (which by default emails the speakers of every session it
-  places, moves or takes off and, on a public program, changes what
-  the public sees), rooms, withdrawing a proposal
-  for everyone, the presenter CSV and package and the checklist board
-  for every speaker, looking up and linking a speaker's ticket order,
-  and proposal answers marked "Organizers only". On an edition with no
-  team address they get the emails that go to whoever manages the
-  program. Making the program public, checklist templates, guides, and
-  session files beyond downloading those of the speakers they look
-  after stay with the Program and Recordings teams. **A team that
+  rest of what managing and reading the program open: rooms,
+  withdrawing a proposal for everyone, the presenter CSV and package
+  and the checklist board for every speaker, looking up and linking a
+  speaker's ticket order, and proposal answers marked "Organizers
+  only". On an edition with no team address they get the emails that
+  go to whoever manages the program. The personal rail keeps "My
+  speakers" for a liaison on the team, now the presenter list narrowed
+  to the speakers they are set on. Confirming the schedule, making the
+  program public, checklist templates, guides, and session files
+  beyond downloading those of the speakers they look after stay with
+  the Program and Recordings teams. **A team that
   already exists is not changed by the upgrade**, and the next edition
   copies it as it is: to give your liaisons the same, someone on the
   Organizers team opens the team's edit form and ticks "Manage the
   program" and "See every session and presenter" under Team
   permissions.
+- **Confirming the schedule also needs "Publish the program and share
+  it".** A
+  confirmed schedule emails the speakers and, on a public program, is
+  what the public reads, so managing the program is no longer enough
+  to confirm it. The Organizers and Program presets hold both. A team
+  of your own that manages the program without publishing it no longer
+  sees the Confirm schedule button: tick that permission on its edit
+  form if it should.
 
 ## 0.5.1 (2026-11-11)
 

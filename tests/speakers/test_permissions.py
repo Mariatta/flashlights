@@ -130,6 +130,38 @@ class TestSpeakerLiaisonsMember:
         for url in (TEMPLATES, HANDBOOK, TYPES, reverse("speakers:program_publishing")):
             assert client.get(url).status_code == 403, url
 
+    def test_keeps_my_speakers_in_the_rail(
+        self, client, join_team, conference, enabled
+    ):
+        """They see everyone, so the rail entry goes to the presenter list
+        narrowed to the presenters they are set on."""
+        lena = join_team(User.objects.create_user(username="lena"), "Speaker liaisons")
+        lou = join_team(User.objects.create_user(username="lou"), "Speaker liaisons")
+        make_presenter(conference, display_name="Ada", liaison=lena)
+        make_presenter(conference, display_name="Grace")
+        mine = f"{PRESENTERS}?liaison={lena.pk}"
+        client.force_login(lena)
+        assert mine in client.get(reverse("volunteer:index")).content.decode()
+        names = [p.display_name for p in client.get(mine).context["table"].data]
+        assert names == ["Ada"]
+        client.force_login(lou)
+        home = client.get(reverse("volunteer:index")).content.decode()
+        assert "My speakers" not in home
+
+    def test_does_not_confirm_the_schedule(
+        self, client, join_team, grant_organizer, enabled
+    ):
+        """Confirming shares the grid with the speakers and, on a public
+        program, with the public: it asks for publishing too."""
+        lena = join_team(User.objects.create_user(username="lena"), "Speaker liaisons")
+        confirm = reverse("speakers:schedule_publish")
+        editor = reverse("speakers:schedule_editor")
+        client.force_login(lena)
+        assert confirm not in client.get(editor).content.decode()
+        assert client.post(confirm, {"notify": "on"}).status_code == 403
+        client.force_login(grant_organizer(User.objects.create_user(username="ola")))
+        assert confirm in client.get(editor).content.decode()
+
     def test_gets_the_emails_that_go_to_whoever_manages_the_program(
         self, join_team, enabled
     ):
