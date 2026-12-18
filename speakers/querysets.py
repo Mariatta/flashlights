@@ -23,8 +23,10 @@ class SessionQuerySet(models.QuerySet):
     def readable_from_proposals(self, user):
         """What ``visible_to`` gives, and every session whose proposal the
         organizers' proposals list links to: whoever reads that list may
-        open the page with the whole proposal on it. A withdrawn proposal
-        has no link there and opens for nobody new."""
+        open the page with the whole proposal on it, an approved one
+        included, and reads what an organizer reads there (internal
+        notes, checklist, activity). A withdrawn proposal has no link
+        there and opens for nobody new."""
         if user.has_perm(VIEW_PROGRAM) or user.has_perm(MANAGE_PROGRAM):
             return self
         return self.filter(

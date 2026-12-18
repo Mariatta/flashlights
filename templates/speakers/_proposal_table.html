@@ -3,7 +3,8 @@
 {% comment %}
 The proposals list: each proposal is a row about the session proposed, and
 who is on it follows in a row under it, one line per speaker, the name
-linked to their page. A withdrawn proposal lists its proposer alone.
+linked to their page and their role beside it. A withdrawn proposal lists
+its proposer alone.
 {% endcomment %}
 {% block table.tbody.row %}
     {{ block.super }}
@@ -17,6 +18,9 @@ linked to their page. A withdrawn proposal lists its proposer alone.
                         <th scope="col">
                             {% trans "Speaker" %}
                         </th>
+                        <th scope="col">
+                            {% trans "Role" %}
+                        </th>
                     </tr>
                 </thead>
                 <tbody>
@@ -24,6 +28,8 @@ linked to their page. A withdrawn proposal lists its proposer alone.
                         <tr>
                             <td>
                                 {{ row.record.presenter.display_name }}
+                            </td>
+                            <td>
                                 <span class="small text-secondary">{% trans "Primary presenter" %}</span>
                             </td>
                         </tr>
@@ -37,6 +43,8 @@ linked to their page. A withdrawn proposal lists its proposer alone.
                                     {% else %}
                                         {{ link.presenter.display_name }}
                                     {% endif %}
+                                </td>
+                                <td>
                                     <span class="badge text-bg-light border">{{ link.role.name }}</span>
                                     {% if link.presenter_id == row.record.presenter_id %}
                                         <span class="small text-secondary">{% trans "Primary presenter" %}</span>

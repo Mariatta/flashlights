@@ -597,7 +597,9 @@ is a reading of the program's inbox. The list shows titles and names only,
 so whoever may open it may also open the page of a proposal on it
 (`SessionQuerySet.readable_from_proposals`): a liaison who looks after
 someone else, and a reviewer who holds `review_proposal` without reading
-the program. A withdrawn proposal has no link and opens for nobody new.
+the program. They read the whole page, internal notes, checklist and
+activity included, for an approved proposal as for a waiting one. A
+withdrawn proposal has no link and opens for nobody new.
 Every action on that page keeps its own gate.
 
 ### Items nobody can start yet (readiness)

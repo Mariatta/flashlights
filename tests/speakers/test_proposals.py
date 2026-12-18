@@ -53,6 +53,7 @@ from .factories import (
     add_presenter,
     make_invitation,
     make_presenter,
+    make_proposal,
     make_session,
     make_settings,
 )
@@ -868,6 +869,87 @@ class TestDeciding:
         assert "1 proposal is waiting for an answer." in content
         assert 'href="?status=PENDING"' in content
 
+    def test_the_page_does_not_count_again_for_whoever_answers(
+        self, client, conference, enabled, stranger, organizer
+    ):
+        """Whoever answers proposals has the count from the menu's badge;
+        it is counted for the page only for someone who reads it."""
+        client.force_login(stranger)
+        propose(client, conference)
+        reader = User.objects.create_user(username="rey", email="rey@example.com")
+        reader.user_permissions.add(
+            Permission.objects.get(
+                content_type__app_label="speakers", codename="view_program"
+            )
+        )
+        for user, counted in ((organizer, None), (reader, 1)):
+            client.force_login(user)
+            response = client.get(QUEUE)
+            assert response.context["waiting_count"] == counted
+            assert "1 proposal is waiting for an answer." in response.content.decode()
+
+    def test_the_list_pages_at_fifty_and_no_row_repeats(
+        self, client, conference, enabled, organizer
+    ):
+        """Rows that share what the list is sorted by keep one order from
+        page to page."""
+        presenter = make_presenter(conference)
+        for n in range(51):
+            session = make_session(conference, title="Same title")
+            add_presenter(session, presenter)
+            make_proposal(session, presenter)
+        client.force_login(organizer)
+
+        def page_rows(response):
+            return [row.record for row in response.context["table"].paginated_rows]
+
+        sorts = (
+            None,
+            "title",
+            "-title",
+            "kind",
+            "status",
+            "submitted_at",
+            "decided_at",
+        )
+        for sort in sorts:
+            query = {"sort": sort} if sort else {}
+            first = page_rows(client.get(QUEUE, query))
+            second = page_rows(client.get(QUEUE, {**query, "page": 2}))
+            assert (len(first), len(second)) == (50, 1), sort
+            assert len({p.pk for p in first} | {p.pk for p in second}) == 51, sort
+
+    def test_sorting_by_answered_leaves_what_has_no_answer_last(
+        self, client, conference, enabled, organizer
+    ):
+        """A waiting proposal and a withdrawn one show nothing under
+        Answered, and come after the answered ones either way."""
+        made = {}
+        for title in ("Early", "Late", "Waiting", "Withdrawn"):
+            presenter = make_presenter(conference, display_name=title)
+            session = make_session(conference, title=title)
+            add_presenter(session, presenter)
+            made[title] = submit_proposal(presenter, session)
+        reject_proposal(made["Early"], actor=organizer)
+        reject_proposal(made["Late"], actor=organizer)
+        Proposal.objects.filter(pk=made["Early"].pk).update(
+            decided_at=datetime(2026, 1, 1, tzinfo=timezone.utc)
+        )
+        Proposal.objects.filter(pk=made["Late"].pk).update(
+            decided_at=datetime(2026, 2, 1, tzinfo=timezone.utc)
+        )
+        withdraw_proposal(made["Withdrawn"])
+        client.force_login(organizer)
+
+        def titles(sort):
+            rows = queue_rows(client.get(QUEUE, {"sort": sort}))
+            return [p.session.title for p in rows]
+
+        assert titles("decided_at")[:2] == ["Early", "Late"]
+        assert titles("-decided_at")[:2] == ["Late", "Early"]
+        for sort in ("decided_at", "-decided_at"):
+            assert set(titles(sort)[2:]) == {"Waiting", "Withdrawn"}
+
     def test_a_withdrawn_proposal_is_listed_by_title_and_name_only(
         self, client, conference, enabled, stranger, organizer
     ):
@@ -1044,6 +1126,11 @@ class TestDeciding:
         assert row.index("Ada Lovelace") < row.index("Bea Arthur")
         assert row.count("Primary presenter") == 1
         assert row.index("Primary presenter") < row.index("Bea Arthur")
+        # The name has a cell to itself: the role and the flags are beside it.
+        assert row.count('<th scope="col">') == 2 and "Role" in row
+        cells = row.split("<tbody>", 1)[1].split("<td>")[1:]
+        assert "Ada Lovelace" in cells[0] and "badge" not in cells[0]
+        assert "Primary presenter" in cells[1]
         # Each name is a link to the speaker's page.
         for presenter in (ada, bea):
             assert f'href="{presenter.get_absolute_url()}"' in row

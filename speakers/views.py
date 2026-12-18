@@ -4614,14 +4614,23 @@ class ProposalQueueView(
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        can_decide = can_review_proposals(self.request.user)
         context.update(
             {
                 "conference": self.conference,
                 "rail_active": "proposals",
-                "waiting_count": Proposal.objects.filter(
-                    conference=self.conference, decision=ProposalDecision.PENDING
-                ).count(),
-                "can_decide": can_review_proposals(self.request.user),
+                "can_decide": can_decide,
+                # Whoever answers proposals has the count on every page,
+                # for the menu's badge; it is counted here only for
+                # someone who reads.
+                "waiting_count": (
+                    None
+                    if can_decide
+                    else Proposal.objects.filter(
+                        conference=self.conference,
+                        decision=ProposalDecision.PENDING,
+                    ).count()
+                ),
             }
         )
         return context

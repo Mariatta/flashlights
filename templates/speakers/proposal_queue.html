@@ -22,10 +22,11 @@ withdrawn ones come last, by title and name with no way in.
     <p class="text-secondary">
         {% trans "Approving confirms the speaker on the session and starts their checklist, exactly as accepting an invitation does. Rejecting sends a short note with no reason, and can be revisited: if a slot opens up later, approve it from its row." %}
     </p>
+    {# Whoever answers proposals already has the count, from the menu's badge. #}
     <p class="waiting-count">
-        {% if waiting_count %}
+        {% if pending_proposal_count|default_if_none:waiting_count %}
             <a href="?status=PENDING">
-                {% blocktranslate count counter=waiting_count %}{{ counter }} proposal is waiting for an answer.{% plural %}{{ counter }} proposals are waiting for an answer.{% endblocktranslate %}
+                {% blocktranslate count counter=pending_proposal_count|default_if_none:waiting_count %}{{ counter }} proposal is waiting for an answer.{% plural %}{{ counter }} proposals are waiting for an answer.{% endblocktranslate %}
             </a>
         {% else %}
             <span class="text-secondary">{% trans "Nothing is waiting for an answer." %}</span>
