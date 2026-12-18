@@ -130,6 +130,20 @@ class TestSpeakerLiaisonsMember:
         for url in (TEMPLATES, HANDBOOK, TYPES, reverse("speakers:program_publishing")):
             assert client.get(url).status_code == 403, url
 
+    def test_is_not_offered_the_bulk_file_download(
+        self, client, join_team, organizer, enabled
+    ):
+        """The bulk download belongs to whoever sees session files, so the
+        Sessions list offers it to them and not to everyone who manages."""
+        export = reverse("speakers:media_export")
+        lena = join_team(User.objects.create_user(username="lena"), "Speaker liaisons")
+        client.force_login(lena)
+        page = client.get(SESSIONS).content.decode()
+        assert NEW_SESSION in page and export not in page
+        assert client.get(export).status_code == 403
+        client.force_login(organizer)
+        assert export in client.get(SESSIONS).content.decode()
+
     def test_keeps_my_speakers_in_the_rail(
         self, client, join_team, conference, enabled
     ):
