@@ -32,6 +32,7 @@ from .media import (
     can_upload,
     complete_upload,
     delete_line,
+    file_link_context,
     part_urls,
     read_text,
     received_parts,
@@ -284,6 +285,7 @@ def _row_or_files(request, session, asset, message):
                 "can_edit": can_change_media(request.user),
                 "transcribe_offered": bool(settings.SPEAKER_TRANSCRIBE_ENGINE),
                 "video_kinds": VIDEO_KINDS,
+                **file_link_context(request.user, session),
             },
         )
     messages.success(request, message)
@@ -363,6 +365,7 @@ class MediaTitleView(LoginRequiredMixin, SpeakerModuleRequiredMixin, View):
                     "can_edit": True,
                     "transcribe_offered": bool(settings.SPEAKER_TRANSCRIBE_ENGINE),
                     "video_kinds": VIDEO_KINDS,
+                    **file_link_context(request.user, session),
                 },
             )
         messages.success(request, "Title saved.")

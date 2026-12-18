@@ -180,6 +180,8 @@ class TestEditing:
         html = response.content.decode()
         assert html.strip().startswith('<tbody id="files-promo----landscape"')
         assert "Newer" in html and 'value="Newer"' in html
+        download = reverse("speakers:media_download", args=[session.slug, landscape.pk])
+        assert download in html
         assert set_line_title(square, "") == ""
         assert (
             not MediaAsset.objects.filter(kind=MediaKind.PROMO)

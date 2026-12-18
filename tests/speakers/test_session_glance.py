@@ -206,7 +206,7 @@ class TestOrganizerStrip:
         it holds if the page's own gate ever widens."""
         client.force_login(organizer)
         assert client.get(org_page(session)).context["can_download_media"] is True
-        with patch("speakers.views.can_download", return_value=False):
+        with patch("speakers.media.can_download", return_value=False):
             response = client.get(org_page(session))
         assert response.context["can_download_media"] is False
         assert response.context["video"] is None
