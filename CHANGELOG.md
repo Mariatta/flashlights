@@ -345,6 +345,13 @@ for community apps is marked **Breaking**.
   hold what each of its teams grants, the ones the applicant named
   included. After upgrading, check the members of every team that
   grants permissions and was open to new members.
+- **Security: only its owner edits or deletes a volunteer profile.**
+  The edit page checked the owner when showing the form and not when
+  saving it, so a signed-in person could save over someone else's
+  profile and take it, its approval and its teams with it; the delete
+  address asked for no sign-in at all. Both now find only your own
+  profile. After upgrading, check that each approved profile on a team
+  that grants permissions belongs to the person you approved.
 
 ## 0.5.1 (2026-11-11)
 

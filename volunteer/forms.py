@@ -175,7 +175,9 @@ class VolunteerProfileForm(HandleFieldsMixin, ModelForm):
             self.initial.setdefault("language", list(prior.language.all()))
 
     def save(self, commit=True):
-        if self.user:
+        # A new application is the applicant's. An existing profile keeps
+        # its owner, whoever saves the form.
+        if self.user and not self.instance.pk:
             self.instance.user = self.user
 
         # A new application belongs to the active conference edition.
