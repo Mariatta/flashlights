@@ -622,6 +622,59 @@ class TestJoiningATeamYourself:
 
 
 @pytest.mark.django_db
+class TestAProfileIsItsOwners:
+    @pytest.fixture
+    def member(self, django_user_model, conference):
+        """An approved member of a team that manages the program."""
+        program = Team.objects.create(conference=conference, short_name="Program")
+        program.permissions.set(permissions_for(PRESETS["Program"].members))
+        user = django_user_model.objects.create_user(username="mem", email="m@x.org")
+        profile = VolunteerProfile.objects.create(
+            user=user,
+            conference=conference,
+            application_status=ApplicationStatus.APPROVED,
+        )
+        profile.teams.add(program)
+        return profile
+
+    def test_a_stranger_cannot_save_over_someone_else_s_profile(
+        self, client, member, django_user_model
+    ):
+        stranger = django_user_model.objects.create_user(username="mallory")
+        program = member.teams.get()
+        url = reverse("volunteer:volunteer_profile_edit", kwargs={"pk": member.pk})
+        client.force_login(stranger)
+        assert client.post(url, profile_payload(program)).status_code == 404
+        assert client.post(url, profile_payload()).status_code == 404
+        member.refresh_from_db()
+        assert member.user.username == "mem"
+        assert list(member.teams.all()) == [program]
+        fresh = django_user_model.objects.get(pk=stranger.pk)
+        assert not fresh.has_perm("speakers.manage_program")
+
+    def test_saving_keeps_the_owner(self, client, member):
+        program = member.teams.get()
+        url = reverse("volunteer:volunteer_profile_edit", kwargs={"pk": member.pk})
+        client.force_login(member.user)
+        assert client.post(url, profile_payload(program)).status_code == 302
+        member.refresh_from_db()
+        assert member.user.username == "mem"
+        assert member.github_username == "veevee"
+
+    def test_only_the_owner_deletes_it(self, client, member, django_user_model):
+        url = reverse("volunteer:volunteer_profile_delete", kwargs={"pk": member.pk})
+        response = client.post(url)
+        assert response.status_code == 302
+        assert response.url.startswith(reverse("account_login"))
+        client.force_login(django_user_model.objects.create_user(username="mallory"))
+        assert client.post(url).status_code == 404
+        assert VolunteerProfile.objects.filter(pk=member.pk).exists()
+        client.force_login(member.user)
+        assert client.post(url).status_code == 302
+        assert not VolunteerProfile.objects.filter(pk=member.pk).exists()
+
+
+@pytest.mark.django_db
 class TestTeamDashboardLink:
     def test_a_coordinator_finds_the_dashboard_from_the_team_page(
         self, client, coordinator, conference
