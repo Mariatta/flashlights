@@ -280,9 +280,9 @@ for community apps is marked **Breaking**.
   and the checklist board for every speaker, looking up and linking a
   speaker's ticket order, and proposal answers marked "Organizers
   only". On an edition with no team address they get the emails that
-  go to whoever manages the program. The personal rail keeps "My
-  speakers" for a liaison on the team, now the presenter list narrowed
-  to the speakers they are set on. Confirming the schedule, making the
+  go to whoever manages the program. The personal rail has "My
+  speakers" for anyone who manages the program and is set on a
+  speaker: the presenter list narrowed to theirs. Confirming the schedule, making the
   program public, checklist templates, guides, and session files
   beyond downloading those of the speakers they look after stay with
   the Program and Recordings teams. **A team that
@@ -293,8 +293,8 @@ for community apps is marked **Breaking**.
   permissions.
 - **Confirming the schedule also needs "Publish the program and share
   it".** A
-  confirmed schedule emails the speakers and, on a public program, is
-  what the public reads, so managing the program is no longer enough
+  confirmed schedule by default emails the speakers and, on a public
+  program, is what the public reads, so managing the program is no longer enough
   to confirm it. The Organizers and Program presets hold both. A team
   of your own that manages the program without publishing it no longer
   sees the Confirm schedule button: tick that permission on its edit

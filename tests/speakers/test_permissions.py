@@ -157,10 +157,13 @@ class TestSpeakerLiaisonsMember:
         confirm = reverse("speakers:schedule_publish")
         editor = reverse("speakers:schedule_editor")
         client.force_login(lena)
-        assert confirm not in client.get(editor).content.decode()
+        preview = reverse("speakers:program_preview")
+        page = client.get(editor).content.decode()
+        assert confirm not in page and preview not in page
         assert client.post(confirm, {"notify": "on"}).status_code == 403
         client.force_login(grant_organizer(User.objects.create_user(username="ola")))
-        assert confirm in client.get(editor).content.decode()
+        page = client.get(editor).content.decode()
+        assert confirm in page and preview in page
 
     def test_gets_the_emails_that_go_to_whoever_manages_the_program(
         self, join_team, enabled

@@ -53,13 +53,13 @@ mode (spreadsheet view): header controls, day tabs, alerts, the board.
                 {% endfor %}
             </select>
         </label>
-        <a class="btn btn-outline-secondary btn-sm text-nowrap"
-           href="{% url 'speakers:program_preview' %}"
-           target="_blank"
-           rel="noopener">
-            <i class="icon-eye" aria-hidden="true"></i> {% trans "Preview as public" %}
-        </a>
         {% if perms.speakers.publish_program %}
+            <a class="btn btn-outline-secondary btn-sm text-nowrap"
+               href="{% url 'speakers:program_preview' %}"
+               target="_blank"
+               rel="noopener">
+                <i class="icon-eye" aria-hidden="true"></i> {% trans "Preview as public" %}
+            </a>
             <details class="schedule-card-menu">
                 <summary class="btn btn-primary btn-sm">
                     <i class="icon-megaphone" aria-hidden="true"></i> {% trans "Confirm schedule" %}
@@ -69,7 +69,7 @@ mode (spreadsheet view): header controls, day tabs, alerts, the board.
                 </summary>
                 <div class="schedule-card-popover card shadow p-2 vstack gap-2 text-start">
                     <span class="small">
-                        {% blocktrans with placed=unpublished.placed moved=unpublished.moved removed=unpublished.removed %}Confirms the whole grid and shares it with the speakers: {{ placed }} placed, {{ moved }} moved, {{ removed }} taken off. This is when sessions become scheduled and checklists open. Pencilled-in sessions (draft or invited) stay out until they are confirmed. Nothing goes public here; that is the Publishing page.{% endblocktrans %}
+                        {% blocktrans with placed=unpublished.placed moved=unpublished.moved removed=unpublished.removed %}Confirms the whole grid and shares it with the speakers: {{ placed }} placed, {{ moved }} moved, {{ removed }} taken off. This is when sessions become scheduled and checklists open. Pencilled-in sessions (draft or invited) stay out until they are confirmed. No session goes public here; that is the Publishing page. On a program that is already public, the times the public sees follow this confirm.{% endblocktrans %}
                     </span>
                     <form method="post"
                           action="{% url 'speakers:schedule_publish' %}?{{ base_query }}{% if wide %}&amp;wide=1{% endif %}">
