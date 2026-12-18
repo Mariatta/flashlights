@@ -40,6 +40,7 @@ from speakers.services import (
     submit_proposal,
 )
 from speakers.tables import invitation_badge
+from tests.grants import LIAISE_ONLY, on_team
 from volunteer.constants import ApplicationStatus
 from volunteer.models import VolunteerProfile
 
@@ -71,14 +72,16 @@ def organizer(db, grant_organizer):
 
 
 @pytest.fixture
-def liaison(db, join_team):
-    """On the Speaker liaisons team, which holds speakers.liaise_presenters,
-    so they qualify as a liaison (design §7.1)."""
-    return join_team(
+def liaison(db, conference):
+    """May be set as a liaison and reads nothing else of the program: the
+    narrow case, where only their own presenters are theirs to see. The
+    Speaker liaisons team itself manages the program."""
+    return on_team(
         User.objects.create_user(
             username="liaison", email="liaison@example.com", first_name="Lena"
         ),
-        "Speaker liaisons",
+        "Liaising only",
+        grants=LIAISE_ONLY,
     )
 
 

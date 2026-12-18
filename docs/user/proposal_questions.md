@@ -64,8 +64,8 @@ answering the same thing in one line under the question.
 
 | Who sees the answer | Who that is |
 |---|---|
-| Organizers only | People who run the program (the Organizers and Program teams, through "Manage the program"). Proposal reviewers, speaker liaisons and other program readers do not see it. |
-| Organizers and proposal reviewers | The above, plus anyone who can approve and decline proposals. Someone who only reads the program (a Recordings member, a speaker liaison) does not see it. The default. |
+| Organizers only | People who run the program (the Organizers, Program and Speaker liaisons teams, through "Manage the program"). Proposal reviewers and other program readers do not see it. |
+| Organizers and proposal reviewers | The above, plus anyone who can approve and decline proposals. Someone who only reads the program (a Recordings member) does not see it. The default. |
 | Everyone, on the public program | Published with the session, or on the speaker's public profile, once the program is public. Shown in the public API alongside the session or the presenter. |
 
 The person who gave an answer always sees their own. An answer about the

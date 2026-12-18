@@ -47,13 +47,17 @@ Expects: board (board.build_post_production_board)
                             {% endif %}
                         </th>
                         <td class="small text-nowrap">
-                            {% if row.raw and row.raw.has_thumbnail %}
+                            {% if row.raw and row.raw.has_thumbnail and row.can_download %}
                                 <div class="mb-1">
                                     {% include "speakers/_media_thumb.html" with asset=row.raw session=row.session %}
                                 </div>
                             {% endif %}
                             {% if row.raw %}
-                                <a href="{% url 'speakers:media_download' row.session.slug row.raw.pk %}">{% trans "raw" %} v{{ row.raw.version }}</a>
+                                {% if row.can_download %}
+                                    <a href="{% url 'speakers:media_download' row.session.slug row.raw.pk %}">{% trans "raw" %} v{{ row.raw.version }}</a>
+                                {% else %}
+                                    {% trans "raw" %} v{{ row.raw.version }}
+                                {% endif %}
                                 {% if row.raw.duration_seconds is not None %}
                                     · {{ row.raw.duration_seconds|duration }}
                                 {% endif %}
@@ -62,7 +66,11 @@ Expects: board (board.build_post_production_board)
                             {% endif %}
                             <br>
                             {% if row.final %}
-                                <a href="{% url 'speakers:media_download' row.session.slug row.final.pk %}">{% trans "final cut" %} v{{ row.final.version }}</a>
+                                {% if row.can_download %}
+                                    <a href="{% url 'speakers:media_download' row.session.slug row.final.pk %}">{% trans "final cut" %} v{{ row.final.version }}</a>
+                                {% else %}
+                                    {% trans "final cut" %} v{{ row.final.version }}
+                                {% endif %}
                             {% else %}
                                 <span class="text-secondary">{% trans "no final cut" %}</span>
                             {% endif %}

@@ -588,12 +588,14 @@ way into the organizers' email (`emails.as_written`), for the reason the
 co-presenter note is fenced: a proposer's words reach organizers as words,
 never as a link or an image.
 
-**Liaison scoping is deliberately absent here.** Everywhere else a liaison
-sees only their own presenters; the proposal queue shows them the whole
-edition's. Someone proposing for the first time has no liaison, so scoping
-by one would leave a liaison staring at an empty queue while proposals
-waited. Deciding stays organizer-only (`can_decide`), so what a liaison has
-is a reading of the program's inbox.
+**Liaison scoping is deliberately absent here.** Everywhere else someone
+set as a liaison who holds no program permission sees only their own
+presenters; the proposal queue shows them the whole edition's. Someone
+proposing for the first time has no liaison, so scoping by one would leave
+them staring at an empty queue while proposals waited. Deciding reads its
+own check (`can_decide`), so what they have is a reading of the program's
+inbox. A member of the Speaker liaisons team manages the program and
+decides like anyone else who does.
 
 ### Items nobody can start yet (readiness)
 
@@ -1036,11 +1038,12 @@ installed; this app keeps small factory functions in `tests/speakers/factories.p
   edition is off and sets `self.conference`. The row also hosts later
   per-edition settings (program visibility, pretix, media limits).
 - Organizer predicate: `speakers.permissions.is_speaker_organizer` reads
-  `speakers.manage_program` (the Organizers and Program sets
-  carry it), and `can_view_program` reads `speakers.view_program`, which
-  managing implies. Liaisons are `Presenter.liaison` users;
-  `SessionQuerySet.visible_to` and `PresenterQuerySet.visible_to` show
-  everything to a program reader and a liaison only their presenters, and
+  `speakers.manage_program` (the Organizers, Program and Speaker
+  liaisons sets carry it), and `can_view_program` reads
+  `speakers.view_program`, which managing implies. Liaisons are
+  `Presenter.liaison` users; `SessionQuerySet.visible_to` and
+  `PresenterQuerySet.visible_to` show everything to a program reader, and
+  to a liaison who reads nothing of the program only their presenters, and
   the `SpeakerStaffRequiredMixin` (read or liaise) /
   `SpeakerOrganizerRequiredMixin` (manage) mixins gate the organizer side.
   Three more permissions split content and settings work off the program:
@@ -1264,7 +1267,8 @@ installed; this app keeps small factory functions in `tests/speakers/factories.p
   downloads take the filters in the page's URL (search, liaison), and a
   filtered file has the same name as a full one, `presenters-<edition>`,
   so a designer with two copies should look inside. Both views are
-  liaison-scoped like the rest of the page; nothing here is public, which
+  scoped like the rest of the page, for a liaison who does not read the
+  program; nothing here is public, which
   is why the downloads are not on the Publishing page.
 - The presenter's schedule page (design §2.4) is `schedule.presenter_schedule`:
   public sessions plus the viewer's own in any on-schedule status, grouped
@@ -1446,8 +1450,11 @@ installed; this app keeps small factory functions in `tests/speakers/factories.p
   `slot.removed` (drafting); the session-level `session.scheduled`/
   `session.rescheduled`/`session.unscheduled` entries are written by the
   publish (the editor's **Confirm schedule** button: it shares the
-  schedule with speakers and makes nothing public; "publish" in the UI
-  means the public program only). "Email the affected speakers" (default on) sends one recorded
+  schedule with speakers and makes no talk public, though on a program
+  that is already public the public schedule follows it (the times,
+  and program items placed or taken off), which is
+  why it also asks for `publish_program`; "publish" in the UI means the
+  public program only). "Email the affected speakers" (default on) sends one recorded
   mail per affected presenter via `send_schedule_update_task`; the
   presenter row rides in the email context because the resend guard keys
   on the record's context digest. Organizer pages (sessions list, session

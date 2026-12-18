@@ -7,6 +7,8 @@ from django.contrib.auth.models import User
 from django.urls import reverse
 
 from speakers.constants import SessionStatus
+from speakers.emails import organizer_recipients
+from tests.grants import LIAISE_ONLY, on_team
 
 from .factories import make_presenter, make_proposal, make_session, make_settings
 
@@ -99,7 +101,114 @@ class TestSpeakerLiaisonsMember:
         queue = reverse("speakers:checklist_queue")
         assert client.get(queue).status_code == 200
         assert queue in client.get(reverse("volunteer:index")).content.decode()
-        # Reading the program is still not theirs.
+
+    def test_manages_the_program_for_every_speaker(
+        self, client, join_team, conference, enabled
+    ):
+        """Being set on a presenter says who looks after them; the team is
+        what lets a liaison in, and it lets them help with everyone."""
+        lena = join_team(User.objects.create_user(username="lena"), "Speaker liaisons")
+        theirs = make_presenter(conference, display_name="Ada", liaison=lena)
+        other = make_presenter(conference, display_name="Grace")
+        session = make_session(conference, title="Not theirs")
+        client.force_login(lena)
+        names = [p.display_name for p in client.get(PRESENTERS).context["table"].data]
+        assert names == ["Ada", "Grace"]
+        for url in (
+            SESSIONS,
+            NEW_SESSION,
+            NEW_PRESENTER,
+            theirs.get_absolute_url(),
+            other.get_absolute_url(),
+            reverse("speakers:presenter_edit", args=[other.slug]),
+            session.get_absolute_url(),
+            reverse("speakers:proposal_queue"),
+        ):
+            assert client.get(url).status_code == 200, url
+        assert client.get(reverse("speakers:proposal_queue")).context["can_decide"]
+        # Publishing, templates, guides and settings stay with other teams.
+        for url in (TEMPLATES, HANDBOOK, TYPES, reverse("speakers:program_publishing")):
+            assert client.get(url).status_code == 403, url
+
+    def test_is_not_offered_the_bulk_file_download(
+        self, client, join_team, organizer, enabled
+    ):
+        """The bulk download belongs to whoever sees session files, so the
+        Sessions list offers it to them and not to everyone who manages."""
+        export = reverse("speakers:media_export")
+        lena = join_team(User.objects.create_user(username="lena"), "Speaker liaisons")
+        client.force_login(lena)
+        page = client.get(SESSIONS).content.decode()
+        assert NEW_SESSION in page and export not in page
+        assert client.get(export).status_code == 403
+        client.force_login(organizer)
+        assert export in client.get(SESSIONS).content.decode()
+        recorder = join_team(User.objects.create_user(username="rec"), "Recordings")
+        client.force_login(recorder)
+        page = client.get(SESSIONS).content.decode()
+        assert export in page and NEW_SESSION not in page
+
+    def test_keeps_my_speakers_in_the_rail(
+        self, client, join_team, conference, enabled
+    ):
+        """They see everyone, so the rail entry goes to the presenter list
+        narrowed to the presenters they are set on."""
+        lena = join_team(User.objects.create_user(username="lena"), "Speaker liaisons")
+        lou = join_team(User.objects.create_user(username="lou"), "Speaker liaisons")
+        make_presenter(conference, display_name="Ada", liaison=lena)
+        make_presenter(conference, display_name="Grace")
+        mine = f"{PRESENTERS}?liaison={lena.pk}"
+        client.force_login(lena)
+        assert mine in client.get(reverse("volunteer:index")).content.decode()
+        names = [p.display_name for p in client.get(mine).context["table"].data]
+        assert names == ["Ada"]
+        client.force_login(lou)
+        home = client.get(reverse("volunteer:index")).content.decode()
+        assert "My speakers" not in home
+
+    def test_does_not_confirm_the_schedule(
+        self, client, join_team, grant_organizer, enabled
+    ):
+        """Confirming shares the grid with the speakers and, on a public
+        program, with the public: it asks for publishing too."""
+        lena = join_team(User.objects.create_user(username="lena"), "Speaker liaisons")
+        confirm = reverse("speakers:schedule_publish")
+        editor = reverse("speakers:schedule_editor")
+        client.force_login(lena)
+        preview = reverse("speakers:program_preview")
+        page = client.get(editor).content.decode()
+        assert confirm not in page
+        assert preview not in page
+        assert client.post(confirm, {"notify": "on"}).status_code == 403
+        client.force_login(grant_organizer(User.objects.create_user(username="ola")))
+        page = client.get(editor).content.decode()
+        assert confirm in page
+        assert preview in page
+
+    def test_gets_the_emails_that_go_to_whoever_manages_the_program(
+        self, join_team, enabled
+    ):
+        join_team(
+            User.objects.create_user(username="lena", email="lena@x.org"),
+            "Speaker liaisons",
+        )
+        on_team(
+            User.objects.create_user(username="lou", email="lou@x.org"),
+            "Liaising only",
+            grants=LIAISE_ONLY,
+        )
+        assert organizer_recipients() == ["lena@x.org"]
+
+    def test_liaising_without_the_program_opens_only_the_tasks_page(
+        self, client, conference, enabled
+    ):
+        lou = on_team(
+            User.objects.create_user(username="lou"),
+            "Liaising only",
+            grants=LIAISE_ONLY,
+        )
+        client.force_login(lou)
+        assert client.get(reverse("speakers:checklist_queue")).status_code == 200
         assert client.get(SESSIONS).status_code == 403
 
 

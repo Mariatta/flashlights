@@ -18,7 +18,15 @@ from .constants import (
     MediaStatus,
     Recordings,
 )
-from .models import ChecklistItem, MediaAsset, Presenter, Session, recordings
+from .models import (
+    ChecklistItem,
+    MediaAsset,
+    Presenter,
+    Session,
+    SessionPresenter,
+    recordings,
+)
+from .permissions import can_view_media
 from .spreadsheet import safe_cell
 
 POST_PRODUCTION_TAB = "POST_PRODUCTION"
@@ -107,11 +115,13 @@ def build_post_production_board(conference, user, sort="overdue"):
     session-scope pipeline items across, and where each video stands.
 
     Three queries whatever the size: sessions, their session-scope items,
-    and the READY raw and processed videos. Each row carries ``session``,
-    ``presenters`` (the confirmed names), ``cells``, ``open``, ``overdue``,
+    and the READY raw and processed videos; one more, for the sessions
+    they liaise, for someone who does not see every file. Each row carries
+    ``session``, ``presenters`` (the confirmed names), ``cells``, ``open``, ``overdue``,
     ``blocked`` (count), ``blocked_note`` (the first blocked item's note,
     the overage for the length check), ``next_due``, ``raw`` and ``final``
-    (the newest READY asset of each kind, or None).
+    (the newest READY asset of each kind, or None), and ``can_download``,
+    whether this person may fetch them.
     """
     today = current_date()
     # Which sessions have a recording to shepherd: the
@@ -153,6 +163,16 @@ def build_post_production_board(conference, user, sort="overdue"):
         kind__in=[MediaKind.RAW_VIDEO, MediaKind.PROCESSED_VIDEO],
     ).order_by("version", "id"):
         videos[asset.session_id][asset.kind] = asset  # the newest wins
+    sees_every_file = can_view_media(user)
+    liaised = (
+        set()
+        if sees_every_file
+        else set(
+            SessionPresenter.objects.filter(
+                session_id__in=session_ids, presenter__liaison=user
+            ).values_list("session_id", flat=True)
+        )
+    )
     rows = []
     for session in sessions:
         cells = [by_session[session.pk].get(title) for title in columns]
@@ -176,6 +196,7 @@ def build_post_production_board(conference, user, sort="overdue"):
                 "next_due": min(due_dates) if due_dates else None,
                 "raw": videos[session.pk].get(MediaKind.RAW_VIDEO),
                 "final": videos[session.pk].get(MediaKind.PROCESSED_VIDEO),
+                "can_download": sees_every_file or session.pk in liaised,
             }
         )
     if sort == "name":

@@ -247,3 +247,72 @@ class TestVideosColumn:
         with CaptureQueriesContext(connection) as after:
             client.get(SESSIONS)
         assert len(after) == len(before)
+
+
+@pytest.mark.django_db
+class TestFileLinksFollowWhoMayFetch:
+    """Someone who manages the program opens every session and the board,
+    and fetches the files only of the speakers they look after. The pages
+    link a file only where the link would open."""
+
+    @pytest.fixture
+    def manager(self, liaison):
+        return on_team(
+            liaison,
+            "Managing only",
+            grants=("speakers.manage_program", "speakers.view_program"),
+        )
+
+    @staticmethod
+    def download(session, asset):
+        return reverse("speakers:media_download", args=[session.slug, asset.pk])
+
+    def test_the_board_links_only_the_files_of_their_own_speakers(
+        self, client, manager, world
+    ):
+        board = build_post_production_board(world["loud"].conference, manager)
+        allowed = {row["session"].title: row["can_download"] for row in board["rows"]}
+        assert allowed == {"Loud set": True, "Quiet set": False}
+        client.force_login(manager)
+        html = client.get(BOARD, {"tab": "post_production"}).content.decode()
+        theirs = MediaAsset.objects.get(session=world["loud"])
+        assert self.download(world["loud"], theirs) in html
+        for other in MediaAsset.objects.filter(session=world["quiet"]):
+            assert self.download(world["quiet"], other) not in html
+        assert "final cut" in html
+
+    def test_the_board_links_every_file_for_who_sees_them_all(self, organizer, world):
+        board = build_post_production_board(world["loud"].conference, organizer)
+        assert all(row["can_download"] for row in board["rows"])
+
+    def test_query_count_does_not_grow_for_a_manager(
+        self, client, manager, world, conference
+    ):
+        client.force_login(manager)
+        with CaptureQueriesContext(connection) as before:
+            client.get(BOARD, {"tab": "post_production"})
+        for n in range(4):
+            session = performance(conference, f"Set {n}", make_presenter(conference))
+            video(session, version=1)
+        with CaptureQueriesContext(connection) as after:
+            client.get(BOARD, {"tab": "post_production"})
+        assert len(after) == len(before)
+
+    def test_the_files_tab_links_only_what_opens(self, client, manager, world):
+        """Every version is listed either way; the download, preview and
+        thumbnail addresses are on the page only for their own speakers."""
+        video(world["quiet"], version=0, content_type="video/mp4")
+        video(world["loud"], version=1, content_type="video/mp4")
+        client.force_login(manager)
+        for name, linked in (("loud", True), ("quiet", False)):
+            session = world[name]
+            html = client.get(session.get_absolute_url()).content.decode()
+            assets = list(MediaAsset.objects.filter(session=session))
+            assert len(assets) > 1
+            for asset in assets:
+                assert (self.download(session, asset) in html) is linked, asset
+                for fetch in ("media_preview", "media_thumbnail"):
+                    address = reverse(
+                        f"speakers:{fetch}", args=[session.slug, asset.pk]
+                    )
+                    assert linked or address not in html, address

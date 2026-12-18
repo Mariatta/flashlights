@@ -55,7 +55,7 @@ the pages show.
 | | `speakers.assign_checklistitem` | handing an organizer item to someone else |
 | | `speakers.liaise_presenters` | being offered as a presenter's liaison |
 | | `speakers.review_proposal` | the proposal queue and its decisions, without the rest of the program |
-| | `speakers.publish_program` | the Publishing tabs: visibility, each session's tick, the preview link, the websites allowed to show the program |
+| | `speakers.publish_program` | the Publishing tabs: visibility, each session's tick, the preview link, the websites allowed to show the program; with `manage_program`, confirming the schedule |
 | Recordings | `speakers.view/add/change/delete_mediaasset` | session files: seeing and downloading, uploading, editing, sharing and transcribing, deleting; the bulk downloads and the post-production board |
 | | `speakers.publish_session_video` | a session's YouTube link, publish time and premiere: the fields on the session form, and the Published video card on the session page for a holder who does not run the program |
 | Registrations | `ticketing.change_ticketingsettings` | the Tickets page, which holds the provider's token |
@@ -94,7 +94,7 @@ The presets, in `volunteer.permission_presets.PRESETS`:
 | Sponsorship | sponsor add/change/delete, the contract request, unconfirmed statuses, tiers, sponsorship notifications | |
 | Program | manage and view the program, assign items, liaise, templates, guides, review proposals, publish the program, view, upload and edit files, publish session videos | `change_speakersettings`, delete files |
 | Proposal reviewers | view the program, review proposals | |
-| Speaker liaisons | liaise presenters, assign items | |
+| Speaker liaisons | manage and view the program, liaise presenters, assign items | |
 | Recordings | view the program, view, upload and edit files, publish session videos | delete files, assign items |
 
 A team with no set at all is still a team: work reaches it through task

@@ -117,7 +117,7 @@ from .forms import (
 from .lifecycle import waiting_on_labels
 from .media import (
     asset_groups,
-    can_download,
+    file_link_context,
     line_titles,
     line_variants,
     media_for_speakers,
@@ -570,7 +570,9 @@ class SessionDetailView(SessionScopedMixin, DetailView):
         context["transcribe_offered"] = bool(settings.SPEAKER_TRANSCRIBE_ENGINE)
         context["video_kinds"] = VIDEO_KINDS
         context["can_upload_media"] = can_add_media(self.request.user)
-        context["can_download_media"] = can_download(self.request.user, self.object)
+        # The Files tab lists every file to whoever opens the page; the
+        # links to fetch one show only to who may.
+        context.update(file_link_context(self.request.user, self.object))
         context["open_uploads"] = (
             open_uploads(self.object, self.request.user)
             if context["can_upload_media"] and media_on
@@ -629,7 +631,8 @@ class SessionDetailView(SessionScopedMixin, DetailView):
 
 
 class SessionUpdateView(LoginRequiredMixin, SpeakerOrganizerRequiredMixin, UpdateView):
-    """Organizers only: liaisons read sessions but do not change them."""
+    """Whoever manages the program: a liaison who does not reads the
+    sessions of their presenters but does not change them."""
 
     model = Session
     form_class = SessionForm
@@ -949,8 +952,9 @@ class PresenterDetailView(PresenterScopedMixin, DetailView):
 class PresenterUpdateView(
     LoginRequiredMixin, SpeakerOrganizerRequiredMixin, UpdateView
 ):
-    """Organizers only. A liaison must not change the email an invitation
-    goes to, nor hand the presenter to another liaison."""
+    """Whoever manages the program. A liaison who does not must not change
+    the email an invitation goes to, nor hand the presenter to another
+    liaison."""
 
     model = Presenter
     form_class = PresenterForm
@@ -2895,9 +2899,10 @@ class ItemStatusView(ItemActionMixin, View):
 
 
 class ItemAssignView(ItemActionMixin, View):
-    """Organizers only: a liaison ticks and skips their presenter's items but
-    does not hand organizer work to someone else (#412 settled that liaisons
-    do not change organizer-side data)."""
+    """Whoever may assign items: a liaison who may not ticks and skips their
+    presenter's items but does not hand organizer work to someone else
+    (#412 settled that being a liaison does not by itself change
+    organizer-side data)."""
 
     def post(self, request, pk):
         if not can_assign_items(request.user):

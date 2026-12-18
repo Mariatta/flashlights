@@ -268,6 +268,9 @@ class TestSharing:
         assert html.strip().startswith('<tbody id="files-processed_video----"')
         assert 'name="shared" value="0"' in html and "Shared" in html
         assert "<html" not in html
+        # The swapped row keeps the file's own links.
+        download = reverse("speakers:media_download", args=[panel.slug, cut.pk])
+        assert download in html
         response = client.post(
             reverse("speakers:media_notes", args=[panel.slug, cut.pk]),
             {"notes_md": "audio clips at 4:10"},
@@ -275,6 +278,7 @@ class TestSharing:
         )
         assert response.status_code == 200
         assert 'value="audio clips at 4:10"' in response.content.decode()
+        assert download in response.content.decode()
         assert client.post(share_url(panel, cut), {"shared": "0"}).status_code == 302
 
     def test_the_share_forms_skip_the_raw_video(self, client, bucket, world, organizer):

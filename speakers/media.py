@@ -242,6 +242,16 @@ def can_upload(user, session, kind):
     return session.session_presenters.filter(presenter__user=user).exists()
 
 
+def file_link_context(user, session):
+    """What the organizer Files tab needs to know before it links a file,
+    for the page and for a file group rendered on its own: whether this
+    person may fetch the session's files (``can_download_media``) and its
+    opposite (``media_links_off``), which the row of an earlier version
+    reads so that the speaker's page, which never sets it, keeps its links."""
+    allowed = can_download(user, session)
+    return {"can_download_media": allowed, "media_links_off": not allowed}
+
+
 def can_download(user, session, asset=None):
     """Who may fetch a session's files. Organizers and the session's
     liaisons: everything. A presenter on an accepted session (a proposal
