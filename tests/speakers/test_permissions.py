@@ -143,6 +143,10 @@ class TestSpeakerLiaisonsMember:
         assert client.get(export).status_code == 403
         client.force_login(organizer)
         assert export in client.get(SESSIONS).content.decode()
+        recorder = join_team(User.objects.create_user(username="rec"), "Recordings")
+        client.force_login(recorder)
+        page = client.get(SESSIONS).content.decode()
+        assert export in page and NEW_SESSION not in page
 
     def test_keeps_my_speakers_in_the_rail(
         self, client, join_team, conference, enabled
