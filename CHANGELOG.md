@@ -261,6 +261,14 @@ for community apps is marked **Breaking**.
   that holds its content, and the others are tinted. Before, tabs were
   an underline that was easy to miss. Tabs stay on one row: on a narrow
   screen the row scrolls sideways.
+- **The organizers' Sessions and Presenters lists use two rows.** On
+  Presenters, a presenter's row holds their own details and their
+  sessions follow in a row under it, one line per session with its
+  role, type and status in columns. On Sessions, a session's row is
+  about the session and its presenters follow in a row under it, each
+  beside their own liaison. Someone on several sessions, or a session
+  with several presenters, stays readable. The Presenters expanded view
+  and the downloads are unchanged.
 
 ## 0.5.1 (2026-11-11)
 

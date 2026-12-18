@@ -106,16 +106,46 @@ class TestDataView:
         assert "Download CSV" in content and "Collapse" in content
         assert not hasattr(response.context["table"], "page")  # unpaginated
 
-    def test_the_default_is_the_basic_list(self, client, organizer, people):
-        """Name, email, sessions one per line, Discord, the invitation's
-        state, liaison; no links; Expand offered."""
+    def test_the_default_is_the_basic_list(self, client, conference, organizer, people):
+        """Name, email, Discord, the invitation's state, liaison, and the
+        sessions in a row under the presenter, one per line; no links;
+        Expand offered."""
         client.force_login(organizer)
         response = client.get(LIST)
         content = response.content.decode()
         assert response.context["view"] == "basic"
         assert "page-wide" not in content
         assert "ada_l" in content and "Lena" in content and "Django 101" in content
-        assert re.search(r"<li><a [^>]+>Django 101</a>", content)  # a list item
+        # No Session column: the sessions are a row of their own under the
+        # presenter, spanning the table, each with its role, type and status.
+        columns = [column.name for column in response.context["table"].columns]
+        assert "sessions" not in columns
+        rows = re.findall(
+            r'<tr class="sub-row presenter-sessions">\s*<td colspan="(\d+)">(.*?)</table>',
+            content,
+            re.S,
+        )
+        # Grace is on nothing, so only Ada has one.
+        assert [span for span, _ in rows] == [
+            str(len(response.context["table"].columns))
+        ]
+        ada = rows[0][1]
+        assert re.search(r"<a [^>]+>Django 101</a>", ada)
+        assert "Moderator" in ada and "Panel" in ada
+        assert people["panel"].get_status_display() in ada
+        # The list says whose sessions these are, for a screen reader.
+        assert 'aria-label="Sessions of Ada"' in ada
+        assert ada.count("<tr>") == 2  # the headings and one session
+        headers = re.findall(r'<th scope="col">\s*(\w+)\s*</th>', ada)
+        assert headers == ["Session", "Role", "Type", "Status"]
+        # A second session is a second line of the same row.
+        add_presenter(make_session(conference, title="Zen of tests"), people["ada"])
+        content = client.get(LIST).content.decode()
+        ada = re.search(
+            r'<tr class="sub-row presenter-sessions">.*?</table>', content, re.S
+        ).group()
+        assert ada.count("<tr>") == 3
+        assert ada.index("Django 101") < ada.index("Zen of tests")
         assert re.search(r">\s*Invitation\s*<", content)
         assert "github.com/ada" not in content and "Europe/London" not in content
         assert "Expand" in content and "?view=data" in content

@@ -11,11 +11,6 @@ from .models import InvitationStatus, Presenter, Session
 
 # What an empty cell shows, in the muted text the tables use for absence.
 EMPTY_CELL = mark_safe('<span class="text-secondary">—</span>')
-# The clock after a presenter who has not confirmed yet.
-UNCONFIRMED_MARK = mark_safe(
-    ' <i class="icon-clock text-secondary" title="Not yet confirmed"></i>'
-)
-
 # Next to the status of a session one of its speakers withdrew from.
 WITHDREW_BADGE = mark_safe(
     '<span class="badge text-bg-warning">Speaker withdrew</span>'
@@ -50,43 +45,26 @@ def status_badge(session):
 
 
 class SessionTable(tables.Table):
-    """The sessions list (design mockup §3.1): what it is, who is on it,
-    where it stands, when it runs, who looks after it."""
+    """The sessions list: what it is, where it stands, when it runs. Who is
+    on it, and who looks after each of them, is a row of its own under each
+    session (the template adds it)."""
 
     title = tables.Column(linkify=True)
     kind = tables.Column(
         accessor="kind__name", order_by="kind__sort_order", verbose_name="Type"
     )
-    presenters = tables.Column(empty_values=(), orderable=False)
     status = tables.Column()
     slot = tables.Column(empty_values=(), orderable=False, verbose_name="Slot")
     videos = tables.Column(empty_values=(), orderable=False, verbose_name="Videos")
-    liaison = tables.Column(empty_values=(), orderable=False)
 
     class Meta:
         model = Session
-        fields = ("title", "kind", "presenters", "status", "slot", "videos", "liaison")
+        template_name = "speakers/_session_table.html"
+        fields = ("title", "kind", "status", "slot", "videos")
         attrs = {
-            "class": "table table-hover table-bordered table-sm",
+            "class": "table table-bordered table-sm table-subrows",
             "thead": {"class": "table-light"},
         }
-
-    def render_presenters(self, record):
-        links = record.presenter_links
-        if not links:
-            return EMPTY_CELL
-        return format_html_join(
-            ", ",
-            '{} <span class="badge text-bg-light border">{}</span>{}',
-            (
-                (
-                    link.presenter.display_name,
-                    link.role.name,
-                    ("" if link.is_confirmed else UNCONFIRMED_MARK),
-                )
-                for link in links
-            ),
-        )
 
     def render_status(self, record):
         badge = status_badge(record)
@@ -147,12 +125,6 @@ class SessionTable(tables.Table):
             )
         return text
 
-    def render_liaison(self, record):
-        liaisons = record.liaisons
-        if not liaisons:
-            return ""
-        return ", ".join(u.get_full_name() or u.username for u in liaisons)
-
     def render_title(self, value, record):
         return format_html('<a href="{}">{}</a>', record.get_absolute_url(), value)
 
@@ -201,36 +173,33 @@ def invitation_badge(invitation, links=()):
 
 class PresenterTable(tables.Table):
     """The presenter list's basic view: who, how to reach them (email and
-    Discord), what they are on, where their invitation stands, who looks
-    after them."""
+    Discord), where their invitation stands, who looks after them. What
+    they are on is a row of its own under each presenter, one line per
+    session (the template adds it), so several sessions stay readable."""
 
     display_name = tables.Column(verbose_name="Name")
     email = tables.Column()
-    sessions = tables.Column(verbose_name="Session", empty_values=(), orderable=False)
     discord_username = tables.Column(verbose_name="Discord", orderable=False)
     invitation = tables.Column(empty_values=(), orderable=False)
     liaison = tables.Column(accessor="liaison", orderable=False)
 
     class Meta:
         model = Presenter
+        template_name = "speakers/_presenter_table.html"
         fields = (
             "display_name",
             "email",
-            "sessions",
             "discord_username",
             "invitation",
             "liaison",
         )
         attrs = {
-            "class": "table table-hover table-bordered table-sm",
+            "class": "table table-bordered table-sm table-subrows",
             "thead": {"class": "table-light"},
         }
 
     def render_display_name(self, value, record):
         return person_cell(value, href=record.get_absolute_url())
-
-    def render_sessions(self, record):
-        return session_list(record)
 
     def render_invitation(self, record):
         return invitation_badge(record.latest_invitation, record.session_links)

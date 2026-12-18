@@ -536,6 +536,45 @@ a.card:hover {
     --bs-table-hover-bg: var(--night-100);
 }
 
+/* A table whose rows each have a second row under them (a presenter's
+   sessions, a session's presenters). The two read as one record: no rule
+   between them, the second row tinted and indented, and a heavier rule
+   before the next record. */
+.table-subrows tr:has(+ .sub-row) {
+    border-bottom-color: transparent;
+}
+
+/* The last row of every record, with or without a second row. */
+.table-subrows > tbody > tr:not(:has(+ .sub-row)) {
+    border-bottom: 2px solid var(--border-default);
+}
+
+.table-subrows .sub-row > td {
+    padding: 4px 12px 12px 32px;
+    background: var(--surface-sunken);
+}
+
+.table-subrows .sub-table {
+    --bs-table-bg: transparent;
+    width: auto;
+}
+
+/* The first column is the same width in every row's table, so the columns
+   after it line up down the page. A long title wraps inside that width. */
+.table-subrows .sub-table th:first-child,
+.table-subrows .sub-table td:first-child {
+    width: 20rem;
+    min-width: 20rem;
+    max-width: 20rem;
+    overflow-wrap: anywhere;
+}
+
+.table-subrows .sub-table th,
+.table-subrows .sub-table td {
+    padding: 2px 32px 2px 0;
+    background: transparent;
+}
+
 .list-group {
     --bs-list-group-border-color: var(--border-subtle);
     --bs-list-group-border-radius: var(--radius-lg);
