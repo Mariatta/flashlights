@@ -559,11 +559,14 @@ a.card:hover {
     width: auto;
 }
 
-/* The first column is as wide in every row's table, so the second lines up
-   down the page. */
+/* The first column is the same width in every row's table, so the columns
+   after it line up down the page. A long title wraps inside that width. */
 .table-subrows .sub-table th:first-child,
 .table-subrows .sub-table td:first-child {
+    width: 20rem;
     min-width: 20rem;
+    max-width: 20rem;
+    overflow-wrap: anywhere;
 }
 
 .table-subrows .sub-table th,
