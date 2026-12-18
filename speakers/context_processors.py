@@ -67,8 +67,10 @@ def speaker_module(request):
       My proposals. Lazy: a page that does not show them runs no query
       for them.
     """
-    # A handful of queries per authenticated render: the liaison lookup is
-    # skipped for organizers, who already see everything, and the queue
+    # A handful of queries per authenticated render: the liaison flag is
+    # not looked up for organizers, who already see everything (their own
+    # "My speakers" link is lazy, one query where the personal rail is
+    # drawn and none elsewhere), and the queue
     # predicate answers from the permission alone for them. The editions
     # are read once per request (``speakers.editions``), shared with the
     # view and the switcher.
