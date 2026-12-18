@@ -11,7 +11,7 @@ from django.urls import reverse
 
 from portal.models import Conference
 from volunteer.constants import ApplicationStatus
-from volunteer.forms import VolunteerProfileReviewForm
+from volunteer.forms import VolunteerProfileForm, VolunteerProfileReviewForm
 from volunteer.models import Team, VolunteerProfile
 from volunteer.permission_presets import (
     CATALOGUE,
@@ -665,6 +665,20 @@ class TestAProfileIsItsOwners:
         member.refresh_from_db()
         assert member.user.username == "mem"
         assert member.github_username == "veevee"
+
+    def test_the_form_never_hands_a_profile_to_whoever_saves_it(
+        self, member, django_user_model
+    ):
+        """The view finds only the owner's profile; the form holds the
+        same line by itself."""
+        stranger = django_user_model.objects.create_user(username="mallory")
+        form = VolunteerProfileForm(
+            profile_payload(member.teams.get()), instance=member, user=stranger
+        )
+        assert form.is_valid(), form.errors
+        form.save()
+        member.refresh_from_db()
+        assert member.user.username == "mem"
 
     def test_only_the_owner_deletes_it(self, client, member, django_user_model):
         url = reverse("volunteer:volunteer_profile_delete", kwargs={"pk": member.pk})
