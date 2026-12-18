@@ -186,7 +186,7 @@ publish program ────────────────►  card goes p
 | Role | Sees | Does |
 |---|---|---|
 | **Organizer** | everything in the edition | add sessions and presenters, invite, schedule, publish, edit checklist templates, complete organizer tasks |
-| **Speaker liaison** (volunteer on the Speaker liaisons team) | everything in the edition | what whoever manages the program does, short of publishing, templates, guides and files (they download only the files of the presenters they are set on); the presenters they are set on are the ones they look after |
+| **Speaker liaison** (volunteer on the Speaker liaisons team) | everything in the edition | what whoever manages the program does, short of confirming the schedule, publishing, templates, guides and files (they download only the files of the presenters they are set on); the presenters they are set on are the ones they look after |
 | **Presenter** (speaker, panelist, moderator, host, performer) | their own profile and sessions, co-presenters' names and bios, the schedule, their checklist, and the organizer checklist for them | edit own profile and session content, tick own checklist items, upload their video |
 | **Public** | published sessions and presenters through the widget and API | read |
 
