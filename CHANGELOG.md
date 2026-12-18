@@ -336,6 +336,15 @@ for community apps is marked **Breaking**.
   whom, and who changed the email the invitation goes to. It does not
   keep the old or new email address. Changes made before this release
   are not listed.
+- **Security: a volunteer can no longer give themselves a team's
+  access.** An approved volunteer could tick any team that was open to
+  new members on their own profile and hold what the team grants at
+  once. They now join only teams that grant nothing they do not already
+  hold; a volunteer reviewer adds them to the others. An applicant can
+  still name any open team, and whoever approves the application must
+  hold what each of its teams grants, the ones the applicant named
+  included. After upgrading, check the members of every team that
+  grants permissions and was open to new members.
 
 ## 0.5.1 (2026-11-11)
 
