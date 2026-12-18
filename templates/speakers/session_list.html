@@ -19,23 +19,25 @@
                 {% blocktranslate with conference=conference.name %}Everything on the {{ conference }} schedule: workshops, panels, performances, and the program skeleton.{% endblocktranslate %}
             </p>
         </div>
-        <div class="d-flex gap-2">
-            {% if perms.speakers.manage_program %}
-                <a class="btn btn-primary" href="{% url 'speakers:session_create' %}">
-                    <i class="icon-plus"></i> {% trans "New session" %}
-                </a>
-                <a class="btn btn-outline-primary"
-                   href="{% url 'speakers:program_item_create' %}">
-                    <i class="icon-plus"></i> {% trans "Program item" %}
-                </a>
-            {% endif %}
-            {% if perms.speakers.view_mediaasset %}
-                <a class="btn btn-outline-secondary"
-                   href="{% url 'speakers:media_export' %}">
-                    <i class="icon-download"></i> {% trans "Download files" %}
-                </a>
-            {% endif %}
-        </div>
+        {% if perms.speakers.manage_program or perms.speakers.view_mediaasset %}
+            <div class="d-flex gap-2">
+                {% if perms.speakers.manage_program %}
+                    <a class="btn btn-primary" href="{% url 'speakers:session_create' %}">
+                        <i class="icon-plus"></i> {% trans "New session" %}
+                    </a>
+                    <a class="btn btn-outline-primary"
+                       href="{% url 'speakers:program_item_create' %}">
+                        <i class="icon-plus"></i> {% trans "Program item" %}
+                    </a>
+                {% endif %}
+                {% if perms.speakers.view_mediaasset %}
+                    <a class="btn btn-outline-secondary"
+                       href="{% url 'speakers:media_export' %}">
+                        <i class="icon-download"></i> {% trans "Download files" %}
+                    </a>
+                {% endif %}
+            </div>
+        {% endif %}
     </div>
     <form method="get" class="row row-cols-lg-auto g-2 align-items-end mb-3">
         {% bootstrap_form filter.form layout="inline" %}

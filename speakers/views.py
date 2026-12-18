@@ -571,6 +571,9 @@ class SessionDetailView(SessionScopedMixin, DetailView):
         context["video_kinds"] = VIDEO_KINDS
         context["can_upload_media"] = can_add_media(self.request.user)
         context["can_download_media"] = can_download(self.request.user, self.object)
+        # The Files tab lists every file to whoever opens the page; the
+        # links to fetch one show only to who may.
+        context["media_links_off"] = not context["can_download_media"]
         context["open_uploads"] = (
             open_uploads(self.object, self.request.user)
             if context["can_upload_media"] and media_on
