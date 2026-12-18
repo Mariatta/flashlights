@@ -95,7 +95,37 @@ class VolunteerProfileForm(HandleFieldsMixin, ModelForm):
 
     def clean(self):
         cleaned_data = super().clean()
+        self._refuse_joining_teams_that_grant(cleaned_data.get("teams"))
         return cleaned_data
+
+    def _refuse_joining_teams_that_grant(self, chosen):
+        """Team membership hands an approved volunteer the team's
+        permissions at once, so an approved volunteer does not add
+        themselves to a team that grants any they do not hold: a reviewer
+        does that. An application still waiting may name any open team,
+        since it grants nothing until a reviewer approves it, and the
+        review asks the reviewer to hold what those teams grant."""
+        if (
+            chosen is None
+            or not self.instance.pk
+            or self.instance.application_status != ApplicationStatus.APPROVED
+        ):
+            return
+        before = set(self.instance.teams.all())
+        user = self.instance.user
+        beyond = sorted(
+            team.short_name
+            for team in chosen
+            if team not in before and not holds_all(user, team.permissions.all())
+        )
+        if beyond:
+            self.add_error(
+                "teams",
+                "Joining "
+                + ", ".join(beyond)
+                + " gives access in the portal, so a volunteer reviewer adds "
+                "you: ask the organizers.",
+            )
 
     def __init__(self, *args, **kwargs):
         self.user = kwargs.pop("user", None)
@@ -194,11 +224,20 @@ class VolunteerProfileReviewForm(ModelForm):
     def _refuse_teams_beyond_the_reviewer(self, chosen):
         """Joining a team hands its members' permissions over, and leaving
         it takes them away: a reviewer who does not hold them all neither
-        adds nor removes anyone there."""
+        adds nor removes anyone there. Approving an application is what
+        makes its teams grant anything, so every team it ends up with
+        counts as added by whoever approves it, the ones the applicant
+        named themselves included; unticking one of those takes nothing
+        away from anyone."""
         before = set(self.instance.teams.all()) if self.instance.pk else set()
+        approving = self.instance.application_status in (
+            ApplicationStatus.PENDING,
+            ApplicationStatus.WAITLISTED,
+        )
+        changed = chosen if approving else chosen ^ before
         beyond = sorted(
             team.short_name
-            for team in chosen ^ before
+            for team in changed
             if not holds_all(self.user, team.permissions.all())
         )
         if beyond:
