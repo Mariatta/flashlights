@@ -147,7 +147,7 @@ class TestProposalReviewers:
         make_proposal(past, past_presenter)
         slug = [proposed.slug]
         on_link = [proposed.slug, link.pk]
-        # Every form the page can carry, and the item's own actions.
+        # The forms on the page's tabs, and the item's own actions.
         changes = [
             reverse("speakers:session_edit", args=slug),
             reverse("speakers:session_cancel", args=slug),

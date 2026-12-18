@@ -169,10 +169,10 @@ organizers' email address from the same settings. The page is one table,
 like **Sessions**: filter it by status, type, or a title or speaker's name,
 and sort it by its headings. The proposals waiting for an answer come
 first. Each proposal is two rows: the session proposed, then everyone on
-it with their role, each name a link to that speaker's page. The summary and the answers
-to your questions about the session are on the proposal's own page, one
-click on its title; the answers about a speaker are on that speaker's
-page. On the list you can:
+it with their role, each name a link to that speaker's page. The summary
+and the answers to your questions about the session are on the proposal's
+own page, one click on its title; the answers about a speaker are on that
+speaker's page. On the list you can:
 
 - **Approve**: the speaker is confirmed on the session and their checklist is
   created, as when an invitation is accepted. They get an email titled "Your

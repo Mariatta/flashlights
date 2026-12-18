@@ -903,6 +903,12 @@ class TestDeciding:
         def page_rows(response):
             return [row.record for row in response.context["table"].paginated_rows]
 
+        latest_first = list(
+            Proposal.objects.order_by("-submitted_at", "-id").values_list(
+                "pk", flat=True
+            )
+        )
+        oldest_first = latest_first[::-1]
         sorts = (
             None,
             "title",
@@ -914,10 +920,19 @@ class TestDeciding:
         )
         for sort in sorts:
             query = {"sort": sort} if sort else {}
-            first = page_rows(client.get(QUEUE, query))
+            response = client.get(QUEUE, query)
+            # The database may hand back tied rows in a steady order by
+            # chance, so the ordering asked for is what is pinned.
+            ordering = response.context["table"].data.data.query.order_by
+            assert tuple(ordering[-2:]) == ("-submitted_at", "-id"), sort
+            first = page_rows(response)
             second = page_rows(client.get(QUEUE, {**query, "page": 2}))
             assert (len(first), len(second)) == (50, 1), sort
-            assert len({p.pk for p in first} | {p.pk for p in second}) == 51, sort
+            # Every row shares the key, so the order is the tiebreak's:
+            # the latest sent first, which is not the order they were
+            # made in. Sent is the one key that tells them apart.
+            shown = [p.pk for p in first + second]
+            assert shown == (oldest_first if sort == "submitted_at" else latest_first)
 
     def test_sorting_by_answered_leaves_what_has_no_answer_last(
         self, client, conference, enabled, organizer
