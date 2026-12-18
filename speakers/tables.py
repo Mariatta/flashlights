@@ -1,6 +1,8 @@
 from datetime import UTC
 
 import django_tables2 as tables
+from django.db.models import Case, F, Q, When
+from django.db.models.functions import Lower
 from django.urls import reverse
 from django.utils.formats import date_format
 from django.utils.html import format_html, format_html_join
@@ -323,14 +325,8 @@ class ProposalTable(tables.Table):
     title = tables.TemplateColumn(
         template_code=queue_cell("_title.html"), accessor="session__title"
     )
-    kind = tables.Column(
-        accessor="session__kind__name",
-        order_by="session__kind__sort_order",
-        verbose_name="Type",
-    )
-    status = tables.Column(
-        accessor="decision", order_by="queue_rank", verbose_name="Status"
-    )
+    kind = tables.Column(accessor="session__kind__name", verbose_name="Type")
+    status = tables.Column(accessor="decision", verbose_name="Status")
     submitted_at = tables.DateColumn(format="j M Y", verbose_name="Sent")
     decided_at = tables.TemplateColumn(
         template_code=queue_cell("_decided.html"),
@@ -351,6 +347,38 @@ class ProposalTable(tables.Table):
             # A heading and its sort arrows stay on one line.
             "th": {"class": "text-nowrap"},
         }
+
+    @staticmethod
+    def _sorted(queryset, is_descending, key):
+        """Rows by ``key``, then the latest first. The last key is the
+        row's own number, so rows that share a title, a type or a status
+        keep one order from page to page."""
+        key = key.desc(nulls_last=True) if is_descending else key.asc(nulls_last=True)
+        return queryset.order_by(key, "-submitted_at", "-id"), True
+
+    def order_title(self, queryset, is_descending):
+        """Without regard to case, whatever the database's collation."""
+        return self._sorted(queryset, is_descending, Lower("session__title"))
+
+    def order_kind(self, queryset, is_descending):
+        return self._sorted(queryset, is_descending, F("session__kind__sort_order"))
+
+    def order_status(self, queryset, is_descending):
+        return self._sorted(queryset, is_descending, F("queue_rank"))
+
+    def order_submitted_at(self, queryset, is_descending):
+        return self._sorted(queryset, is_descending, F("submitted_at"))
+
+    def order_decided_at(self, queryset, is_descending):
+        """By when it was answered. A proposal still waiting and a
+        withdrawn one show nothing in this column and come last either
+        way: a withdrawal's time is not an answer's."""
+        answered_at = Case(
+            When(~Q(decision=ProposalDecision.WITHDRAWN), then="decided_at")
+        )
+        return self._sorted(
+            queryset.annotate(answered_at=answered_at), is_descending, F("answered_at")
+        )
 
     def render_status(self, record):
         badge = format_html(
