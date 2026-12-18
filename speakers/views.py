@@ -117,7 +117,7 @@ from .forms import (
 from .lifecycle import waiting_on_labels
 from .media import (
     asset_groups,
-    can_download,
+    file_link_context,
     line_titles,
     line_variants,
     media_for_speakers,
@@ -570,10 +570,9 @@ class SessionDetailView(SessionScopedMixin, DetailView):
         context["transcribe_offered"] = bool(settings.SPEAKER_TRANSCRIBE_ENGINE)
         context["video_kinds"] = VIDEO_KINDS
         context["can_upload_media"] = can_add_media(self.request.user)
-        context["can_download_media"] = can_download(self.request.user, self.object)
         # The Files tab lists every file to whoever opens the page; the
         # links to fetch one show only to who may.
-        context["media_links_off"] = not context["can_download_media"]
+        context.update(file_link_context(self.request.user, self.object))
         context["open_uploads"] = (
             open_uploads(self.object, self.request.user)
             if context["can_upload_media"] and media_on

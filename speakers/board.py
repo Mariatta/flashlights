@@ -116,8 +116,8 @@ def build_post_production_board(conference, user, sort="overdue"):
 
     Three queries whatever the size: sessions, their session-scope items,
     and the READY raw and processed videos; one more, for the sessions
-    they liaise, for someone who does not see every file. Each row carries ``session``,
-    ``presenters`` (the confirmed names), ``cells``, ``open``, ``overdue``,
+    they liaise, for someone who does not see every file. Each row carries
+    ``session``, ``presenters`` (the confirmed names), ``cells``, ``open``, ``overdue``,
     ``blocked`` (count), ``blocked_note`` (the first blocked item's note,
     the overage for the length check), ``next_due``, ``raw`` and ``final``
     (the newest READY asset of each kind, or None), and ``can_download``,
