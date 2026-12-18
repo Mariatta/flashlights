@@ -77,7 +77,7 @@ answered. A session an organizer created without a proposal has no such
 page. An answer about a speaker stays with that speaker and the people in
 the table.
 
-Answers appear under **Their answers** on the proposal queue, on the
+Answers appear on the
 session page and on the presenter page, each with a badge saying who reads
 it: "public", "organizers only" or "organizers and reviewers". On the
 proposal's page the last two also name the presenters.
@@ -101,6 +101,5 @@ A person's affiliations (workplace, project, community, school) are kept
 once on their account and shown with their volunteer profile and their
 speaker profile. They are edited on **Update profile**, on **My speaker
 profile**, and in the **About you** half of the proposal form, and they
-appear on the proposal queue beside the proposer's name and on the
-presenter page. They are not published: the public program and its API do
-not carry them.
+appear on the presenter page. They are not published: the public program
+and its API do not carry them.

@@ -1,11 +1,16 @@
+from datetime import UTC
+
 import django_tables2 as tables
+from django.db.models import Case, F, Q, When
+from django.db.models.functions import Lower
 from django.urls import reverse
+from django.utils.formats import date_format
 from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
 
 from portal.people import person_cell
 
-from .constants import SessionStatus
+from .constants import ProposalDecision, SessionStatus
 from .directory import invitation_label
 from .models import InvitationStatus, Presenter, Session
 
@@ -293,3 +298,109 @@ class PresenterDataTable(tables.Table):
 
     def render_liaison(self, value):
         return value.get_full_name() or value.username
+
+
+def queue_cell(name):
+    """A proposals page cell as template code that includes its partial.
+    A column given the template's name renders it as a page of its own,
+    which runs every context processor again for each cell; an include
+    renders inside the page's context, at no query."""
+    return f'{{% include "speakers/proposal_queue/{name}" %}}'
+
+
+PROPOSAL_BADGE_CLASSES = {
+    ProposalDecision.PENDING: "text-bg-warning",
+    ProposalDecision.APPROVED: "text-bg-success",
+    ProposalDecision.REJECTED: "text-bg-secondary",
+    ProposalDecision.WITHDRAWN: "text-bg-light border",
+}
+
+
+class ProposalTable(tables.Table):
+    """The organizers' proposals list: what was proposed, where it stands,
+    when it was sent and answered, and the answer to give. Who is on it is
+    a row of its own under each proposal (the template adds it). Rows come
+    from ``ProposalQuerySet.for_review_queue``."""
+
+    title = tables.TemplateColumn(
+        template_code=queue_cell("_title.html"), accessor="session__title"
+    )
+    kind = tables.Column(accessor="session__kind__name", verbose_name="Type")
+    status = tables.Column(accessor="decision", verbose_name="Status")
+    submitted_at = tables.DateColumn(format="j M Y", verbose_name="Sent")
+    decided_at = tables.TemplateColumn(
+        template_code=queue_cell("_decided.html"),
+        verbose_name="Answered",
+        empty_values=(),
+    )
+    answer = tables.TemplateColumn(
+        template_code=queue_cell("_decide.html"),
+        orderable=False,
+        empty_values=(),
+    )
+
+    class Meta:
+        template_name = "speakers/_proposal_table.html"
+        attrs = {
+            "class": "table table-bordered table-sm table-subrows",
+            "thead": {"class": "table-light"},
+            # A heading and its sort arrows stay on one line.
+            "th": {"class": "text-nowrap"},
+        }
+
+    @staticmethod
+    def _sorted(queryset, is_descending, key):
+        """Rows by ``key``, then the latest first. The last key is the
+        row's own number, so rows that share a title, a type or a status
+        keep one order from page to page."""
+        key = key.desc(nulls_last=True) if is_descending else key.asc(nulls_last=True)
+        return queryset.order_by(key, "-submitted_at", "-id"), True
+
+    def order_title(self, queryset, is_descending):
+        """Without regard to case, whatever the database's collation."""
+        return self._sorted(queryset, is_descending, Lower("session__title"))
+
+    def order_kind(self, queryset, is_descending):
+        return self._sorted(queryset, is_descending, F("session__kind__sort_order"))
+
+    def order_status(self, queryset, is_descending):
+        return self._sorted(queryset, is_descending, F("queue_rank"))
+
+    def order_submitted_at(self, queryset, is_descending):
+        return self._sorted(queryset, is_descending, F("submitted_at"))
+
+    def order_decided_at(self, queryset, is_descending):
+        """By when it was answered. A proposal still waiting and a
+        withdrawn one show nothing in this column and come last either
+        way: a withdrawal's time is not an answer's."""
+        answered_at = Case(
+            When(~Q(decision=ProposalDecision.WITHDRAWN), then="decided_at")
+        )
+        return self._sorted(
+            queryset.annotate(answered_at=answered_at), is_descending, F("answered_at")
+        )
+
+    def render_status(self, record):
+        badge = format_html(
+            '<span class="badge {}">{}</span>',
+            PROPOSAL_BADGE_CLASSES[ProposalDecision(record.decision)],
+            record.get_decision_display(),
+        )
+        if record.is_withdrawn:
+            # When it was taken back, in UTC whatever zone is active; one
+            # set in the admin has no time and says nothing.
+            if record.decided_at is None:
+                return badge
+            when = date_format(record.decided_at.astimezone(UTC), "j M Y, H:i")
+            return format_html(
+                '{} <div class="small text-secondary">{} UTC</div>', badge, when
+            )
+        # Someone came off it while it waits: theirs to look at before
+        # answering, the session page has what they wrote.
+        off = [link for link in record.session.presenter_links if link.has_withdrawn]
+        if record.is_pending and off:
+            left_off = all(link.left_off_on_resend for link in off)
+            return format_html(
+                "{} {}", badge, LEFT_OFF_BADGE if left_off else WITHDREW_BADGE
+            )
+        return badge

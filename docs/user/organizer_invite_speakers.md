@@ -165,7 +165,14 @@ invite between them (4 unless you change it, 0 to switch it off). It applies
 only to them: you can add and invite presenters without a limit.
 
 Proposals land in **Proposals** under **Speakers**, and a notice goes to the
-organizers' email address from the same settings. There you can:
+organizers' email address from the same settings. The page is one table,
+like **Sessions**: filter it by status, type, or a title or speaker's name,
+and sort it by its headings. The proposals waiting for an answer come
+first. Each proposal is two rows: the session proposed, then everyone on
+it with their role, each name a link to that speaker's page. The summary
+and the answers to your questions about the session are on the proposal's
+own page, one click on its title; the answers about a speaker are on that
+speaker's page. On the list you can:
 
 - **Approve**: the speaker is confirmed on the session and their checklist is
   created, as when an invitation is accepted. They get an email titled "Your
@@ -182,22 +189,22 @@ organizers' email address from the same settings. There you can:
 A speaker can withdraw from a proposal while nobody has answered it, and
 the team is emailed each time, with the speaker's message if they left one.
 While another speaker is on it the proposal keeps waiting: its row gets a
-**Speaker withdrew** badge with the message, and its page shows who
-withdrew, with **Remove from session** and **Put back on proposal**. If the
+**Speaker withdrew** badge, and its page shows who withdrew and their
+message, with **Remove from session** and **Put back on proposal**. If the
 proposer is the one who left, the proposal now belongs to the next speaker
 who was added. A speaker may ask in their message for the whole proposal to
 be withdrawn: **Withdraw this proposal** on its page shows who will be
 emailed, then does that. You cannot undo it; any of its speakers can send
 the proposal again.
 
-When the last speaker withdraws, the proposal is no longer under
-**Waiting for an answer**: look under **Withdrawn**, the last list on the
-page. It shows the title, the speaker's name and when it was withdrawn, with
-no link to the proposal. One you withdrew for everyone is listed there too,
-marked **Withdrawn by the team**. The list shows the latest 50, and the
-number next to the heading counts them all. What the last speaker wrote
-when withdrawing is shown under the title. When they send it again, it
-moves back to **Waiting for an answer** and you get the usual notice. A
+When the last speaker withdraws, the proposal is no longer
+waiting for an answer: its status is **Withdrawn**, and it sorts after
+every other proposal on the page (filter by that status to see only
+those). Its rows show the title, the speaker's name and when it was
+withdrawn, with no link to the proposal. One you withdrew for everyone is
+listed there too, marked **Withdrawn by the team**. What the last speaker
+wrote when withdrawing is shown under the title. When they send it again,
+its status goes back to **Pending review** and you get the usual notice. A
 speaker still on it
 who has no account cannot send it again: they are emailed that it was
 withdrawn and asked to reply to you if they still want to present it.

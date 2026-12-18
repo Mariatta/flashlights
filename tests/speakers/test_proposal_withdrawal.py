@@ -619,14 +619,14 @@ class TestThePage:
 
 @pytest.mark.django_db
 class TestOrganizers:
-    def test_the_queue_shows_who_withdrew_and_their_note(
+    def test_the_queue_flags_who_withdrew_and_leaves_the_note_to_the_page(
         self, client, proposal, bea, organizer
     ):
         withdraw_from_proposal(proposal, bea, message="Please withdraw all of it.")
         client.force_login(organizer)
         content = client.get(reverse("speakers:proposal_queue")).content.decode()
         assert "Speaker withdrew" in content
-        assert "Please withdraw all of it." in content
+        assert "Please withdraw all of it." not in content
 
     def test_the_proposal_page_shows_it_and_offers_to_withdraw(
         self, client, proposal, bea, organizer
@@ -701,7 +701,6 @@ class TestOrganizers:
         withdraw_from_proposal(submit_proposal(ada, solo), ada)
         client.force_login(organizer)
         queue = client.get(reverse("speakers:proposal_queue")).content.decode()
-        assert "Withdrawn proposals are listed last." in queue
         assert "Withdrawn by the team" not in queue
         withdraw_proposal_for_everyone(proposal)
         queue = client.get(reverse("speakers:proposal_queue")).content.decode()

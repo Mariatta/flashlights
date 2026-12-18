@@ -1,9 +1,9 @@
 import django_filters
 from django.contrib.auth.models import User
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 
-from .constants import UNACCEPTED_STATUSES, SessionStatus
-from .models import Presenter, Session, SessionType
+from .constants import UNACCEPTED_STATUSES, ProposalDecision, SessionStatus
+from .models import Presenter, Proposal, Session, SessionPresenter, SessionType
 from .people import liaison_candidates, picker_label
 
 
@@ -78,4 +78,45 @@ class PresenterFilter(django_filters.FilterSet):
     def filter_search(self, queryset, name, value):
         return queryset.filter(
             Q(display_name__icontains=value) | Q(email__icontains=value)
+        )
+
+
+class ProposalFilter(django_filters.FilterSet):
+    """The organizers' proposals list, by where a proposal stands, its
+    type, and its title or the name of anyone on it."""
+
+    status = django_filters.ChoiceFilter(
+        field_name="decision",
+        choices=ProposalDecision.choices,
+        empty_label="Any status",
+        label="Status",
+    )
+    kind = django_filters.ModelChoiceFilter(
+        field_name="session__kind",
+        queryset=SessionType.objects.none(),
+        empty_label="Any type",
+        label="Type",
+    )
+    search = django_filters.CharFilter(method="filter_search", label="Title or speaker")
+
+    class Meta:
+        model = Proposal
+        fields = ["status", "kind", "search"]
+
+    def __init__(self, *args, conference=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.filters["kind"].queryset = SessionType.objects.filter(
+            conference=conference
+        )
+
+    def filter_search(self, queryset, name, value):
+        """A withdrawn proposal lists its proposer alone, so only their
+        name finds it."""
+        co_presenter = SessionPresenter.objects.filter(
+            session=OuterRef("session"), presenter__display_name__icontains=value
+        )
+        return queryset.filter(
+            Q(session__title__icontains=value)
+            | Q(presenter__display_name__icontains=value)
+            | ~Q(decision=ProposalDecision.WITHDRAWN) & Exists(co_presenter)
         )
