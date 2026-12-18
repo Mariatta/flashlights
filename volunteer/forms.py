@@ -123,7 +123,7 @@ class VolunteerProfileForm(HandleFieldsMixin, ModelForm):
                 "teams",
                 "Joining "
                 + ", ".join(beyond)
-                + " gives access in the portal, so a volunteer reviewer adds "
+                + " gives access in the portal, so someone who holds it adds "
                 "you: ask the organizers.",
             )
 
@@ -147,10 +147,16 @@ class VolunteerProfileForm(HandleFieldsMixin, ModelForm):
                 "data-placeholder": "Start typing to select languages...",
             },
         )
-        # Teams are conference-scoped: only offer the active edition's open
-        # teams, never a prior year's.
+        # Teams are conference-scoped: a new application is offered the
+        # active edition's open teams, and a profile only ever its own
+        # edition's, so one edition's profile never joins another's team.
+        edition = (
+            self.instance.conference
+            if self.instance.pk and self.instance.conference_id
+            else Conference.get_active()
+        )
         self.fields["teams"].queryset = Team.objects.filter(
-            open_to_new_members=True, conference=Conference.get_active()
+            open_to_new_members=True, conference=edition
         )
 
         # The handles come from the person's record, whichever form they

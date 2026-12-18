@@ -9,6 +9,7 @@ import pytest
 from django.contrib.auth.models import Group, User
 from django.urls import reverse
 
+from portal.models import Conference
 from volunteer.constants import ApplicationStatus
 from volunteer.forms import VolunteerProfileReviewForm
 from volunteer.models import Team, VolunteerProfile
@@ -596,8 +597,11 @@ class TestJoiningATeamYourself:
         fresh = django_user_model.objects.get(pk=applicant.pk)
         assert not fresh.has_perm("speakers.manage_program")
 
+    @pytest.mark.parametrize(
+        "status", [ApplicationStatus.PENDING, ApplicationStatus.WAITLISTED]
+    )
     def test_approving_asks_the_reviewer_to_hold_what_the_named_teams_grant(
-        self, coordinator, organizer, teams, django_user_model, conference
+        self, coordinator, organizer, teams, django_user_model, conference, status
     ):
         """The applicant ticked Program themselves. A reviewer who does not
         hold what Program grants cannot approve them onto it, even without
@@ -606,6 +610,7 @@ class TestJoiningATeamYourself:
         applicant = VolunteerProfile.objects.create(
             user=django_user_model.objects.create_user(username="app"),
             conference=conference,
+            application_status=status,
         )
         applicant.teams.set([design, program])
         data = {"teams": [design.pk, program.pk]}
@@ -672,6 +677,26 @@ class TestAProfileIsItsOwners:
         client.force_login(member.user)
         assert client.post(url).status_code == 302
         assert not VolunteerProfile.objects.filter(pk=member.pk).exists()
+
+    def test_a_profile_is_offered_only_its_own_edition_s_teams(
+        self, client, member, conference
+    ):
+        """A profile of another edition does not join the active one's
+        teams, whose tasks would come with them."""
+        other = Conference.objects.create(
+            name="Next", year=conference.year + 6, slug="next"
+        )
+        theirs = Team.objects.create(conference=other, short_name="Next design")
+        active = Team.objects.create(conference=conference, short_name="Design")
+        member.teams.clear()
+        member.conference = other
+        member.save()
+        url = reverse("volunteer:volunteer_profile_edit", kwargs={"pk": member.pk})
+        client.force_login(member.user)
+        offered = client.get(url).context["form"].fields["teams"].queryset
+        assert list(offered) == [theirs]
+        assert client.post(url, profile_payload(active)).status_code == 200
+        assert not member.teams.exists()
 
 
 @pytest.mark.django_db
