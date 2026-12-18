@@ -351,9 +351,11 @@ for community apps is marked **Breaking**.
   The edit page checked the owner when showing the form and not when
   saving it, so a signed-in person could save over someone else's
   profile and take it, its approval and its teams with it; the delete
-  address asked for no sign-in at all. Both now find only your own
-  profile. After upgrading, check that each approved profile on a team
-  that grants permissions belongs to the person you approved.
+  address asked for no sign-in and no owner, so anyone could delete
+  anyone's profile. Both now find only your own profile. After
+  upgrading, check that each approved profile on a team that grants
+  permissions belongs to the person you approved, and that no
+  volunteer's profile has gone missing.
 
 ## 0.5.1 (2026-11-11)
 
