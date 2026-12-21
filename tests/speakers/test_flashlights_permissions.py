@@ -24,7 +24,7 @@ from speakers.constants import (
 from speakers.forms import SessionForm, SessionVideoForm
 from speakers.media import can_delete, can_download, can_upload
 from speakers.models import ActivityLog, ChecklistItem, MediaAsset, Session
-from tests.grants import on_team
+from tests.grants import LIAISE_ONLY, on_team
 from volunteer.constants import ApplicationStatus
 from volunteer.models import Team, VolunteerProfile
 
@@ -114,7 +114,11 @@ class TestProposalReviewers:
         program, read the proposal on its page, the whole page: internal
         notes, checklist and activity included, for an approved one too.
         Nothing else opens, and nothing on the page can be changed."""
-        liaison = account("lia", "Speaker liaisons")
+        liaison = on_team(
+            User.objects.create_user(username="lia", email="lia@x.org"),
+            "Liaising only",
+            grants=LIAISE_ONLY,
+        )
         make_presenter(conference, display_name="Theirs", liaison=liaison)
         reviewer = holding_only("ron", "review_proposal")
         assert reviewer.has_perm("speakers.review_proposal")
