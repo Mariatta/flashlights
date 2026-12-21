@@ -21,6 +21,7 @@ from speakers.constants import (
     MediaStatus,
     SessionStatus,
 )
+from speakers.media import can_download
 from speakers.models import ChecklistItem, MediaAsset
 from speakers.seeds import seed_checklists
 from tests.grants import on_team
@@ -316,3 +317,52 @@ class TestFileLinksFollowWhoMayFetch:
                         f"speakers:{fetch}", args=[session.slug, asset.pk]
                     )
                     assert linked or address not in html, address
+
+    def test_the_sessions_list_shows_only_the_thumbnails_that_open(
+        self, client, manager, organizer, world, conference
+    ):
+        for name in ("loud", "quiet"):
+            MediaAsset.objects.filter(
+                session=world[name], kind=MediaKind.RAW_VIDEO
+            ).update(thumbnail_key="thumbs/t.jpg")
+
+        def thumbnail(name):
+            raw = MediaAsset.objects.get(session=world[name], kind=MediaKind.RAW_VIDEO)
+            return reverse("speakers:media_thumbnail", args=[world[name].slug, raw.pk])
+
+        client.force_login(manager)
+        html = client.get(SESSIONS).content.decode()
+        assert thumbnail("loud") in html and thumbnail("quiet") not in html
+        assert "raw v1" in html  # the other session still says where it stands
+        with CaptureQueriesContext(connection) as as_manager:
+            client.get(SESSIONS)
+        client.force_login(organizer)
+        html = client.get(SESSIONS).content.decode()
+        assert thumbnail("loud") in html and thumbnail("quiet") in html
+        with CaptureQueriesContext(connection) as as_organizer:
+            client.get(SESSIONS)
+        assert len(as_manager) == len(as_organizer)
+
+    def test_speaking_on_a_session_does_not_link_its_files_here(
+        self, client, manager, world, conference
+    ):
+        """A presenter fetches their own raw video and what was shared with
+        them, on their own page. The organizer pages link a session's files
+        to who fetches all of them, so none of these links refuses."""
+        quiet = world["quiet"]
+        add_presenter(quiet, make_presenter(conference, user=manager), confirmed=True)
+        raw = MediaAsset.objects.get(session=quiet, kind=MediaKind.RAW_VIDEO)
+        final = MediaAsset.objects.get(session=quiet, kind=MediaKind.PROCESSED_VIDEO)
+        assert can_download(manager, quiet) and can_download(manager, quiet, raw)
+        assert not can_download(manager, quiet, final)
+        client.force_login(manager)
+        response = client.get(quiet.get_absolute_url())
+        assert response.context["can_download_media"] is False
+        html = response.content.decode()
+        assert self.download(quiet, final) not in html
+        assert self.download(quiet, raw) not in html
+        board = build_post_production_board(conference, manager)
+        assert {r["session"].title: r["can_download"] for r in board["rows"]} == {
+            "Loud set": True,
+            "Quiet set": False,
+        }

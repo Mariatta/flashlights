@@ -373,6 +373,7 @@ class SessionListView(
             .visible_to(self.request.user)
             .with_listing_data()
             .with_video_status()
+            .with_file_access(self.request.user)
             .order_by("title")
         )
 

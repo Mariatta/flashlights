@@ -242,13 +242,24 @@ def can_upload(user, session, kind):
     return session.session_presenters.filter(presenter__user=user).exists()
 
 
+def fetches_every_file(user, session):
+    """Whoever sees session files, and the liaison of a presenter on the
+    session: every file of it is theirs to fetch."""
+    return (
+        can_view_media(user)
+        or session.session_presenters.filter(presenter__liaison=user).exists()
+    )
+
+
 def file_link_context(user, session):
     """What the organizer Files tab needs to know before it links a file,
     for the page and for a file group rendered on its own: whether this
-    person may fetch the session's files (``can_download_media``) and its
-    opposite (``media_links_off``), which the row of an earlier version
-    reads so that the speaker's page, which never sets it, keeps its links."""
-    allowed = can_download(user, session)
+    person fetches every file of the session (``can_download_media``) and
+    its opposite (``media_links_off``), which the row of an earlier version
+    reads so that the speaker's page, which never sets it, keeps its links.
+    A presenter fetches some files of their own session and not others,
+    and finds those on their own page, so being one does not count here."""
+    allowed = fetches_every_file(user, session)
     return {"can_download_media": allowed, "media_links_off": not allowed}
 
 
@@ -260,9 +271,7 @@ def can_download(user, session, asset=None):
     ``asset`` given, whether they may fetch anything at all."""
     if not user.is_authenticated:
         return False
-    if can_view_media(user):
-        return True
-    if session.session_presenters.filter(presenter__liaison=user).exists():
+    if fetches_every_file(user, session):
         return True
     if session.is_a_proposal or not media_for_speakers(session.conference):
         return False
