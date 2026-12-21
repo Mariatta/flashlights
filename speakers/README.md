@@ -213,8 +213,11 @@ announces only what is shared from then on. The other direction is
 immediate: a speaker's own completed upload (`media.uploading_presenter`:
 not the team's, not a job's) queues `send_upload_notice_task` on commit
 from `on_asset_ready`, and `emails.send_upload_notice_email` tells their
-liaison, or the team's inbox without one, with the version it replaces and
-a link to the Files section; reply-to is the speaker. With nobody to tell
+liaison, or without one the team address, or without that the accounts
+that see session files (`emails.upload_notice_recipients`), with the
+version it replaces and a link to the Files section; reply-to is the
+speaker. Whoever manages the program without seeing session files is told
+only when nobody sees them, in words that do not promise a download. With nobody to tell
 (no liaison, no team address, no staff address) nothing is sent and the
 gap is logged; the task is an `email_task` and checks the record first.
 The speaker's session page lists the shared files (`media.team_files`)

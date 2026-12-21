@@ -297,7 +297,10 @@ for community apps is marked **Breaking**.
   checklist board for every speaker, looking up and linking a speaker's
   ticket order, and proposal answers marked "Organizers only". On an
   edition with no team address they get the emails that go to whoever
-  manages the program. The personal rail has "My speakers" for anyone
+  manages the program. The notice that a speaker with no liaison
+  uploaded a video is the exception: with no team address it now goes to
+  whoever sees session files, since they are the ones who can fetch it.
+  The personal rail has "My speakers" for anyone
   who manages the program and is set on a speaker: the presenter list
   narrowed to theirs. Confirming the schedule, making the program
   public, checklist templates, guides, and session files beyond
