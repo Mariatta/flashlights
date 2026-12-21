@@ -1,0 +1,65 @@
+{% extends "portal/base-tables-responsive.html" %}
+{% load i18n %}
+{% comment %}
+The proposals list: each proposal is a row about the session proposed, and
+who is on it follows in a row under it, one line per speaker, the name
+linked to their page and their role beside it. A withdrawn proposal lists
+its proposer alone.
+{% endcomment %}
+{% block table.tbody.row %}
+    {{ block.super }}
+    <tr class="sub-row proposal-speakers">
+        <td colspan="{{ table.columns|length }}">
+            {% blocktranslate asvar speakers_label with title=row.record.session.title %}Speakers of {{ title }}{% endblocktranslate %}
+            <table class="table table-sm table-borderless mb-0 sub-table"
+                   aria-label="{{ speakers_label }}">
+                <thead>
+                    <tr>
+                        <th scope="col">
+                            {% trans "Speaker" %}
+                        </th>
+                        <th scope="col">
+                            {% trans "Role" %}
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if row.record.is_withdrawn or not row.record.session.presenter_links %}
+                        <tr>
+                            <td>
+                                {{ row.record.presenter.display_name }}
+                            </td>
+                            <td>
+                                <span class="small text-secondary">{% trans "Primary presenter" %}</span>
+                            </td>
+                        </tr>
+                    {% else %}
+                        {% for link in row.record.session.presenter_links %}
+                            <tr>
+                                <td>
+                                    {# The speaker's page is for whoever reads the program. #}
+                                    {% if perms.speakers.view_program or perms.speakers.manage_program %}
+                                        <a href="{{ link.presenter.get_absolute_url }}">{{ link.presenter.display_name }}</a>
+                                    {% else %}
+                                        {{ link.presenter.display_name }}
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <span class="badge text-bg-light border">{{ link.role.name }}</span>
+                                    {% if link.presenter_id == row.record.presenter_id %}
+                                        <span class="small text-secondary">{% trans "Primary presenter" %}</span>
+                                    {% endif %}
+                                    {% if link.left_off_on_resend %}
+                                        <span class="badge text-bg-warning">{% trans "Left off when sent again" %}</span>
+                                    {% elif link.has_withdrawn %}
+                                        <span class="badge text-bg-warning">{% trans "Speaker withdrew" %}</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    {% endif %}
+                </tbody>
+            </table>
+        </td>
+    </tr>
+{% endblock table.tbody.row %}

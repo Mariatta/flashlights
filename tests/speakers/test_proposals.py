@@ -9,7 +9,7 @@ import re
 from datetime import datetime, timezone
 
 import pytest
-from django.contrib.auth.models import User
+from django.contrib.auth.models import Permission, User
 from django.core import mail
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
@@ -29,6 +29,7 @@ from speakers.models import (
     ChecklistItem,
     Proposal,
     Session,
+    SessionPresenter,
     SessionType,
     SpeakerSettings,
 )
@@ -52,6 +53,7 @@ from .factories import (
     add_presenter,
     make_invitation,
     make_presenter,
+    make_proposal,
     make_session,
     make_settings,
 )
@@ -59,6 +61,11 @@ from .factories import (
 PROPOSE = reverse("speakers:propose")
 MINE = reverse("speakers:my_proposals")
 QUEUE = reverse("speakers:proposal_queue")
+
+
+def queue_rows(response):
+    """The proposals on the organizers' list, in the order shown."""
+    return [row.record for row in response.context["table"].rows]
 
 
 @pytest.fixture
@@ -304,11 +311,9 @@ class TestProposing:
         propose(client, conference)
         proposal = Proposal.objects.get()
         client.post(reverse("speakers:proposal_withdraw", args=[proposal.pk]))
-        # It waits in the organizers' Withdrawn list, out of the other two.
+        # The organizers' list has it as withdrawn, with nothing waiting.
         client.force_login(organizer)
-        queue = client.get(QUEUE).context
-        assert not queue["pending"] and not queue["answered"]
-        assert list(queue["withdrawn"]) == [proposal]
+        assert [p.decision for p in queue_rows(client.get(QUEUE))] == ["WITHDRAWN"]
         client.force_login(stranger)
         client.post(
             reverse("speakers:proposal_edit", args=[proposal.pk]),
@@ -332,8 +337,7 @@ class TestProposing:
         assert any("We have your proposal" in m.subject for m in mail.outbox)
         assert any("New session proposal" in m.subject for m in mail.outbox)
         client.force_login(organizer)
-        queue = client.get(QUEUE).context
-        assert queue["pending"] == [proposal] and not queue["withdrawn"]
+        assert [p.decision for p in queue_rows(client.get(QUEUE))] == ["PENDING"]
 
     def test_a_withdrawn_proposal_does_not_count_towards_the_cap(
         self, client, conference, enabled, stranger
@@ -746,10 +750,10 @@ class TestDeciding:
         url = reverse("speakers:proposal_decide", args=[proposal.pk])
         client.force_login(organizer)
         client.post(url, {"decision": "REJECTED"})
-        # The answered list still offers Approve: nothing is pending, so
-        # the one approve button on the page is the answered list's.
+        # Its row still offers Approve, and no longer the no.
         queue = client.get(QUEUE).content.decode()
-        assert queue.count('value="APPROVED"') == 1 and "Approve" in queue
+        assert queue.count("btn-outline-success") == 1 and "Approve" in queue
+        assert "Not this time" not in queue
         mail.outbox.clear()
         response = client.post(url, {"decision": "APPROVED"}, follow=True)
         assert "is in after all" in response.content.decode()
@@ -852,15 +856,114 @@ class TestDeciding:
         client.force_login(stranger)
         assert client.get(QUEUE).status_code == 403
 
-    def test_no_withdrawn_list_while_nothing_was_withdrawn(
+    def test_the_list_says_how_many_wait_and_links_to_them(
         self, client, conference, enabled, stranger, organizer
     ):
+        client.force_login(organizer)
+        content = client.get(QUEUE).content.decode()
+        assert "Nothing is waiting for an answer." in content
         client.force_login(stranger)
         propose(client, conference)
         client.force_login(organizer)
         content = client.get(QUEUE).content.decode()
-        assert "are listed last" not in content
-        assert "Withdrawn" not in content
+        assert "1 proposal is waiting for an answer." in content
+        assert 'href="?status=PENDING"' in content
+
+    def test_the_page_does_not_count_again_for_whoever_answers(
+        self, client, conference, enabled, stranger, organizer
+    ):
+        """Whoever answers proposals has the count from the menu's badge;
+        it is counted for the page only for someone who reads it."""
+        client.force_login(stranger)
+        propose(client, conference)
+        reader = User.objects.create_user(username="rey", email="rey@example.com")
+        reader.user_permissions.add(
+            Permission.objects.get(
+                content_type__app_label="speakers", codename="view_program"
+            )
+        )
+        for user, counted in ((organizer, None), (reader, 1)):
+            client.force_login(user)
+            response = client.get(QUEUE)
+            assert response.context["waiting_count"] == counted
+            assert "1 proposal is waiting for an answer." in response.content.decode()
+
+    def test_the_list_pages_at_fifty_and_no_row_repeats(
+        self, client, conference, enabled, organizer
+    ):
+        """Rows that share what the list is sorted by keep one order from
+        page to page."""
+        presenter = make_presenter(conference)
+        for n in range(51):
+            session = make_session(conference, title="Same title")
+            add_presenter(session, presenter)
+            make_proposal(session, presenter)
+        client.force_login(organizer)
+
+        def page_rows(response):
+            return [row.record for row in response.context["table"].paginated_rows]
+
+        latest_first = list(
+            Proposal.objects.order_by("-submitted_at", "-id").values_list(
+                "pk", flat=True
+            )
+        )
+        oldest_first = latest_first[::-1]
+        sorts = (
+            None,
+            "title",
+            "-title",
+            "kind",
+            "status",
+            "submitted_at",
+            "decided_at",
+        )
+        for sort in sorts:
+            query = {"sort": sort} if sort else {}
+            response = client.get(QUEUE, query)
+            # The database may hand back tied rows in a steady order by
+            # chance, so the ordering asked for is what is pinned.
+            ordering = response.context["table"].data.data.query.order_by
+            assert tuple(ordering[-2:]) == ("-submitted_at", "-id"), sort
+            first = page_rows(response)
+            second = page_rows(client.get(QUEUE, {**query, "page": 2}))
+            assert (len(first), len(second)) == (50, 1), sort
+            # Every row shares the key, so the order is the tiebreak's:
+            # the latest sent first, which is not the order they were
+            # made in. Sent is the one key that tells them apart.
+            shown = [p.pk for p in first + second]
+            assert shown == (oldest_first if sort == "submitted_at" else latest_first)
+
+    def test_sorting_by_answered_leaves_what_has_no_answer_last(
+        self, client, conference, enabled, organizer
+    ):
+        """A waiting proposal and a withdrawn one show nothing under
+        Answered, and come after the answered ones either way."""
+        made = {}
+        for title in ("Early", "Late", "Waiting", "Withdrawn"):
+            presenter = make_presenter(conference, display_name=title)
+            session = make_session(conference, title=title)
+            add_presenter(session, presenter)
+            made[title] = submit_proposal(presenter, session)
+        reject_proposal(made["Early"], actor=organizer)
+        reject_proposal(made["Late"], actor=organizer)
+        Proposal.objects.filter(pk=made["Early"].pk).update(
+            decided_at=datetime(2026, 1, 1, tzinfo=timezone.utc)
+        )
+        Proposal.objects.filter(pk=made["Late"].pk).update(
+            decided_at=datetime(2026, 2, 1, tzinfo=timezone.utc)
+        )
+        withdraw_proposal(made["Withdrawn"])
+        client.force_login(organizer)
+
+        def titles(sort):
+            rows = queue_rows(client.get(QUEUE, {"sort": sort}))
+            return [p.session.title for p in rows]
+
+        assert titles("decided_at")[:2] == ["Early", "Late"]
+        assert titles("-decided_at")[:2] == ["Late", "Early"]
+        for sort in ("decided_at", "-decided_at"):
+            assert set(titles(sort)[2:]) == {"Waiting", "Withdrawn"}
 
     def test_a_withdrawn_proposal_is_listed_by_title_and_name_only(
         self, client, conference, enabled, stranger, organizer
@@ -876,7 +979,7 @@ class TestDeciding:
         content = client.get(QUEUE).content.decode()
         assert "Withdrawn" in content
         assert "A talk about testing" in content and "Sam Newcomer" in content
-        assert "withdrawn 12 Nov 2026, 14:05 UTC" in content
+        assert "12 Nov 2026, 14:05 UTC" in content
         # No way into what they wrote, and nothing to decide.
         assert proposal.session.get_absolute_url() not in content
         assert "What testing is for." not in content
@@ -894,7 +997,7 @@ class TestDeciding:
                 decided_at=datetime(2026, 11, day, tzinfo=timezone.utc)
             )
         client.force_login(organizer)
-        withdrawn = client.get(QUEUE).context["withdrawn"]
+        withdrawn = queue_rows(client.get(QUEUE))
         assert [p.session.title for p in withdrawn] == [
             "Taken back 1",
             "Taken back 2",
@@ -914,14 +1017,13 @@ class TestDeciding:
         )
         client.force_login(organizer)
         response = client.get(QUEUE)
-        assert [p.session.title for p in response.context["withdrawn"]] == [
+        assert [p.session.title for p in queue_rows(response)] == [
             "Taken back",
             "Set in the admin",
         ]
         content = response.content.decode()
-        assert "are listed last" in content
         # One time for two rows: the row without one says nothing.
-        assert len(re.findall(r"withdrawn [^<]*UTC", content)) == 1
+        assert len(re.findall(r"\d{4}, \d\d:\d\d UTC", content)) == 1
 
     def test_the_time_is_utc_whatever_zone_is_active(
         self, client, conference, enabled, organizer, settings
@@ -935,28 +1037,172 @@ class TestDeciding:
             decided_at=datetime(2027, 1, 5, 3, 0, tzinfo=timezone.utc)
         )
         client.force_login(organizer)
-        assert "withdrawn 5 Jan 2027, 03:00 UTC" in client.get(QUEUE).content.decode()
+        assert "5 Jan 2027, 03:00 UTC" in client.get(QUEUE).content.decode()
 
-    def test_only_the_latest_withdrawals_are_shown_with_the_full_count(
-        self, client, conference, enabled, organizer, monkeypatch
+    def test_the_list_is_one_table_waiting_first_withdrawn_last(
+        self, client, conference, enabled, organizer
     ):
-        monkeypatch.setattr("speakers.views.WITHDRAWN_PROPOSALS_SHOWN", 2)
-        presenter = make_presenter(conference)
-        for n in range(3):
-            session = make_session(conference, title=f"Taken back {n}")
+        """One table like the sessions list, in the order the queue is
+        worked: waiting, answered, withdrawn."""
+        outcomes = {"Bees": None, "Owls": reject_proposal, "Emus": withdraw_proposal}
+        for title, outcome in outcomes.items():
+            presenter = make_presenter(conference, display_name=title)
+            session = make_session(conference, title=title)
             add_presenter(session, presenter)
-            withdraw_proposal(submit_proposal(presenter, session))
-            Proposal.objects.filter(session=session).update(
-                decided_at=datetime(2026, 11, 10 + n, tzinfo=timezone.utc)
-            )
+            proposal = submit_proposal(presenter, session)
+            if outcome:
+                outcome(proposal)
+        approved = make_session(conference, title="Yaks")
+        presenter = make_presenter(conference, display_name="Yaks")
+        add_presenter(approved, presenter)
+        approve_proposal(submit_proposal(presenter, approved), actor=organizer)
         client.force_login(organizer)
         response = client.get(QUEUE)
-        assert [p.session.title for p in response.context["withdrawn"]] == [
-            "Taken back 2",
-            "Taken back 1",
+        assert [p.session.title for p in queue_rows(response)] == [
+            "Bees",
+            "Yaks",
+            "Owls",
+            "Emus",
         ]
-        assert response.context["withdrawn_count"] == 3
-        assert "Only the latest 2 are shown." in response.content.decode()
+        content = response.content.decode()
+        assert content.count("table-subrows") == 1
+        assert "Decision" not in content
+        assert "list-group" not in content
+        for badge in ("Pending review", "Approved", "Not accepted", "Withdrawn"):
+            assert f">{badge}</span>" in content
+        # Sorting by status is the same order, and back to front.
+        response = client.get(QUEUE, {"sort": "-status"})
+        assert queue_rows(response)[0].session.title == "Emus"
+
+    def test_the_list_sorts_by_its_headings_without_regard_to_case(
+        self, client, conference, enabled, organizer
+    ):
+        for title in ("Bees", "ants", "Cats"):
+            presenter = make_presenter(conference, display_name=title)
+            session = make_session(conference, title=title)
+            add_presenter(session, presenter)
+            submit_proposal(presenter, session)
+        client.force_login(organizer)
+        assert 'href="?sort=title"' in client.get(QUEUE).content.decode()
+        response = client.get(QUEUE, {"sort": "title"})
+        assert [p.session.title for p in queue_rows(response)] == [
+            "ants",
+            "Bees",
+            "Cats",
+        ]
+
+    def test_the_list_filters_by_status_type_and_search(
+        self, client, conference, enabled, organizer
+    ):
+        ada = make_presenter(conference, display_name="Ada Lovelace")
+        bea = make_presenter(conference, display_name="Bea Arthur")
+        talk = make_session(conference, title="Engines", kind="TALK")
+        add_presenter(talk, ada)
+        add_presenter(talk, bea)
+        submit_proposal(ada, talk)
+        workshop = make_session(conference, title="Looms", kind="WORKSHOP")
+        add_presenter(workshop, bea)
+        reject_proposal(submit_proposal(bea, workshop))
+        taken_back = make_session(conference, title="Punch cards", kind="TALK")
+        add_presenter(taken_back, ada)
+        add_presenter(taken_back, bea)
+        withdraw_proposal(submit_proposal(ada, taken_back))
+        client.force_login(organizer)
+
+        def titles(**query):
+            return sorted(p.session.title for p in queue_rows(client.get(QUEUE, query)))
+
+        assert titles(status="REJECTED") == ["Looms"]
+        assert titles(kind=session_type(conference, "WORKSHOP").pk) == ["Looms"]
+        assert titles(search="engin") == ["Engines"]
+        # By anyone on it, except on a withdrawn one, which lists its
+        # proposer alone.
+        assert titles(search="bea") == ["Engines", "Looms"]
+        assert titles(search="lovelace") == ["Engines", "Punch cards"]
+        assert "Reset" in client.get(QUEUE, {"search": "x"}).content.decode()
+
+    def test_the_speakers_are_a_row_under_the_proposal(
+        self, client, conference, enabled, organizer
+    ):
+        """Everyone on it, one line each and linked, the proposer marked; a withdrawn
+        proposal names its proposer alone. Summary and answers are on the
+        proposal's own page."""
+        ada = make_presenter(conference, display_name="Ada Lovelace")
+        bea = make_presenter(conference, display_name="Bea Arthur")
+        session = make_session(conference, title="Engines", summary_md="All of it.")
+        add_presenter(session, ada)
+        add_presenter(session, bea)
+        proposal = submit_proposal(ada, session)
+        client.force_login(organizer)
+        content = client.get(QUEUE).content.decode()
+        row = content.split('class="sub-row proposal-speakers"', 1)[1]
+        row = row.split("</table>", 1)[0]
+        assert 'aria-label="Speakers of Engines"' in row
+        assert row.index("Ada Lovelace") < row.index("Bea Arthur")
+        assert row.count("Primary presenter") == 1
+        assert row.index("Primary presenter") < row.index("Bea Arthur")
+        # The name has a cell to itself: the role and the flags are beside it.
+        assert row.count('<th scope="col">') == 2 and "Role" in row
+        cells = row.split("<tbody>", 1)[1].split("<td>")[1:]
+        assert "Ada Lovelace" in cells[0] and "badge" not in cells[0]
+        assert "Primary presenter" in cells[1]
+        # Each name is a link to the speaker's page.
+        for presenter in (ada, bea):
+            assert f'href="{presenter.get_absolute_url()}"' in row
+        assert "Affiliation" not in row
+        assert "All of it." not in content and "Their answers" not in content
+        withdraw_proposal(proposal)
+        content = client.get(QUEUE).content.decode()
+        row = content.split('class="sub-row proposal-speakers"', 1)[1]
+        row = row.split("</table>", 1)[0]
+        assert "Ada Lovelace" in row and "Bea Arthur" not in row
+        assert "Primary presenter" in row
+
+    def test_a_speaker_who_came_off_a_waiting_proposal_is_flagged(
+        self, client, conference, enabled, organizer
+    ):
+        ada = make_presenter(conference, display_name="Ada Lovelace")
+        bea = make_presenter(conference, display_name="Bea Arthur")
+        session = make_session(conference, title="Engines")
+        add_presenter(session, ada)
+        link = add_presenter(session, bea)
+        submit_proposal(ada, session)
+        client.force_login(organizer)
+        assert "Speaker withdrew" not in client.get(QUEUE).content.decode()
+        SessionPresenter.objects.filter(pk=link.pk).update(
+            withdrew_at=datetime(2026, 11, 12, tzinfo=timezone.utc)
+        )
+        content = client.get(QUEUE).content.decode()
+        # Beside the status, and on their own line under the proposal.
+        assert content.count("Speaker withdrew") == 2
+        SessionPresenter.objects.filter(pk=link.pk).update(left_off_on_resend=True)
+        content = client.get(QUEUE).content.decode()
+        assert "Speaker left off" in content
+        assert "Left off when sent again" in content
+
+    def test_someone_who_only_reads_the_queue_has_no_answer_column(
+        self, client, conference, enabled, organizer
+    ):
+        presenter = make_presenter(conference)
+        session = make_session(conference, title="Read only")
+        add_presenter(session, presenter)
+        submit_proposal(presenter, session)
+        client.force_login(organizer)
+        table = client.get(QUEUE).context["table"]
+        assert "answer" in [column.name for column in table.columns]
+        reader = User.objects.create_user(username="rey", email="rey@example.com")
+        reader.user_permissions.add(
+            Permission.objects.get(
+                content_type__app_label="speakers", codename="view_program"
+            )
+        )
+        client.force_login(reader)
+        response = client.get(QUEUE)
+        table = response.context["table"]
+        assert "answer" not in [column.name for column in table.columns]
+        content = response.content.decode()
+        assert "Read only" in content and "Not this time" not in content
+        assert "btn-success" not in content
 
     def test_another_edition_s_withdrawn_proposal_is_not_listed(
         self, client, conference, enabled, organizer
@@ -968,8 +1214,30 @@ class TestDeciding:
         withdraw_proposal(submit_proposal(presenter, session))
         client.force_login(organizer)
         response = client.get(QUEUE)
-        assert not response.context["withdrawn"]
+        assert not queue_rows(response)
         assert "Last year's second thoughts" not in response.content.decode()
+
+    def test_answered_rows_cost_no_query_each(
+        self, client, conference, enabled, organizer
+    ):
+        presenter = make_presenter(conference)
+
+        def answer_one(n):
+            session = make_session(conference, title=f"Answered {n}")
+            add_presenter(session, presenter)
+            reject_proposal(submit_proposal(presenter, session), actor=organizer)
+
+        def count():
+            with CaptureQueriesContext(connection) as context:
+                client.get(QUEUE)
+            return len(context)
+
+        client.force_login(organizer)
+        answer_one(0)
+        before = count()
+        for n in range(1, 4):
+            answer_one(n)
+        assert count() == before
 
     def test_withdrawn_rows_cost_no_query_each(
         self, client, conference, enabled, organizer

@@ -20,6 +20,21 @@ class SessionQuerySet(models.QuerySet):
             return self
         return self.filter(session_presenters__presenter__liaison=user).distinct()
 
+    def readable_from_proposals(self, user):
+        """What ``visible_to`` gives, and every session whose proposal the
+        organizers' proposals list links to: whoever reads that list may
+        open the page with the whole proposal on it, an approved one
+        included, and reads what an organizer reads there (internal
+        notes, checklist, activity). A withdrawn proposal has no link
+        there and opens for nobody new."""
+        if user.has_perm(VIEW_PROGRAM) or user.has_perm(MANAGE_PROGRAM):
+            return self
+        return self.filter(
+            models.Q(pk__in=self.visible_to(user).values("pk"))
+            | models.Q(proposal__isnull=False)
+            & ~models.Q(proposal__decision=ProposalDecision.WITHDRAWN)
+        )
+
     def with_video_status(self):
         """Annotate the newest READY raw and processed video of each session
         (version, and the raw one's length), for the list's Videos column."""
@@ -151,6 +166,41 @@ class SessionPresenterQuerySet(models.QuerySet):
 
 
 class ProposalQuerySet(models.QuerySet):
+    def for_review_queue(self):
+        """Everything the organizers' proposals list renders, in a fixed
+        number of queries and in its own order: the ones waiting for an
+        answer, then the answered, then the withdrawn, the latest first
+        in each. A withdrawal set in the admin has no time and goes last."""
+        from .models import SessionPresenter
+
+        rank = models.Case(
+            models.When(decision=ProposalDecision.PENDING, then=0),
+            models.When(decision=ProposalDecision.WITHDRAWN, then=2),
+            default=1,
+        )
+        withdrawn_at = models.Case(
+            models.When(decision=ProposalDecision.WITHDRAWN, then="decided_at"),
+        )
+        return (
+            self.select_related("session", "session__kind", "presenter", "decided_by")
+            .prefetch_related(
+                models.Prefetch(
+                    "session__session_presenters",
+                    queryset=SessionPresenter.objects.select_related(
+                        "presenter", "role"
+                    ).order_by("order", "id"),
+                    to_attr="presenter_links",
+                )
+            )
+            .annotate(queue_rank=rank, withdrawn_at=withdrawn_at)
+            .order_by(
+                "queue_rank",
+                models.F("withdrawn_at").desc(nulls_last=True),
+                "-submitted_at",
+                "-id",
+            )
+        )
+
     def sendable_again_by(self, presenter):
         """Withdrawn proposals this presenter may send again: they hold
         it, they came off it, or they had accepted the invitation to it

@@ -351,13 +351,16 @@ class TestWhoReadsAnswers:
     def test_organizers_read_everything_reviewers_not_the_private_ones(
         self, client, answered, organizer, reviewer
     ):
+        """On the proposal's page, which the list links to: the list
+        itself prints no answers."""
+        page = answered.session.get_absolute_url()
         client.force_login(organizer)
-        content = client.get(QUEUE).content.decode()
+        assert "secret" not in client.get(QUEUE).content.decode()
+        content = client.get(page).content.decode()
         assert "secret" in content and "shared" in content and "open" in content
         assert "Left blank" not in content
-        assert "first<br>second" in content
         client.force_login(reviewer)
-        content = client.get(QUEUE).content.decode()
+        content = client.get(page).content.decode()
         assert "secret" not in content and "For organizers" not in content
         assert "shared" in content and "open" in content
 
@@ -380,8 +383,8 @@ class TestWhoReadsAnswers:
     def test_queue_queries_do_not_grow_with_the_proposals(
         self, client, answered, organizer
     ):
-        """Every row prints the proposer's affiliations and the answers it
-        may show; all of it is prefetched."""
+        """A row prints neither affiliations nor answers, so neither costs
+        a query."""
         conference = answered.conference
         client.force_login(organizer)
 
@@ -410,7 +413,7 @@ class TestWhoReadsAnswers:
                 )
         assert count() == before
         content = client.get(QUEUE).content.decode()
-        assert "(Project 3)" in content and "v3" in content
+        assert "Project 3" not in content and "v3" not in content
 
     def test_the_session_and_presenter_pages_print_them(
         self, client, answered, organizer

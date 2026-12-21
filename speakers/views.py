@@ -9,7 +9,7 @@ from django.contrib.auth import logout, update_session_auth_hash
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import Count, F, Prefetch, Q
+from django.db.models import Count, F, Q
 from django.http import FileResponse, Http404, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -57,7 +57,6 @@ from .constants import (
     OPEN_ITEM_STATUSES,
     UNACCEPTED_STATUSES,
     VIDEO_KINDS,
-    WITHDRAWN_PROPOSALS_SHOWN,
     AssigneeDefault,
     AutoRule,
     ChecklistScope,
@@ -78,7 +77,7 @@ from .editions import (
 )
 from .emails import proposal_standing_note, render_invitation_preview
 from .feeds import presenter_feed_token, subscribe_links
-from .filters import PresenterFilter, SessionFilter
+from .filters import PresenterFilter, ProposalFilter, SessionFilter
 from .forms import (
     AdhocItemForm,
     AssignItemForm,
@@ -234,7 +233,7 @@ from .services import (
     withdraw_proposal_for_everyone,
     withdrawal_refusal,
 )
-from .tables import PresenterDataTable, PresenterTable, SessionTable
+from .tables import PresenterDataTable, PresenterTable, ProposalTable, SessionTable
 from .tasks import send_copresenter_suggestion_task
 from .transcription import auto_transcribe
 
@@ -425,29 +424,41 @@ def _note_identity_change(request, form, fields, action):
     )
 
 
-class SessionScopedMixin(LoginRequiredMixin, SpeakerStaffRequiredMixin):
-    """Detail/edit views over the sessions this user may see. Sessions are
-    addressed by slug (unique per edition), never by number."""
+class SessionDetailView(LoginRequiredMixin, SpeakerStaffRequiredMixin, DetailView):
+    """A session's page, for the sessions this user may see. Sessions are
+    addressed by slug (unique per edition), never by number.
+
+    Whoever may open the proposals list may also read the page of a
+    proposal on it: a liaison who looks after someone else, or a reviewer
+    who reads nothing else of the program. Every action on the page keeps
+    its own gate."""
 
     model = Session
     slug_field = "slug"
     slug_url_kwarg = "slug"
+    template_name = "speakers/session_detail.html"
+    context_object_name = "session"
+
+    def test_func(self):
+        return super().test_func() or can_review_proposals(self.request.user)
 
     def get_queryset(self):
         return (
             Session.objects.for_conference(self.conference)
-            .visible_to(self.request.user)
+            .readable_from_proposals(self.request.user)
             .with_listing_data()
         )
-
-
-class SessionDetailView(SessionScopedMixin, DetailView):
-    template_name = "speakers/session_detail.html"
-    context_object_name = "session"
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["conference"] = self.conference
+        # Here only because the proposals list links this page: nothing
+        # else of the program opens for them, so no link leads there.
+        context["proposal_guest"] = not (
+            Session.objects.filter(pk=self.object.pk)
+            .visible_to(self.request.user)
+            .exists()
+        )
         context["presenter_links"] = self.object.presenter_links
         context["activity"] = ActivityLog.for_target(self.object)[:20]
         context["waiting_on"] = waiting_on_labels(self.object)
@@ -529,7 +540,9 @@ class SessionDetailView(SessionScopedMixin, DetailView):
         context["owner_choices"] = owner_choices(self.conference)
         # A liaison reaches this page but may not hand work to someone else
         # unless they hold assign_checklistitem, so offer the select on that.
-        context["can_assign"] = can_assign_items(self.request.user)
+        context["can_assign"] = (
+            can_assign_items(self.request.user) and not context["proposal_guest"]
+        )
         # Each item has its box for whoever may act on it, the rule the
         # status view applies: organizers, whoever carries it in person or
         # through a team, and its presenter's liaison. Someone who only
@@ -4571,72 +4584,53 @@ class ProposalWithdrawForEveryoneView(
         return redirect(proposal.session.get_absolute_url())
 
 
-class ProposalQueueView(LoginRequiredMixin, ProposalReviewRequiredMixin, TemplateView):
-    """The organizers' side: what people have proposed, pending first."""
+class ProposalQueueView(
+    LoginRequiredMixin, ProposalReviewRequiredMixin, SingleTableMixin, FilterView
+):
+    """The organizers' side: what people have proposed, as one table that
+    filters and sorts like the sessions list. The ones waiting for an
+    answer come first, the withdrawn ones last."""
 
+    model = Proposal
+    table_class = ProposalTable
+    filterset_class = ProposalFilter
     template_name = "speakers/proposal_queue.html"
+    paginate_by = 50
+
+    def get_queryset(self):
+        return Proposal.objects.filter(conference=self.conference).for_review_queue()
+
+    def get_filterset_kwargs(self, filterset_class):
+        kwargs = super().get_filterset_kwargs(filterset_class)
+        kwargs["conference"] = self.conference
+        return kwargs
+
+    def get_table_kwargs(self):
+        kwargs = super().get_table_kwargs()
+        # Someone who only reads the page has no answer to give.
+        if not can_review_proposals(self.request.user):
+            kwargs["exclude"] = ("answer",)
+        return kwargs
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        proposals = (
-            Proposal.objects.filter(conference=self.conference)
-            .exclude(decision=ProposalDecision.WITHDRAWN)
-            .select_related(
-                "session", "session__kind", "presenter", "presenter__user", "decided_by"
-            )
-            .prefetch_related(
-                Prefetch("session__question_answers", queryset=answers_queryset()),
-                Prefetch("presenter__question_answers", queryset=answers_queryset()),
-                "presenter__user__affiliations",
-                Prefetch(
-                    "session__session_presenters",
-                    queryset=SessionPresenter.objects.filter(
-                        withdrew_at__isnull=False
-                    ).select_related("presenter"),
-                    to_attr="withdrawn_links",
-                ),
-            )
-            .order_by("decision", "-submitted_at", "-id")
-        )
-        for proposal in proposals:
-            proposal.session_answers = readable_answers(
-                proposal.session, self.request.user
-            )
-            proposal.speaker_answers = readable_answers(
-                proposal.presenter, self.request.user
-            )
-            user = proposal.presenter.user
-            # Who came off it while it waits, with what they wrote: the
-            # note may ask for the whole proposal to be withdrawn.
-            proposal.withdrawn_links = proposal.session.withdrawn_links
-            proposal.affiliation_names = (
-                ", ".join(a.name for a in user.affiliations.all()) if user else ""
-            )
-        # Taken back before anyone answered. Only the title, the name and
-        # what they wrote are shown, so these rows skip what the review
-        # needs. One set in the admin has no time: it goes last, not first.
-        all_withdrawn = Proposal.objects.filter(
-            conference=self.conference, decision=ProposalDecision.WITHDRAWN
-        )
-        withdrawn = list(
-            all_withdrawn.select_related("session", "presenter").order_by(
-                F("decided_at").desc(nulls_last=True), "-id"
-            )[:WITHDRAWN_PROPOSALS_SHOWN]
-        )
-        withdrawn_count = (
-            all_withdrawn.count()
-            if len(withdrawn) == WITHDRAWN_PROPOSALS_SHOWN
-            else len(withdrawn)
-        )
+        can_decide = can_review_proposals(self.request.user)
         context.update(
             {
                 "conference": self.conference,
                 "rail_active": "proposals",
-                "pending": [p for p in proposals if p.is_pending],
-                "answered": [p for p in proposals if not p.is_pending],
-                "withdrawn": withdrawn,
-                "withdrawn_count": withdrawn_count,
-                "can_decide": can_review_proposals(self.request.user),
+                "can_decide": can_decide,
+                # Whoever answers proposals has the count on every page,
+                # for the menu's badge; it is counted here only for
+                # someone who reads.
+                "waiting_count": (
+                    None
+                    if can_decide
+                    else Proposal.objects.filter(
+                        conference=self.conference,
+                        decision=ProposalDecision.PENDING,
+                    ).count()
+                ),
             }
         )
         return context

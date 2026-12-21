@@ -33,12 +33,11 @@ for community apps is marked **Breaking**.
 - **Organizers see withdrawn proposals.** A speaker who withdrew a
   proposal before anyone answered left no trace on the organizers' side:
   the "New session proposal" email had arrived, and the proposal was no
-  longer under Waiting for an answer. The Proposals page now ends with a
-  **Withdrawn** list: the title, the speaker's name and when it was
-  withdrawn, with no link to what they wrote. It shows the latest 50,
-  with the full count next to the heading. A proposal sent again moves
-  back to Waiting for an answer. Withdrawing still sends the organizers
-  no email.
+  longer waiting for an answer. The Proposals page now keeps it, with
+  the status **Withdrawn**, after every other proposal: the title, the
+  speaker's name and when it was withdrawn, with no link to what they
+  wrote. A proposal sent again goes back to waiting for an answer.
+  Withdrawing still sends the organizers no email.
 - **Speaker emails say what each session's status is.** The list of
   sessions that opens the checklist reminder and the todo list notice
   called every session without a published time "not scheduled yet", so
@@ -154,8 +153,8 @@ for community apps is marked **Breaking**.
   next speaker added who has an account, who is emailed that it is
   theirs; the last speaker to leave withdraws it. The team is emailed
   each time, with the message, and the speaker gets a confirmation. The
-  organizers' proposals page and the proposal's page show who withdrew
-  and what they wrote, and whoever runs the program can withdraw the
+  organizers' proposals page marks who withdrew, the proposal's page
+  shows what they wrote, and whoever runs the program can withdraw the
   whole proposal from its page, after a page that says who will be
   emailed. Any speaker who was on a proposal when it was withdrawn, or
   came off it before, can send it again, and becomes its proposer.
@@ -269,6 +268,24 @@ for community apps is marked **Breaking**.
   beside their own liaison. Someone on several sessions, or a session
   with several presenters, stays readable. The Presenters expanded view
   and the downloads are unchanged.
+- **The organizers' Proposals page is one table, like Sessions.**
+  Waiting, answered and withdrawn proposals were three lists; they are
+  now one table that filters by status, type, and title or speaker, and
+  sorts by its headings. The ones waiting for an answer come first and
+  the withdrawn ones last. Each proposal is two rows: the session
+  proposed, then everyone on it with their role, each name linked to
+  that speaker's page for whoever reads the program. Approve and Not
+  this time are in the last column. Sorting by Answered leaves the
+  proposals with no answer last. The summary, the answers to the
+  edition's questions and the note of a speaker who came off a waiting
+  proposal are no longer on the list: they are on the proposal's own
+  page, and the answers about a speaker are on that speaker's page. The
+  list shows 50 proposals to a page, like Sessions. Whoever may open the
+  list may now open the page of a proposal on it: a liaison who looks
+  after someone else, and a reviewer who does not read the rest of the
+  program, were refused. They read the whole page, internal notes,
+  checklist and activity included, and every action on it keeps its own
+  gate.
 
 ## 0.5.1 (2026-11-11)
 

@@ -10,6 +10,7 @@ from django.contrib.auth.models import Permission, User
 from django.core.exceptions import ValidationError
 from django.urls import reverse
 
+from portal.models import Conference
 from speakers.constants import (
     Delivery,
     EventFormat,
@@ -24,6 +25,7 @@ from speakers.forms import SessionForm, SessionVideoForm
 from speakers.media import can_delete, can_download, can_upload
 from speakers.models import ActivityLog, ChecklistItem, MediaAsset, Session
 from tests.grants import on_team
+from volunteer.constants import ApplicationStatus
 from volunteer.models import Team, VolunteerProfile
 
 from .factories import (
@@ -57,6 +59,24 @@ def holding(name, *codenames):
     return user
 
 
+def holding_only(name, *codenames):
+    """An approved member of one team granting exactly ``codenames``, and
+    of no other: not a liaison, unlike ``holding``."""
+    user = User.objects.create_user(username=name, email=f"{name}@x.org")
+    conference = Conference.get_active()
+    team = Team.objects.create(
+        conference=conference, short_name=f"Only {name}", description="d"
+    )
+    team.permissions.set(Permission.objects.filter(codename__in=codenames))
+    profile = VolunteerProfile.objects.create(
+        user=user,
+        conference=conference,
+        application_status=ApplicationStatus.APPROVED,
+    )
+    profile.teams.add(team)
+    return user
+
+
 @pytest.mark.django_db
 class TestProposalReviewers:
     def test_answer_proposals_without_running_the_program(
@@ -86,6 +106,120 @@ class TestProposalReviewers:
         client.force_login(reader)
         queue = client.get(reverse("speakers:proposal_queue"))
         assert queue.status_code == 200 and not queue.context["can_decide"]
+
+    def test_whoever_reads_the_queue_opens_a_proposal_s_page(
+        self, client, conference, enabled
+    ):
+        """The list has titles and names only: a liaison who looks after
+        someone else, and a reviewer who reads nothing else of the
+        program, read the proposal on its page, the whole page: internal
+        notes, checklist and activity included, for an approved one too.
+        Nothing else opens, and nothing on the page can be changed."""
+        liaison = account("lia", "Speaker liaisons")
+        make_presenter(conference, display_name="Theirs", liaison=liaison)
+        reviewer = holding_only("ron", "review_proposal")
+        assert reviewer.has_perm("speakers.review_proposal")
+        assert not reviewer.has_perm("speakers.view_program")
+        assert not reviewer.has_perm("speakers.liaise_presenters")
+        presenter = make_presenter(conference, display_name="Ada")
+        proposed = make_session(
+            conference,
+            title="Engines",
+            summary_md="All of it.",
+            notes_md="Between us.",
+        )
+        link = add_presenter(proposed, presenter)
+        proposal = make_proposal(proposed, presenter)
+        ordinary = make_session(conference, title="Not a proposal")
+        item = ChecklistItem.objects.create(
+            conference=conference,
+            session=proposed,
+            presenter=presenter,
+            owner=ItemOwner.ORGANIZER,
+            title="Check the slides",
+        )
+        ActivityLog.record(conference, "Looked at it closely", target=proposed)
+        elsewhere = Conference.objects.create(year=2024, name="Old", slug="2024")
+        make_settings(elsewhere)
+        past = make_session(elsewhere, title="Last year's")
+        past_presenter = make_presenter(elsewhere)
+        add_presenter(past, past_presenter)
+        make_proposal(past, past_presenter)
+        slug = [proposed.slug]
+        on_link = [proposed.slug, link.pk]
+        # The forms on the page's tabs, and the item's own actions.
+        changes = [
+            reverse("speakers:session_edit", args=slug),
+            reverse("speakers:session_cancel", args=slug),
+            reverse("speakers:session_restore", args=slug),
+            reverse("speakers:session_video", args=slug),
+            reverse("speakers:session_slot", args=slug),
+            reverse("speakers:session_add_item", args=slug),
+            reverse("speakers:session_add_presenter", args=slug),
+            reverse("speakers:session_edit_presenter", args=on_link),
+            reverse("speakers:session_undo_withdrawal", args=on_link),
+            reverse("speakers:session_remove_presenter", args=on_link),
+            reverse("speakers:session_invite", args=on_link),
+            reverse("speakers:item_status", args=[item.pk]),
+            reverse("speakers:item_ready", args=[item.pk]),
+            reverse("speakers:item_assign", args=[item.pk]),
+        ]
+        # Waiting, declined and approved ones open: the list links them all.
+        for decision in ("PENDING", "REJECTED", "APPROVED"):
+            proposal.decision = decision
+            proposal.save()
+            for user in (liaison, reviewer):
+                client.force_login(user)
+                queue = client.get(reverse("speakers:proposal_queue"))
+                assert queue.status_code == 200
+                page = client.get(proposed.get_absolute_url())
+                assert page.status_code == 200 and page.context["proposal_guest"]
+                content = page.content.decode()
+                assert "All of it." in content and "Check the slides" in content
+                assert "Between us." in content
+                assert "Looked at it closely" in content
+                # Nothing on it leads where they would be refused.
+                crumbs = content.split('aria-label="breadcrumb"')[1].split("</nav>")[0]
+                assert reverse("speakers:proposal_queue") in crumbs
+                assert reverse("speakers:session_list") not in crumbs
+                assert presenter.get_absolute_url() not in content
+                assert reverse("speakers:item_detail", args=[item.pk]) not in content
+                assert reverse("speakers:item_assign", args=[item.pk]) not in content
+                # The rest of the program stays closed, another edition's
+                # proposal included.
+                assert client.get(ordinary.get_absolute_url()).status_code == 404
+                assert client.get(past.get_absolute_url()).status_code == 404
+                assert client.get(presenter.get_absolute_url()).status_code in (
+                    403,
+                    404,
+                )
+                item_page = reverse("speakers:item_detail", args=[item.pk])
+                assert client.get(item_page).status_code == 403
+                assert client.get(changes[0]).status_code == 403
+                for url in changes:
+                    assert client.post(url).status_code == 403, url
+        # Answering is the reviewer's, never the liaison's.
+        proposal.decision = ProposalDecision.PENDING
+        proposal.save()
+        client.force_login(liaison)
+        decide = reverse("speakers:proposal_decide", args=[proposal.pk])
+        refused = client.post(decide, {"decision": ProposalDecision.APPROVED})
+        assert refused.status_code == 403
+        proposal.refresh_from_db()
+        assert proposal.decision == ProposalDecision.PENDING
+        assert ChecklistItem.objects.filter(pk=item.pk, assignee=None).exists()
+        # Whoever reads the program keeps every link.
+        reader = holding("rey", "view_program")
+        client.force_login(reader)
+        page = client.get(proposed.get_absolute_url())
+        assert not page.context["proposal_guest"]
+        assert presenter.get_absolute_url() in page.content.decode()
+        # A withdrawn proposal has no link on the list, and no way in.
+        proposal.decision = ProposalDecision.WITHDRAWN
+        proposal.save()
+        for user in (liaison, reviewer):
+            client.force_login(user)
+            assert client.get(proposed.get_absolute_url()).status_code == 404
 
 
 @pytest.mark.django_db
