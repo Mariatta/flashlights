@@ -357,8 +357,11 @@ Nothing about uploads or video appears on either session page until
 the panel could only fail, so a portal deployed ahead of its bucket shows
 no upload panel, no "Add file" and no video card, and the team gathers
 recordings as before. The organizer page's video card is also gated on
-`can_download_media` (`media.can_download`), like the blocks around it,
-so it holds if the page's own gate ever widens.
+`can_download_media` (`media.fetches_every_file`), like the blocks around
+it, so it holds if the page's own gate ever widens: it shows to whoever
+sees session files and to the liaison of a presenter on the session.
+Speaking on the session does not count on this page; a presenter's own
+raw video and shared files are on their speaker page.
 
 The browser side (task 5.2) is `static/js/media-upload.js` driving
 `templates/speakers/_upload_panel.html`: it slices the file, PUTs three

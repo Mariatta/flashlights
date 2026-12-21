@@ -302,7 +302,13 @@ for community apps is marked **Breaking**.
   narrowed to theirs. Confirming the schedule, making the program
   public, checklist templates, guides, and session files beyond
   downloading those of the speakers they look after stay with the
-  Program and Recordings teams. **A team that already exists is not
+  Program and Recordings teams. The organizers' session page, the
+  post-production board and the Sessions list link a session's files,
+  previews and thumbnails only to who can fetch all of them: whoever sees
+  session files, and the liaison of a speaker on that session. Someone
+  who reads the program and speaks on a session no longer has the Video
+  card on its organizer page; their own video is on their speaker page.
+  **A team that already exists is not
   changed by the upgrade**, and the next edition copies it as it is: to
   give your liaisons the same, someone on the Organizers team opens the
   team's edit form and ticks "Manage the program" and "See every session
