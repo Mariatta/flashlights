@@ -300,9 +300,8 @@ for community apps is marked **Breaking**.
   manages the program. The notice that a speaker with no liaison
   uploaded a video is the exception: with no team address it now goes to
   whoever sees session files, since they are the ones who can fetch it.
-  The personal rail has "My speakers" for anyone
-  who manages the program and is set on a speaker: the presenter list
-  narrowed to theirs. Confirming the schedule, making the program
+  The personal rail has "My speakers" for anyone who manages the program
+  and is set on a speaker: the presenter list narrowed to theirs. Confirming the schedule, making the program
   public, checklist templates, guides, and session files beyond
   downloading those of the speakers they look after stay with the
   Program and Recordings teams. The organizers' session page, the
@@ -311,8 +310,12 @@ for community apps is marked **Breaking**.
   session files, and the liaison of a speaker on that session. Someone
   who reads the program and speaks on a session no longer has the Video
   card on its organizer page; their own video is on their speaker page.
-  **A team that already exists is not
-  changed by the upgrade**, and the next edition copies it as it is: to
+  The Download files button on the Sessions list follows the same
+  permission: the Recordings team now has it, and someone who manages
+  the program without seeing session files no longer sees a button that
+  refused them.
+  **A team that already exists is not changed by the upgrade**, and the
+  next edition copies it as it is: to
   give your liaisons the same, someone on the Organizers team opens the
   team's edit form and ticks "Manage the program" and "See every session
   and presenter" under Team permissions.
