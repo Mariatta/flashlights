@@ -306,9 +306,9 @@ for community apps is marked **Breaking**.
   that speaker, not a limit: a liaison on the team may edit any speaker's
   details, the email and the liaison included. Confirming the schedule,
   making the program public, checklist templates and guides stay with the
-  Program team. Session files are linked for the speakers a liaison is
-  set on; seeing every session's files, uploading and editing them come
-  with the Program and Recordings teams.
+  Program team. A liaison can download the session files of the speakers
+  they are set on; seeing every session's files, uploading and editing
+  them come with the Program and Recordings teams.
   The organizers' session page, the post-production board and the
   Sessions list link a session's files, previews and thumbnails only to
   who can fetch all of them: whoever sees session files, and the liaison
