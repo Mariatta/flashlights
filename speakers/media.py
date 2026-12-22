@@ -254,13 +254,11 @@ def fetches_every_file(user, session):
 def file_link_context(user, session):
     """What the organizer Files tab needs to know before it links a file,
     for the page and for a file group rendered on its own: whether this
-    person fetches every file of the session (``can_download_media``) and
-    its opposite (``media_links_off``), which the row of an earlier version
-    reads so that the speaker's page, which never sets it, keeps its links.
-    A presenter fetches some files of their own session and not others,
-    and finds those on their own page, so being one does not count here."""
-    allowed = fetches_every_file(user, session)
-    return {"can_download_media": allowed, "media_links_off": not allowed}
+    person fetches every file of the session. A template that is not told
+    shows no links. A presenter fetches some files of their own session and
+    not others, and finds those on their own page, so being one does not
+    count here."""
+    return {"can_download_media": fetches_every_file(user, session)}
 
 
 def can_download(user, session, asset=None):

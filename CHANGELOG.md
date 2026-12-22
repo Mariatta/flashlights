@@ -302,9 +302,13 @@ for community apps is marked **Breaking**.
   whoever sees session files, since they are the ones who can fetch it.
   The personal rail has "My speakers" for anyone who manages the program
   and is set on a speaker: the presenter list narrowed to theirs.
-  Confirming the schedule, making the program public, checklist
-  templates, guides, and session files beyond downloading those of the
-  speakers they look after stay with the Program and Recordings teams.
+  Being set as a speaker's liaison is a record of who is in charge of
+  that speaker, not a limit: a liaison on the team may edit any speaker's
+  details, the email and the liaison included. Confirming the schedule,
+  making the program public, checklist templates and guides stay with the
+  Program team. Session files are linked for the speakers a liaison is
+  set on; seeing every session's files, uploading and editing them come
+  with the Program and Recordings teams.
   The organizers' session page, the post-production board and the
   Sessions list link a session's files, previews and thumbnails only to
   who can fetch all of them: whoever sees session files, and the liaison

@@ -130,6 +130,28 @@ class TestSpeakerLiaisonsMember:
         for url in (TEMPLATES, HANDBOOK, TYPES, reverse("speakers:program_publishing")):
             assert client.get(url).status_code == 403, url
 
+    def test_may_take_on_another_speaker(self, client, join_team, conference, enabled):
+        """The liaison field records who is in charge of a speaker. It limits
+        nobody on the team: they may edit any speaker, that field included."""
+        lena = join_team(User.objects.create_user(username="lena"), "Speaker liaisons")
+        lou = join_team(User.objects.create_user(username="lou"), "Speaker liaisons")
+        grace = make_presenter(conference, display_name="Grace", liaison=lou)
+        client.force_login(lena)
+        response = client.post(
+            reverse("speakers:presenter_edit", args=[grace.slug]),
+            {
+                "display_name": "Grace",
+                "slug": grace.slug,
+                "email": "grace@new.example.com",
+                "timezone": grace.timezone,
+                "liaison": lena.pk,
+            },
+        )
+        assert response.status_code == 302
+        grace.refresh_from_db()
+        assert grace.liaison == lena
+        assert grace.email == "grace@new.example.com"
+
     def test_is_not_offered_the_bulk_file_download(
         self, client, join_team, organizer, enabled
     ):

@@ -9,7 +9,8 @@ scanned the rest of the time. Used under a file group's "More" row on
 the organizer page and under the performer's video card; the current
 version has its own table row (_media_group.html).
 Params: asset, session, show_notes (the organizer page: a reviewer's note is
-the team's, so the performer's history list leaves it out)
+the team's, so the performer's history list leaves it out),
+can_download_media (the download shows only when it is true)
 {% endcomment %}
 <div class="d-flex flex-wrap align-items-center gap-2 small"
      data-asset="{{ asset.pk }}">
@@ -32,7 +33,7 @@ the team's, so the performer's history list leaves it out)
     {% if asset.shared_with_speaker %}
         <span class="badge text-bg-info">{% trans "Shared" %}</span>
     {% endif %}
-    {% if not media_links_off and asset.storage_key or not media_links_off and asset.file %}
+    {% if can_download_media and asset.storage_key or can_download_media and asset.file %}
         {% trans "Download" as download_label %}
         <a class="ms-auto text-decoration-none"
            href="{% url 'speakers:media_download' session.slug asset.pk %}"

@@ -73,9 +73,10 @@ choose **The event in general** in step 3.
     - **Pronouns** are optional. **Timezone** is required and starts as UTC, so
       set it if you know theirs: the speaker's due dates and reminders follow
       it. The speaker can change both.
-    - **Liaison**: the organizer or volunteer who looks after this speaker.
-      A liaison on the Speaker liaisons team sees and helps with every
-      speaker, not only the ones they look after. Team items that are
+    - **Liaison**: the organizer or volunteer in charge of this speaker, so
+      the team knows whom to ask. It is a record, not a limit: a liaison on
+      the Speaker liaisons team sees and helps with every speaker, and may
+      edit their details, this field included. Team items that are
       assigned to the liaison show their name on the speaker's checklist; the
       others say "not yet assigned" until someone takes them.
 3. Choose **Save**. You land on the presenter's page, which says **Not invited
