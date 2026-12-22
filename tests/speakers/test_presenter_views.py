@@ -410,6 +410,36 @@ class TestPresenterSlugUrls:
             ("nobody", "Lena"),
         ]
 
+    def test_later_entries_do_not_push_these_changes_off_the_page(
+        self, client, organizer, liaison, presenters
+    ):
+        """Activity is the latest twenty, and these two whatever came after,
+        in the same number of queries however many there are."""
+        ada = presenters["ada"]
+
+        def record(action, **data):
+            ActivityLog.record(ada.conference, action, target=ada, **data)
+
+        record("item.done")
+        record("presenter.email_changed")
+        record("presenter.liaison_changed", **{"from": None, "to": liaison.pk})
+        for _ in range(20):
+            record("item.reopened")
+        client.force_login(organizer)
+        with CaptureQueriesContext(connection) as before:
+            response = client.get(ada.get_absolute_url())
+        shown = [entry.action for entry in response.context["activity"]]
+        assert shown == ["item.reopened"] * 20 + [
+            "presenter.liaison_changed",
+            "presenter.email_changed",
+        ]
+        assert "(from nobody to Lena)" in response.content.decode()
+        for _ in range(3):
+            record("presenter.liaison_changed", **{"from": liaison.pk, "to": None})
+        with CaptureQueriesContext(connection) as after:
+            client.get(ada.get_absolute_url())
+        assert len(after) == len(before)
+
     def test_a_change_of_email_is_on_record_without_the_address(
         self, client, organizer, liaison, presenters
     ):

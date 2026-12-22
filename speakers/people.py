@@ -12,6 +12,10 @@ from volunteer.constants import ApplicationStatus
 
 from .constants import LIAISE_PRESENTERS, VIEW_PROGRAM
 
+#: What a presenter's page lists however long ago it happened: who took them
+#: on, and who changed where their invitation goes.
+CONTACT_CHANGES = ("presenter.liaison_changed", "presenter.email_changed")
+
 
 def user_label(user):
     """Full name, or the username when the profile has none: how a person is

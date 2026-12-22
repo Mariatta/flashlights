@@ -162,7 +162,7 @@ from .models import (
     team_records,
     unasked_session_fields,
 )
-from .people import name_liaison_changes
+from .people import CONTACT_CHANGES, name_liaison_changes
 from .permissions import (
     approved_teams,
     can_add_media,
@@ -891,7 +891,7 @@ class PresenterDetailView(PresenterScopedMixin, DetailView):
         context["session_links"] = self.object.session_links
         context["invitations"] = self.object.invitation_history
         context["activity"] = name_liaison_changes(
-            ActivityLog.for_target(self.object)[:20]
+            ActivityLog.latest_for(self.object, keep=CONTACT_CHANGES)
         )
         sent = [i for i in self.object.invitation_history if i.sent_at]
         context["latest_sent"] = max(sent, key=lambda i: i.sent_at) if sent else None
@@ -1007,8 +1007,8 @@ class PresenterUpdateView(
     def log_contact_changes(self, form):
         """Who is in charge of a speaker, and where their invitation goes,
         are on record whenever they change. The liaisons are kept as account
-        ids and the email address is not kept, so the log holds no copy of
-        anyone's details."""
+        ids and the email address is not kept, so these entries hold no copy
+        of anyone's details."""
         old, new = form.initial.get("liaison"), self.object.liaison_id
         if old != new:
             ActivityLog.record(

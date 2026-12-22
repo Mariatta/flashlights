@@ -642,6 +642,16 @@ class ActivityLog(TimestampedModel):
             object_id=target.pk,
         ).select_related("actor")
 
+    @classmethod
+    def latest_for(cls, target, limit=20, keep=()):
+        """The newest ``limit`` entries about one record, and with them any
+        older entry whose action is in ``keep``: a page that shows the
+        latest few still shows the changes it promises to keep. One query."""
+        entries = cls.for_target(target)
+        return entries.filter(
+            models.Q(pk__in=entries.values("pk")[:limit]) | models.Q(action__in=keep)
+        )
+
 
 class Room(TimestampedModel):
     """A room of a venue the schedule can place sessions in.
