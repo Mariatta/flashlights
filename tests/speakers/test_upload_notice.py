@@ -240,6 +240,54 @@ class TestTheTask:
 
 
 @pytest.mark.django_db
+class TestWithNoLiaisonAndNoTeamAddress:
+    """The notice promises a preview and a download, so it goes to whoever
+    can fetch the file, and says less to anyone who cannot."""
+
+    @pytest.fixture
+    def unattended(self, world):
+        presenter = world["presenter"]
+        presenter.liaison = None
+        presenter.save(update_fields=["liaison"])
+        settings_row = world["session"].conference.speaker_settings
+        settings_row.organizers_email = ""
+        settings_row.save(update_fields=["organizers_email"])
+        return presenter
+
+    @pytest.fixture
+    def manager(self, db):
+        return on_team(
+            User.objects.create_user("mel", email="mel@x.org"),
+            "Managing only",
+            grants=("speakers.manage_program", "speakers.view_program"),
+        )
+
+    def test_it_goes_to_who_sees_session_files(
+        self, bucket, world, unattended, performer, organizer, manager
+    ):
+        recorder = on_team(
+            User.objects.create_user("rec", email="rec@x.org"), "Recordings"
+        )
+        asset = upload(bucket, world["session"], performer)
+        mail.outbox.clear()
+        send_upload_notice_email(asset, unattended)
+        (message,) = mail.outbox
+        assert sorted(message.to) == [organizer.email, recorder.email]
+        assert "with its preview and download" in message.body
+
+    def test_who_only_manages_is_told_when_nobody_sees_files(
+        self, bucket, world, unattended, performer, manager
+    ):
+        asset = upload(bucket, world["session"], performer)
+        mail.outbox.clear()
+        send_upload_notice_email(asset, unattended)
+        (message,) = mail.outbox
+        assert message.to == [manager.email]
+        assert "with its preview and download" not in message.body
+        assert "The file is listed on the session's Files section" in message.body
+
+
+@pytest.mark.django_db
 class TestNobodyToTell:
     def test_no_liaison_no_team_address_no_staff_address(
         self, bucket, world, performer, caplog

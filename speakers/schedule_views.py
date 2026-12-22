@@ -27,6 +27,7 @@ from .constants import MAX_SLOT_MINUTES, OFF_SCHEDULE_STATUSES, SessionStatus
 from .forms import ProgramItemForm, RoomForm
 from .mixins import SpeakerOrganizerRequiredMixin
 from .models import ActivityLog, Room, ScheduleSlot, Session
+from .permissions import can_publish_program
 from .schedule import (
     also_in,
     day_bounds,
@@ -291,7 +292,13 @@ class ScheduleClearDayView(LoginRequiredMixin, SpeakerOrganizerRequiredMixin, Vi
 
 
 class SchedulePublishView(LoginRequiredMixin, SpeakerOrganizerRequiredMixin, View):
-    """POST: snapshot the grid for the speakers (design §10.1)."""
+    """POST: snapshot the grid for the speakers (design §10.1). On a public
+    program the snapshot is what the public reads, and it emails the
+    speakers, so managing the program is not enough: confirming also asks
+    for ``speakers.publish_program``."""
+
+    def test_func(self):
+        return super().test_func() and can_publish_program(self.request.user)
 
     def post(self, request):
         notify = bool(request.POST.get("notify"))

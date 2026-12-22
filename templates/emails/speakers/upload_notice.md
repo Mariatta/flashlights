@@ -10,7 +10,7 @@ Hi,
 - **Version:** {% if previous %}v{{ asset.version }}, replacing v{{ previous }}{% else %}v{{ asset.version }}, the first{% endif %}
 - **Length:** being checked; the session page shows it against the limit once it is.
 
-The file is on the session's Files section, with its preview and download: <{{ files_url }}>
+{% if can_fetch %}The file is on the session's Files section, with its preview and download: <{{ files_url }}>{% else %}The file is listed on the session's Files section: <{{ files_url }}>. Previewing and downloading it needs the "See and download session files" permission, which nobody with an email address holds yet.{% endif %}
 
 The checklist board has where every session stands: <{{ board_url }}>
 {% if to_liaison %}

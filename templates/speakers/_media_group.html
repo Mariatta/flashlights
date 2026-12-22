@@ -6,14 +6,17 @@ with the preview, the reviewer's note, the title and the earlier
 versions folded behind their count; sharing is the button in the Speaker column, and deleting
 the line opens the page's one dialog (_media_delete_modal.html). Its id
 is what the note, share and title forms swap.
-Params: group (media.asset_groups), session, can_edit
+Params: group (media.asset_groups), session, can_edit. The download,
+preview and thumbnail show when the page's can_download_media is true.
 {% endcomment %}
 {% with asset=group.current|default:group.target %}
     <tbody id="{{ group.id }}" class="media-group">
         <tr>
             <td>
                 <div class="d-flex align-items-start gap-2">
-                    {% include "speakers/_media_thumb.html" with asset=asset session=session size="sm" %}
+                    {% if can_download_media %}
+                        {% include "speakers/_media_thumb.html" with asset=asset session=session size="sm" %}
+                    {% endif %}
                     <div>
                         <div class="fw-semibold">
                             {% if group.title %}
@@ -126,7 +129,7 @@ Params: group (media.asset_groups), session, can_edit
         {% endif %}
     </td>
     <td class="text-nowrap text-end">
-        {% if asset.storage_key or asset.file %}
+        {% if can_download_media and asset.storage_key or can_download_media and asset.file %}
             <a class="btn btn-sm btn-outline-primary"
                href="{% url 'speakers:media_download' session.slug asset.pk %}">
                 <i class="icon-download"></i> {% trans "Download" %}
@@ -146,7 +149,7 @@ Params: group (media.asset_groups), session, can_edit
     <td colspan="7" class="bg-body-tertiary">
         <div class="row g-3">
             <div class="col-lg-6">
-                {% if group.current %}
+                {% if group.current and can_download_media %}
                     {% include "speakers/_media_preview.html" with asset=group.current session=session %}
                 {% endif %}
                 {% if asset.notes_md and not can_edit %}

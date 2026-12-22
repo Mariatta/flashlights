@@ -1,6 +1,7 @@
+from django.urls import reverse
 from django.utils.functional import SimpleLazyObject
 
-from .constants import ProposalDecision
+from .constants import LIAISE_PRESENTERS, ProposalDecision
 from .editions import (
     active_edition,
     module_enabled,
@@ -18,6 +19,20 @@ from .permissions import (
 from .services import may_propose, proposals_open, waiting_invitations
 
 
+def liaised_speakers_url(user, conference):
+    """The presenter list narrowed to the presenters ``user`` is set on, for
+    someone who manages the program and so sees everyone there; empty when
+    they are set on nobody. The list's liaison filter offers whoever may be
+    picked as a liaison, hence the permission."""
+    if (
+        is_speaker_organizer(user)
+        and user.has_perm(LIAISE_PRESENTERS)
+        and is_speaker_liaison(user, conference)
+    ):
+        return f"{reverse('speakers:presenter_list')}?liaison={user.pk}"
+    return ""
+
+
 def speaker_module(request):
     """Flags the shared rails need to show the speaker portal entries.
 
@@ -28,6 +43,10 @@ def speaker_module(request):
     * ``is_speaker_liaison``: this user looks after at least one presenter, so
       the personal rail offers their sessions even though they are not an
       organizer.
+    * ``my_liaised_speakers_url``: for someone who manages the program and
+      is set on at least one presenter, the presenter list narrowed to
+      theirs, so the personal rail keeps "My speakers". Lazy: one query,
+      and only when the rail asks.
     * ``can_work_speaker_queue``: this user may open "My volunteering
       tasks" (an organizer, a liaison, or anyone carrying an organizer
       item), so the personal rail offers the page the digest links to.
@@ -48,8 +67,10 @@ def speaker_module(request):
       My proposals. Lazy: a page that does not show them runs no query
       for them.
     """
-    # A handful of queries per authenticated render: the liaison lookup is
-    # skipped for organizers, who already see everything, and the queue
+    # A handful of queries per authenticated render: the liaison flag is
+    # not looked up for organizers, who already see everything (their own
+    # "My speakers" link is lazy, one query where the personal rail is
+    # drawn and none elsewhere), and the queue
     # predicate answers from the permission alone for them. The editions
     # are read once per request (``speakers.editions``), shared with the
     # view and the switcher.
@@ -67,6 +88,7 @@ def speaker_module(request):
             "pending_proposal_count": None,
             "has_speaker_proposals": False,
             "is_speaker_liaison": False,
+            "my_liaised_speakers_url": "",
             "can_work_speaker_queue": False,
             "is_speaker_presenter": False,
             "is_speaker_proposer": False,
@@ -105,6 +127,9 @@ def speaker_module(request):
         "is_speaker_liaison": enabled
         and not is_speaker_organizer(user)
         and is_speaker_liaison(user, conference),
+        "my_liaised_speakers_url": SimpleLazyObject(
+            lambda: liaised_speakers_url(user, conference) if enabled else ""
+        ),
         # Organizers included: the page is a person's own work, and it is
         # their rail entry too now that it has left the Organize rail.
         "can_work_speaker_queue": enabled

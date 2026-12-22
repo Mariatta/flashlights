@@ -286,6 +286,47 @@ for community apps is marked **Breaking**.
   program, were refused. They read the whole page, internal notes,
   checklist and activity included, and every action on it keeps its own
   gate.
+- **Speaker liaisons manage the program.** The Speaker liaisons team
+  preset now includes "Manage the program" and "See every session and
+  presenter", so a liaison sees and helps with every speaker and
+  session, not only the speakers they look after: they can add and edit
+  sessions, invite speakers, change the schedule, approve and decline
+  proposals, cancel sessions and remove speakers. With that come the
+  rest of what managing and reading the program open: rooms, withdrawing
+  a proposal for everyone, the presenter CSV and package and the
+  checklist board for every speaker, looking up and linking a speaker's
+  ticket order, and proposal answers marked "Organizers only". On an
+  edition with no team address they get the emails that go to whoever
+  manages the program. The notice that a speaker with no liaison
+  uploaded a video is the exception: with no team address it now goes to
+  whoever sees session files, since they are the ones who can fetch it.
+  The personal rail has "My speakers" for anyone who manages the program
+  and is set on a speaker: the presenter list narrowed to theirs.
+  Confirming the schedule, making the program public, checklist
+  templates, guides, and session files beyond downloading those of the
+  speakers they look after stay with the Program and Recordings teams.
+  The organizers' session page, the post-production board and the
+  Sessions list link a session's files, previews and thumbnails only to
+  who can fetch all of them: whoever sees session files, and the liaison
+  of a speaker on that session. Someone who reads the program and speaks
+  on a session no longer has the Video card on its organizer page; their
+  own video is on their speaker page. The Download files button on the
+  Sessions list now needs "See and download session files": the
+  Recordings team now has it, and someone who manages the program
+  without that permission no longer sees a button that refused them.
+  **A team that already exists is not changed by the upgrade**, and the
+  next edition copies it as it is: to give your liaisons the same,
+  someone on the Organizers team opens the team's edit form and ticks
+  "Manage the program" and "See every session and presenter" under Team
+  permissions.
+- **Confirming the schedule also needs "Publish the program and share
+  it".** A confirmed schedule by default emails the speakers and, on a
+  public program, is what the public reads, so managing the program is
+  no longer enough to confirm it. The Organizers and Program presets
+  hold both. A team of your own that manages the program without
+  publishing it no longer sees the Confirm schedule button, nor Preview
+  as public, which already refused it: tick that permission on its edit
+  form if it should.
 
 ## 0.5.1 (2026-11-11)
 

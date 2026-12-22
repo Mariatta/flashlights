@@ -207,8 +207,16 @@ PRESETS = {
     "Proposal reviewers": Preset(
         members=("speakers.view_program", "speakers.review_proposal")
     ),
+    # A liaison manages the program for every presenter; being set as a
+    # presenter's liaison only says who looks after that one. Publishing,
+    # templates, guides and files are not in the set.
     "Speaker liaisons": Preset(
-        members=("speakers.liaise_presenters", "speakers.assign_checklistitem")
+        members=(
+            "speakers.manage_program",
+            "speakers.view_program",
+            "speakers.liaise_presenters",
+            "speakers.assign_checklistitem",
+        )
     ),
     # The team that records, edits and publishes the session videos,
     # without running the program.

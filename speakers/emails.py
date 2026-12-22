@@ -22,6 +22,7 @@ from common.send_emails import send_email
 from .constants import (
     MANAGE_PROGRAM,
     SPEAKER_EMAIL_STATES,
+    VIEW_MEDIA,
     AnswerVisibility,
     QuestionKind,
     SessionStatus,
@@ -546,6 +547,28 @@ def send_schedule_update_email(presenter, session_changes, published_at):
     )
 
 
+def upload_notice_recipients(conference, presenter):
+    """Who hears that a speaker uploaded, and whether they can fetch the
+    file: their liaison; without one the team address; without that the
+    accounts that see session files, who are the ones waiting for it. Only
+    when nobody sees session files does it fall back to whoever manages
+    the program, who finds the file listed and cannot fetch it, so the
+    email is worded for that."""
+    if presenter.liaison_email:
+        return [presenter.liaison_email], True
+    team = (
+        SpeakerSettings.objects.filter(conference=conference)
+        .values_list("organizers_email", flat=True)
+        .first()
+    )
+    if team:
+        return [team], True
+    viewers = sorted({u.email for u in users_with_perm(VIEW_MEDIA) if u.email})
+    if viewers:
+        return viewers, True
+    return organizer_recipients(), False
+
+
 def send_upload_notice_email(asset, presenter):
     """A speaker's upload just completed: tell their liaison, or the team
     when they have none (design §13.2, task 5.12). The length is probed on
@@ -558,7 +581,7 @@ def send_upload_notice_email(asset, presenter):
     """
     session = asset.session
     liaison = presenter.liaison_email
-    recipients = [liaison] if liaison else organizer_inbox(session.conference)
+    recipients, can_fetch = upload_notice_recipients(session.conference, presenter)
     if not recipients:
         logger.warning(
             "Upload notice for asset %s on session %s has nobody to go to: no "
@@ -594,6 +617,7 @@ def send_upload_notice_email(asset, presenter):
             "asset": asset,
             "previous": earlier,
             "to_liaison": bool(liaison),
+            "can_fetch": can_fetch,
             "files_url": absolute_url(session.get_absolute_url() + "#files"),
             "board_url": absolute_url(reverse("speakers:checklist_board")),
         },

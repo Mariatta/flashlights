@@ -74,7 +74,8 @@ choose **The event in general** in step 3.
       set it if you know theirs: the speaker's due dates and reminders follow
       it. The speaker can change both.
     - **Liaison**: the organizer or volunteer who looks after this speaker.
-      Liaisons see the presenters they look after. Team items that are
+      A liaison on the Speaker liaisons team sees and helps with every
+      speaker, not only the ones they look after. Team items that are
       assigned to the liaison show their name on the speaker's checklist; the
       others say "not yet assigned" until someone takes them.
 3. Choose **Save**. You land on the presenter's page, which says **Not invited

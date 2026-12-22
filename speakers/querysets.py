@@ -6,7 +6,7 @@ and export gets the same rows and the same query count.
 
 from django.db import models
 
-from .constants import MANAGE_PROGRAM, VIEW_PROGRAM, ProposalDecision
+from .constants import MANAGE_PROGRAM, VIEW_MEDIA, VIEW_PROGRAM, ProposalDecision
 
 
 class SessionQuerySet(models.QuerySet):
@@ -33,6 +33,23 @@ class SessionQuerySet(models.QuerySet):
             models.Q(pk__in=self.visible_to(user).values("pk"))
             | models.Q(proposal__isnull=False)
             & ~models.Q(proposal__decision=ProposalDecision.WITHDRAWN)
+        )
+
+    def with_file_access(self, user):
+        """Annotate ``files_open``: whether this person fetches every file
+        of the session, because they see session files or look after a
+        presenter on it (``speakers.media.fetches_every_file``, for a
+        list). A page that lists files links them only where this holds."""
+        if user.has_perm(VIEW_MEDIA):
+            return self.annotate(files_open=models.Value(True))
+        from .models import SessionPresenter
+
+        return self.annotate(
+            files_open=models.Exists(
+                SessionPresenter.objects.filter(
+                    session_id=models.OuterRef("pk"), presenter__liaison=user
+                )
+            )
         )
 
     def with_video_status(self):

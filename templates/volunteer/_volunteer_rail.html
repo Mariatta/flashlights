@@ -14,6 +14,8 @@ Uses from the user_capabilities context processor:
     approved volunteers; organizers have it in the Organize rail)
 and from speakers.context_processors.speaker_module:
     is_speaker_liaison (the "My speakers" item for volunteers who liaise)
+    my_liaised_speakers_url (the same item for a liaison who manages the
+        program: the presenter list narrowed to theirs)
     can_work_speaker_queue (the "My volunteering tasks" item, for anyone who
         may open that page: organizers and liaisons always, a volunteer once
         an item is assigned to them or to a team they are on; the daily
@@ -46,6 +48,8 @@ and from speakers.context_processors.speaker_module:
     {% else %}
         {% include "portal/_sidebar_item.html" with url=liaison_sessions_url label=_("My speakers") icon="icon-presentation" only %}
     {% endif %}
+{% elif my_liaised_speakers_url %}
+    {% include "portal/_sidebar_item.html" with url=my_liaised_speakers_url label=_("My speakers") icon="icon-presentation" only %}
 {% endif %}
 {% if can_work_speaker_queue %}
     {% url 'speakers:checklist_queue' as speaker_queue_url %}

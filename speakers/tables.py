@@ -94,7 +94,8 @@ class SessionTable(tables.Table):
 
     def render_videos(self, record):
         """Where a pre-recorded session's video stands: the raw upload and
-        the final cut, from the ``with_video_status`` annotations."""
+        the final cut, from the ``with_video_status`` annotations, with
+        the raw video's thumbnail where ``with_file_access`` says so."""
         if not record.is_pre_recorded:
             return ""
         raw = getattr(record, "raw_video_version", None)
@@ -117,7 +118,10 @@ class SessionTable(tables.Table):
             else format_html('<span class="text-secondary">{}</span>', "no final cut")
         )
         text = format_html("{}<br>{}", raw_text, final_text)
-        if getattr(record, "raw_video_thumbnail", None):
+        # The image is fetched like the file: shown to who may fetch it.
+        if getattr(record, "raw_video_thumbnail", None) and getattr(
+            record, "files_open", False
+        ):
             url = reverse(
                 "speakers:media_thumbnail", args=[record.slug, record.raw_video_pk]
             )

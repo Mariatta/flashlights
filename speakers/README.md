@@ -213,8 +213,11 @@ announces only what is shared from then on. The other direction is
 immediate: a speaker's own completed upload (`media.uploading_presenter`:
 not the team's, not a job's) queues `send_upload_notice_task` on commit
 from `on_asset_ready`, and `emails.send_upload_notice_email` tells their
-liaison, or the team's inbox without one, with the version it replaces and
-a link to the Files section; reply-to is the speaker. With nobody to tell
+liaison, or without one the team address, or without that the accounts
+that see session files (`emails.upload_notice_recipients`), with the
+version it replaces and a link to the Files section; reply-to is the
+speaker. Whoever manages the program without seeing session files is told
+only when nobody sees them, in words that do not promise a download. With nobody to tell
 (no liaison, no team address, no staff address) nothing is sent and the
 gap is logged; the task is an `email_task` and checks the record first.
 The speaker's session page lists the shared files (`media.team_files`)
@@ -357,8 +360,11 @@ Nothing about uploads or video appears on either session page until
 the panel could only fail, so a portal deployed ahead of its bucket shows
 no upload panel, no "Add file" and no video card, and the team gathers
 recordings as before. The organizer page's video card is also gated on
-`can_download_media` (`media.can_download`), like the blocks around it,
-so it holds if the page's own gate ever widens.
+`can_download_media` (`media.fetches_every_file`), like the blocks around
+it, so it holds if the page's own gate ever widens: it shows to whoever
+sees session files and to the liaison of a presenter on the session.
+Speaking on the session does not count on this page; a presenter's own
+raw video and shared files are on their speaker page.
 
 The browser side (task 5.2) is `static/js/media-upload.js` driving
 `templates/speakers/_upload_panel.html`: it slices the file, PUTs three
@@ -588,19 +594,21 @@ way into the organizers' email (`emails.as_written`), for the reason the
 co-presenter note is fenced: a proposer's words reach organizers as words,
 never as a link or an image.
 
-**Liaison scoping is deliberately absent here.** Everywhere else a liaison
-sees only their own presenters; the proposal queue shows them the whole
-edition's. Someone proposing for the first time has no liaison, so scoping
-by one would leave a liaison staring at an empty queue while proposals
-waited. Deciding stays organizer-only (`can_decide`), so what a liaison has
-is a reading of the program's inbox. The list shows titles and names only,
+**Liaison scoping is deliberately absent here.** Everywhere else someone
+set as a liaison who holds no program permission sees only their own
+presenters; the proposal queue shows them the whole edition's. Someone
+proposing for the first time has no liaison, so scoping by one would leave
+them staring at an empty queue while proposals waited. Deciding reads its
+own check (`can_decide`), so what they have is a reading of the program's
+inbox. A member of the Speaker liaisons team manages the program and
+decides like anyone else who does. The list shows titles and names only,
 so whoever may open it may also open the page of a proposal on it
-(`SessionQuerySet.readable_from_proposals`): a liaison who looks after
-someone else, and a reviewer who holds `review_proposal` without reading
-the program. They read the whole page, internal notes, checklist and
-activity included, for an approved proposal as for a waiting one. A
-withdrawn proposal has no link and opens for nobody new.
-Every action on that page keeps its own gate.
+(`SessionQuerySet.readable_from_proposals`): a liaison who holds no
+program permission and looks after someone else, and a reviewer who holds
+`review_proposal` without reading the program. They read the whole page,
+internal notes, checklist and activity included, for an approved proposal
+as for a waiting one. A withdrawn proposal has no link and opens for
+nobody new. Every action on that page keeps its own gate.
 
 ### Items nobody can start yet (readiness)
 
@@ -1043,11 +1051,12 @@ installed; this app keeps small factory functions in `tests/speakers/factories.p
   edition is off and sets `self.conference`. The row also hosts later
   per-edition settings (program visibility, pretix, media limits).
 - Organizer predicate: `speakers.permissions.is_speaker_organizer` reads
-  `speakers.manage_program` (the Organizers and Program sets
-  carry it), and `can_view_program` reads `speakers.view_program`, which
-  managing implies. Liaisons are `Presenter.liaison` users;
-  `SessionQuerySet.visible_to` and `PresenterQuerySet.visible_to` show
-  everything to a program reader and a liaison only their presenters, and
+  `speakers.manage_program` (the Organizers, Program and Speaker
+  liaisons sets carry it), and `can_view_program` reads
+  `speakers.view_program`, which managing implies. Liaisons are
+  `Presenter.liaison` users; `SessionQuerySet.visible_to` and
+  `PresenterQuerySet.visible_to` show everything to a program reader, and
+  to a liaison who reads nothing of the program only their presenters, and
   the `SpeakerStaffRequiredMixin` (read or liaise) /
   `SpeakerOrganizerRequiredMixin` (manage) mixins gate the organizer side.
   Three more permissions split content and settings work off the program:
@@ -1271,7 +1280,8 @@ installed; this app keeps small factory functions in `tests/speakers/factories.p
   downloads take the filters in the page's URL (search, liaison), and a
   filtered file has the same name as a full one, `presenters-<edition>`,
   so a designer with two copies should look inside. Both views are
-  liaison-scoped like the rest of the page; nothing here is public, which
+  scoped like the rest of the page, for a liaison who does not read the
+  program; nothing here is public, which
   is why the downloads are not on the Publishing page.
 - The presenter's schedule page (design §2.4) is `schedule.presenter_schedule`:
   public sessions plus the viewer's own in any on-schedule status, grouped
@@ -1453,8 +1463,11 @@ installed; this app keeps small factory functions in `tests/speakers/factories.p
   `slot.removed` (drafting); the session-level `session.scheduled`/
   `session.rescheduled`/`session.unscheduled` entries are written by the
   publish (the editor's **Confirm schedule** button: it shares the
-  schedule with speakers and makes nothing public; "publish" in the UI
-  means the public program only). "Email the affected speakers" (default on) sends one recorded
+  schedule with speakers and makes no talk public, though on a program
+  that is already public the public schedule follows it (the times,
+  and program items placed or taken off), which is
+  why it also asks for `publish_program`; "publish" in the UI means the
+  public program only). "Email the affected speakers" (default on) sends one recorded
   mail per affected presenter via `send_schedule_update_task`; the
   presenter row rides in the email context because the resend guard keys
   on the record's context digest. Organizer pages (sessions list, session

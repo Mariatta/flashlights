@@ -111,7 +111,8 @@ def build_post_production_board(conference, user, sort="overdue"):
     ``presenters`` (the confirmed names), ``cells``, ``open``, ``overdue``,
     ``blocked`` (count), ``blocked_note`` (the first blocked item's note,
     the overage for the length check), ``next_due``, ``raw`` and ``final``
-    (the newest READY asset of each kind, or None).
+    (the newest READY asset of each kind, or None), and ``can_download``,
+    whether this person fetches every file of the session.
     """
     today = current_date()
     # Which sessions have a recording to shepherd: the
@@ -130,6 +131,7 @@ def build_post_production_board(conference, user, sort="overdue"):
         .filter(recorded)
         .exclude(status__in=[*UNACCEPTED_STATUSES, "CANCELLED"])
         .with_listing_data()
+        .with_file_access(user)
         .order_by("title")
     )
     session_ids = [s.pk for s in sessions]
@@ -176,6 +178,7 @@ def build_post_production_board(conference, user, sort="overdue"):
                 "next_due": min(due_dates) if due_dates else None,
                 "raw": videos[session.pk].get(MediaKind.RAW_VIDEO),
                 "final": videos[session.pk].get(MediaKind.PROCESSED_VIDEO),
+                "can_download": session.files_open,
             }
         )
     if sort == "name":

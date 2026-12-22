@@ -217,6 +217,7 @@ class TestContextProcessor:
             "pending_proposal_count": None,
             "has_speaker_proposals": False,
             "is_speaker_liaison": False,
+            "my_liaised_speakers_url": "",
             "can_work_speaker_queue": False,
             "is_speaker_presenter": False,
             "is_speaker_proposer": False,
@@ -253,6 +254,7 @@ class TestContextProcessor:
             "pending_proposal_count": None,
             "has_speaker_proposals": False,
             "is_speaker_liaison": True,
+            "my_liaised_speakers_url": "",
             "is_speaker_presenter": False,
             "is_speaker_proposer": False,
             # Liaisons may always open My volunteering tasks.
