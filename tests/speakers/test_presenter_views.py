@@ -1,6 +1,6 @@
 import io
 import re
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from django.contrib.auth.models import User
@@ -423,6 +423,9 @@ class TestPresenterSlugUrls:
         record("item.done")
         record("presenter.email_changed")
         record("presenter.liaison_changed", **{"from": None, "to": liaison.pk})
+        ActivityLog.for_target(ada).update(
+            creation_date=datetime(2024, 3, 5, 9, 30, tzinfo=UTC)
+        )
         for _ in range(20):
             record("item.reopened")
         client.force_login(organizer)
@@ -433,7 +436,9 @@ class TestPresenterSlugUrls:
             "presenter.liaison_changed",
             "presenter.email_changed",
         ]
-        assert "(from nobody to Lena)" in response.content.decode()
+        html = response.content.decode()
+        assert "(from nobody to Lena)" in html
+        assert "5 Mar 2024 09:30" in html  # kept for years, so it says which
         for _ in range(3):
             record("presenter.liaison_changed", **{"from": liaison.pk, "to": None})
         with CaptureQueriesContext(connection) as after:
