@@ -217,9 +217,10 @@ liaison, or without one the team address, or without that the accounts
 that see session files (`emails.upload_notice_recipients`), with the
 version it replaces and a link to the Files section; reply-to is the
 speaker. Whoever manages the program without seeing session files is told
-only when nobody sees them, in words that do not promise a download. With nobody to tell
-(no liaison, no team address, no staff address) nothing is sent and the
-gap is logged; the task is an `email_task` and checks the record first.
+only when nobody sees them, in words that do not promise a download. With
+nobody to tell (no liaison, no team address, no staff address) nothing is
+sent and the gap is logged; the task is an `email_task` and checks the
+record first.
 The speaker's session page lists the shared files (`media.team_files`)
 and the earlier raw versions without the reviewer notes, which are the
 team's (`show_notes` on the row partial). Promo materials are `PROMO` assets with a free `variant`

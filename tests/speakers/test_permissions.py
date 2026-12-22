@@ -8,9 +8,16 @@ from django.urls import reverse
 
 from speakers.constants import SessionStatus
 from speakers.emails import organizer_recipients
+from speakers.media import fetches_every_file
 from tests.grants import LIAISE_ONLY, on_team
 
-from .factories import make_presenter, make_proposal, make_session, make_settings
+from .factories import (
+    add_presenter,
+    make_presenter,
+    make_proposal,
+    make_session,
+    make_settings,
+)
 
 SESSIONS = reverse("speakers:session_list")
 NEW_SESSION = reverse("speakers:session_create")
@@ -129,6 +136,33 @@ class TestSpeakerLiaisonsMember:
         # Publishing, templates, guides and settings stay with other teams.
         for url in (TEMPLATES, HANDBOOK, TYPES, reverse("speakers:program_publishing")):
             assert client.get(url).status_code == 403, url
+
+    def test_may_take_on_another_speaker(self, client, join_team, conference, enabled):
+        """The liaison field records who is in charge of a speaker. It limits
+        nobody on the team: they may edit any speaker, that field included,
+        and taking a speaker on opens the files of their sessions."""
+        lena = join_team(User.objects.create_user(username="lena"), "Speaker liaisons")
+        lou = join_team(User.objects.create_user(username="lou"), "Speaker liaisons")
+        grace = make_presenter(conference, display_name="Grace", liaison=lou)
+        session = make_session(conference, title="Grace's talk")
+        add_presenter(session, grace, confirmed=True)
+        assert not fetches_every_file(lena, session)
+        client.force_login(lena)
+        response = client.post(
+            reverse("speakers:presenter_edit", args=[grace.slug]),
+            {
+                "display_name": "Grace",
+                "slug": grace.slug,
+                "email": "grace@new.example.com",
+                "timezone": grace.timezone,
+                "liaison": lena.pk,
+            },
+        )
+        assert response.status_code == 302
+        grace.refresh_from_db()
+        assert grace.liaison == lena
+        assert grace.email == "grace@new.example.com"
+        assert fetches_every_file(lena, session)
 
     def test_is_not_offered_the_bulk_file_download(
         self, client, join_team, organizer, enabled

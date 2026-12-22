@@ -445,7 +445,7 @@ upload action open the tab their target lives in.
                                     <ul class="list-unstyled mt-2 mb-0 d-grid gap-2">
                                         {% for asset in video.history %}
                                             <li>
-                                                {% include "speakers/_media_asset_row.html" with asset=asset session=session %}
+                                                {% include "speakers/_media_asset_row.html" with asset=asset session=session can_download_media=True %}
                                             </li>
                                         {% endfor %}
                                     </ul>
