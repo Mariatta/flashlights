@@ -331,6 +331,11 @@ for community apps is marked **Breaking**.
   publishing it no longer sees the Confirm schedule button, nor Preview
   as public, which already refused it: tick that permission on its edit
   form if it should.
+- **A change of a speaker's liaison or email is on record.** Activity on
+  the speaker's page says who changed the liaison, when, and from whom to
+  whom, and who changed the email the invitation goes to. It does not
+  keep the old or new email address. Changes made before this release
+  are not listed.
 
 ## 0.5.1 (2026-11-11)
 

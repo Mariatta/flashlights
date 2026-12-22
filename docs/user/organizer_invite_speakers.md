@@ -76,7 +76,9 @@ choose **The event in general** in step 3.
     - **Liaison**: the organizer or volunteer in charge of this speaker, so
       the team knows whom to ask. It is a record, not a limit: a liaison on
       the Speaker liaisons team sees and helps with every speaker, and may
-      edit their details, this field included. Team items that are
+      edit their details, this field included. Changing the liaison or the
+      email later is kept under **Activity** on the speaker's page: who did
+      it and when, and for the liaison, from whom to whom. Team items that are
       assigned to the liaison show their name on the speaker's checklist; the
       others say "not yet assigned" until someone takes them.
 3. Choose **Save**. You land on the presenter's page, which says **Not invited

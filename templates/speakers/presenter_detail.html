@@ -460,6 +460,9 @@
                         <li class="list-group-item">
                             <span class="text-secondary">{{ entry.creation_date|date:"j M H:i" }}</span>
                             {{ entry.action }}
+                            {% if entry.liaison_to %}
+                                ({% blocktranslate with old=entry.liaison_from new=entry.liaison_to %}from {{ old }} to {{ new }}{% endblocktranslate %})
+                            {% endif %}
                             {% if entry.actor %}
                                 · {{ entry.actor.username }}
                             {% endif %}

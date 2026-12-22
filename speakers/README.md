@@ -1160,7 +1160,11 @@ installed; this app keeps small factory functions in `tests/speakers/factories.p
   everything is locked for the speaker after that. Organizers edit every
   field at every status; changing an identity field on a locked row logs
   `session.identity_changed` / `presenter.identity_changed` with old and
-  new values and warns that shared links may break.
+  new values and warns that shared links may break. An organizer or
+  liaison changing a presenter's liaison logs `presenter.liaison_changed`
+  with the account ids, which the presenter page shows as names
+  (`people.name_liaison_changes`), and changing the email logs
+  `presenter.email_changed` without either address.
 - Checklist item descriptions (`description_md`, Markdown) render under the
   title on the speaker's to-do list, the organizer's item rows and the
   template detail page; every seeded speaker-owned line has one.
