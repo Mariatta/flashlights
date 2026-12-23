@@ -1,6 +1,6 @@
 import io
 import re
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from django.contrib.auth.models import User
@@ -29,6 +29,7 @@ from speakers.models import (
     Presenter,
     SessionPresenter,
 )
+from speakers.people import name_liaison_changes
 from speakers.program_types import presenter_role, session_type
 from speakers.reminders import send_checklist_digests
 from speakers.seeds import seed_checklists
@@ -361,6 +362,106 @@ class TestPresenterSlugUrls:
         assert entry.data["changes"] == {
             "display_name": {"from": "Ada", "to": "Ada L."}
         }
+
+    def test_a_change_of_liaison_is_on_record(
+        self, client, organizer, liaison, presenters
+    ):
+        """Who is in charge of a speaker changes hands on the record, and the
+        page names both; the log itself keeps ids only."""
+        ada = presenters["ada"]
+        client.force_login(organizer)
+        url = reverse("speakers:presenter_edit", args=[ada.slug])
+        base = {"display_name": "Ada", "timezone": "UTC", "email": ada.email}
+        changes = ActivityLog.for_target(ada).filter(action="presenter.liaison_changed")
+        client.post(url, {**base, "liaison": liaison.pk, "pronouns": "she/her"})
+        assert not changes.exists()
+        client.post(url, {**base, "liaison": organizer.pk})
+        entry = changes.get()
+        assert entry.actor == organizer
+        assert entry.data == {"from": liaison.pk, "to": organizer.pk}
+        assert not entry.message
+        page = client.get(ada.get_absolute_url()).content.decode()
+        assert "(from Lena to organizer)" in page
+        client.post(url, base)
+        page = client.get(ada.get_absolute_url()).content.decode()
+        assert "(from organizer to nobody)" in page
+        liaison.delete()
+        page = client.get(ada.get_absolute_url()).content.decode()
+        assert "(from a deleted account to organizer)" in page
+
+    def test_naming_liaisons_costs_one_query(
+        self, client, organizer, liaison, presenters, django_assert_num_queries
+    ):
+        ada = presenters["ada"]
+        with django_assert_num_queries(1):
+            name_liaison_changes(ActivityLog.for_target(ada))
+        for old, new in ((None, liaison), (liaison, organizer), (organizer, None)):
+            ActivityLog.record(
+                ada.conference,
+                "presenter.liaison_changed",
+                target=ada,
+                **{"from": old and old.pk, "to": new and new.pk},
+            )
+        with django_assert_num_queries(2):
+            entries = name_liaison_changes(ActivityLog.for_target(ada))
+        assert [(e.liaison_from, e.liaison_to) for e in entries] == [
+            ("organizer", "nobody"),
+            ("Lena", "organizer"),
+            ("nobody", "Lena"),
+        ]
+
+    def test_later_entries_do_not_push_these_changes_off_the_page(
+        self, client, organizer, liaison, presenters
+    ):
+        """Activity is the latest twenty, and these two whatever came after,
+        in the same number of queries however many there are."""
+        ada = presenters["ada"]
+
+        def record(action, **data):
+            ActivityLog.record(ada.conference, action, target=ada, **data)
+
+        record("item.done")
+        record("presenter.email_changed")
+        record("presenter.liaison_changed", **{"from": None, "to": liaison.pk})
+        ActivityLog.for_target(ada).update(
+            creation_date=datetime(2024, 3, 5, 9, 30, tzinfo=UTC)
+        )
+        for _ in range(20):
+            record("item.reopened")
+        client.force_login(organizer)
+        with CaptureQueriesContext(connection) as before:
+            response = client.get(ada.get_absolute_url())
+        shown = [entry.action for entry in response.context["activity"]]
+        assert shown == ["item.reopened"] * 20 + [
+            "presenter.liaison_changed",
+            "presenter.email_changed",
+        ]
+        html = response.content.decode()
+        assert "(from nobody to Lena)" in html
+        assert "5 Mar 2024 09:30" in html  # kept for years, so it says which
+        for _ in range(3):
+            record("presenter.liaison_changed", **{"from": liaison.pk, "to": None})
+        with CaptureQueriesContext(connection) as after:
+            client.get(ada.get_absolute_url())
+        assert len(after) == len(before)
+
+    def test_a_change_of_email_is_on_record_without_the_address(
+        self, client, organizer, liaison, presenters
+    ):
+        ada = presenters["ada"]
+        client.force_login(organizer)
+        url = reverse("speakers:presenter_edit", args=[ada.slug])
+        base = {"display_name": "Ada", "timezone": "UTC", "liaison": liaison.pk}
+        # The same address in capitals is saved as it was: not a change.
+        client.post(url, {**base, "email": "ADA@example.com"})
+        assert not ActivityLog.for_target(ada).exists()
+        client.post(url, {**base, "email": "new@example.com"})
+        entry = ActivityLog.for_target(ada).get()
+        assert entry.action == "presenter.email_changed"
+        assert entry.actor == organizer
+        assert entry.data == {} and entry.message == ""
+        page = client.get(ada.get_absolute_url()).content.decode()
+        assert "presenter.email_changed" in page
 
     def test_organizer_edits_slug_clash_refused(self, client, organizer, presenters):
         grace = presenters["grace"]

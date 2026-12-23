@@ -162,6 +162,7 @@ from .models import (
     team_records,
     unasked_session_fields,
 )
+from .people import CONTACT_CHANGES, name_liaison_changes
 from .permissions import (
     approved_teams,
     can_add_media,
@@ -889,7 +890,9 @@ class PresenterDetailView(PresenterScopedMixin, DetailView):
         context = super().get_context_data(**kwargs)
         context["session_links"] = self.object.session_links
         context["invitations"] = self.object.invitation_history
-        context["activity"] = ActivityLog.for_target(self.object)[:20]
+        context["activity"] = name_liaison_changes(
+            ActivityLog.latest_for(self.object, keep=CONTACT_CHANGES)
+        )
         sent = [i for i in self.object.invitation_history if i.sent_at]
         context["latest_sent"] = max(sent, key=lambda i: i.sent_at) if sent else None
         # An accepted invitation to the conference in general is an account
@@ -995,8 +998,33 @@ class PresenterUpdateView(
             ("display_name", "slug"),
             "presenter.identity_changed",
         )
+        with transaction.atomic():
+            response = super().form_valid(form)
+            self.log_contact_changes(form)
         messages.success(self.request, f"Saved {form.instance.display_name}.")
-        return super().form_valid(form)
+        return response
+
+    def log_contact_changes(self, form):
+        """Who is in charge of a speaker, and where their invitation goes,
+        are on record whenever they change. The liaisons are kept as account
+        ids and the email address is not kept, so these entries hold no copy
+        of anyone's details."""
+        old, new = form.initial.get("liaison"), self.object.liaison_id
+        if old != new:
+            ActivityLog.record(
+                self.conference,
+                "presenter.liaison_changed",
+                target=self.object,
+                actor=self.request.user,
+                **{"from": old, "to": new},
+            )
+        if _identity_changes(form, ("email",)):
+            ActivityLog.record(
+                self.conference,
+                "presenter.email_changed",
+                target=self.object,
+                actor=self.request.user,
+            )
 
 
 class PresenterCreateView(
