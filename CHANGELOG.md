@@ -336,6 +336,9 @@ for community apps is marked **Breaking**.
   whom, and who changed the email the invitation goes to. It does not
   keep the old or new email address. Changes made before this release
   are not listed.
+
+## 0.5.2 (2026-12-23)
+
 - **Security: a volunteer can no longer give themselves a team's
   access.** An approved volunteer could tick any team that was open to
   new members on their own profile and hold what the team grants at
