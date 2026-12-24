@@ -7,7 +7,7 @@ a change to the [public API](docs/developer/community_apps.md#public-api)
 for community apps is marked **Breaking**.
 [Releasing](docs/developer/releasing.md) says how a release is made.
 
-## 0.6.0 (unreleased)
+## 0.6.0 (2026-12-24)
 
 - **The schedule grid step is a setting per edition.** On Speaker
   settings, "Schedule grid step" takes any whole number of minutes from
