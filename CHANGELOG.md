@@ -337,6 +337,29 @@ for community apps is marked **Breaking**.
   keep the old or new email address. Changes made before this release
   are not listed.
 
+## 0.5.2 (2026-12-23)
+
+- **Security: a volunteer can no longer give themselves a team's
+  access.** An approved volunteer could tick any team that was open to
+  new members on their own profile and hold what the team grants at
+  once. They now join only teams that grant nothing they do not already
+  hold (the tasks assigned to such a team still come with it); the
+  organizers add them to the others. An applicant can still name any
+  open team, and whoever approves the application must hold what each
+  of its teams grants, the ones the applicant named included. A
+  profile is offered only the teams of its own edition. After
+  upgrading, check the members of every team that grants permissions
+  and was open to new members.
+- **Security: only its owner edits or deletes a volunteer profile.**
+  The edit page checked the owner when showing the form and not when
+  saving it, so a signed-in person could save over someone else's
+  profile and take it, its approval and its teams with it; the delete
+  address asked for no sign-in and no owner, so anyone could delete
+  anyone's profile. Both now find only your own profile. After
+  upgrading, check that each approved profile on a team that grants
+  permissions belongs to the person you approved, and that no
+  volunteer's profile has gone missing.
+
 ## 0.5.1 (2026-11-11)
 
 - **Signing in works again behind a proxy.** django-allauth 65.21.1, from
