@@ -9,8 +9,9 @@ import pytest
 from django.contrib.auth.models import Group, User
 from django.urls import reverse
 
+from portal.models import Conference
 from volunteer.constants import ApplicationStatus
-from volunteer.forms import VolunteerProfileReviewForm
+from volunteer.forms import VolunteerProfileForm, VolunteerProfileReviewForm
 from volunteer.models import Team, VolunteerProfile
 from volunteer.permission_presets import (
     CATALOGUE,
@@ -517,6 +518,199 @@ class TestReviewingApplications:
         )
         assert "add or remove its members" in response.content.decode()
         assert profile.teams.filter(short_name=ORGANIZERS).exists()
+
+
+def profile_payload(*teams):
+    return {
+        "github_username": "veevee",
+        "discord_username": "veevee",
+        "availability_hours_per_week": 2,
+        "teams": [team.pk for team in teams],
+    }
+
+
+@pytest.mark.django_db
+class TestJoiningATeamYourself:
+    """Membership of a team grants its permissions the moment the profile
+    is approved, so ticking a team on your own profile must never do it."""
+
+    @pytest.fixture
+    def teams(self, conference):
+        design = Team.objects.create(conference=conference, short_name="Design")
+        program = Team.objects.create(conference=conference, short_name="Program")
+        program.permissions.set(permissions_for(PRESETS["Program"].members))
+        return design, program
+
+    @pytest.fixture
+    def volunteer(self, django_user_model, conference, teams):
+        user = django_user_model.objects.create_user(username="vee", email="v@x.org")
+        profile = VolunteerProfile.objects.create(
+            user=user,
+            conference=conference,
+            application_status=ApplicationStatus.APPROVED,
+        )
+        profile.teams.add(teams[0])
+        return user
+
+    def test_an_approved_volunteer_cannot_tick_a_team_that_grants(
+        self, client, volunteer, teams, django_user_model
+    ):
+        design, program = teams
+        profile = VolunteerProfile.objects.get(user=volunteer)
+        url = reverse("volunteer:volunteer_profile_edit", kwargs={"pk": profile.pk})
+        client.force_login(volunteer)
+        response = client.post(url, profile_payload(design, program))
+        assert response.status_code == 200
+        assert "Joining Program gives access" in response.content.decode()
+        assert list(profile.teams.all()) == [design]
+        fresh = django_user_model.objects.get(pk=volunteer.pk)
+        assert not fresh.has_perm("speakers.manage_program")
+
+    def test_they_still_join_a_team_that_grants_nothing_and_leave_any(
+        self, client, volunteer, teams, conference
+    ):
+        design, program = teams
+        social = Team.objects.create(conference=conference, short_name="Social")
+        profile = VolunteerProfile.objects.get(user=volunteer)
+        profile.teams.add(program)
+        url = reverse("volunteer:volunteer_profile_edit", kwargs={"pk": profile.pk})
+        client.force_login(volunteer)
+        # Already on Program: saving with it ticked is not joining it.
+        assert (
+            client.post(url, profile_payload(design, program, social)).status_code
+            == 302
+        )
+        assert set(profile.teams.all()) == {design, program, social}
+        assert client.post(url, profile_payload(social)).status_code == 302
+        assert set(profile.teams.all()) == {social}
+
+    def test_an_applicant_names_any_open_team_and_holds_nothing(
+        self, client, teams, django_user_model, conference
+    ):
+        design, program = teams
+        applicant = django_user_model.objects.create_user(username="app")
+        profile = VolunteerProfile.objects.create(user=applicant, conference=conference)
+        url = reverse("volunteer:volunteer_profile_edit", kwargs={"pk": profile.pk})
+        client.force_login(applicant)
+        assert client.post(url, profile_payload(design, program)).status_code == 302
+        assert set(profile.teams.all()) == {design, program}
+        fresh = django_user_model.objects.get(pk=applicant.pk)
+        assert not fresh.has_perm("speakers.manage_program")
+
+    @pytest.mark.parametrize(
+        "status", [ApplicationStatus.PENDING, ApplicationStatus.WAITLISTED]
+    )
+    def test_approving_asks_the_reviewer_to_hold_what_the_named_teams_grant(
+        self, coordinator, organizer, teams, django_user_model, conference, status
+    ):
+        """The applicant ticked Program themselves. A reviewer who does not
+        hold what Program grants cannot approve them onto it, even without
+        changing a tick."""
+        design, program = teams
+        applicant = VolunteerProfile.objects.create(
+            user=django_user_model.objects.create_user(username="app"),
+            conference=conference,
+            application_status=status,
+        )
+        applicant.teams.set([design, program])
+        data = {"teams": [design.pk, program.pk]}
+        form = VolunteerProfileReviewForm(data, instance=applicant, user=coordinator)
+        assert not form.is_valid()
+        assert "Only someone who holds what Program grants" in str(form.errors)
+        # Unticking Program and approving them onto Design is theirs to do.
+        form = VolunteerProfileReviewForm(
+            {"teams": [design.pk]}, instance=applicant, user=coordinator
+        )
+        assert form.is_valid(), form.errors
+        form = VolunteerProfileReviewForm(data, instance=applicant, user=organizer)
+        assert form.is_valid(), form.errors
+
+
+@pytest.mark.django_db
+class TestAProfileIsItsOwners:
+    @pytest.fixture
+    def member(self, django_user_model, conference):
+        """An approved member of a team that manages the program."""
+        program = Team.objects.create(conference=conference, short_name="Program")
+        program.permissions.set(permissions_for(PRESETS["Program"].members))
+        user = django_user_model.objects.create_user(username="mem", email="m@x.org")
+        profile = VolunteerProfile.objects.create(
+            user=user,
+            conference=conference,
+            application_status=ApplicationStatus.APPROVED,
+        )
+        profile.teams.add(program)
+        return profile
+
+    def test_a_stranger_cannot_save_over_someone_else_s_profile(
+        self, client, member, django_user_model
+    ):
+        stranger = django_user_model.objects.create_user(username="mallory")
+        program = member.teams.get()
+        url = reverse("volunteer:volunteer_profile_edit", kwargs={"pk": member.pk})
+        client.force_login(stranger)
+        assert client.post(url, profile_payload(program)).status_code == 404
+        assert client.post(url, profile_payload()).status_code == 404
+        member.refresh_from_db()
+        assert member.user.username == "mem"
+        assert list(member.teams.all()) == [program]
+        fresh = django_user_model.objects.get(pk=stranger.pk)
+        assert not fresh.has_perm("speakers.manage_program")
+
+    def test_saving_keeps_the_owner(self, client, member):
+        program = member.teams.get()
+        url = reverse("volunteer:volunteer_profile_edit", kwargs={"pk": member.pk})
+        client.force_login(member.user)
+        assert client.post(url, profile_payload(program)).status_code == 302
+        member.refresh_from_db()
+        assert member.user.username == "mem"
+        assert member.github_username == "veevee"
+
+    def test_the_form_never_hands_a_profile_to_whoever_saves_it(
+        self, member, django_user_model
+    ):
+        """The view finds only the owner's profile; the form holds the
+        same line by itself."""
+        stranger = django_user_model.objects.create_user(username="mallory")
+        form = VolunteerProfileForm(
+            profile_payload(member.teams.get()), instance=member, user=stranger
+        )
+        assert form.is_valid(), form.errors
+        form.save()
+        member.refresh_from_db()
+        assert member.user.username == "mem"
+
+    def test_only_the_owner_deletes_it(self, client, member, django_user_model):
+        url = reverse("volunteer:volunteer_profile_delete", kwargs={"pk": member.pk})
+        response = client.post(url)
+        assert response.status_code == 302
+        assert response.url.startswith(reverse("account_login"))
+        client.force_login(django_user_model.objects.create_user(username="mallory"))
+        assert client.post(url).status_code == 404
+        assert VolunteerProfile.objects.filter(pk=member.pk).exists()
+        client.force_login(member.user)
+        assert client.post(url).status_code == 302
+        assert not VolunteerProfile.objects.filter(pk=member.pk).exists()
+
+    def test_a_profile_is_offered_only_its_own_edition_s_teams(
+        self, client, member, conference
+    ):
+        """A profile of another edition does not join the active one's
+        teams, whose tasks would come with them."""
+        other = Conference.objects.create(
+            name="Next", year=conference.year + 6, slug="next"
+        )
+        theirs = Team.objects.create(conference=other, short_name="Next design")
+        active = Team.objects.create(conference=conference, short_name="Design")
+        member.teams.clear()
+        member.conference = other
+        member.save()
+        url = reverse("volunteer:volunteer_profile_edit", kwargs={"pk": member.pk})
+        client.force_login(member.user)
+        offered = client.get(url).context["form"].fields["teams"].queryset
+        assert list(offered) == [theirs]
+        assert client.post(url, profile_payload(active)).status_code == 200
+        assert not member.teams.exists()
 
 
 @pytest.mark.django_db
