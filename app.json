@@ -98,6 +98,10 @@
       "description": "Your terms of service page.",
       "required": false
     },
+    "SECURITY_CONTACT": {
+      "description": "An email address or https page for security problems with this instance. Shown publicly.",
+      "required": false
+    },
     "VOLUNTEERING_ENABLED": {
       "description": "false hides the Volunteer hub (the lite profile).",
       "value": "true"

@@ -14,6 +14,7 @@ a small Django app of its own, and the core stays untouched.
 | Accent colour | Environment | One of five presets, or your own colour |
 | Logo, share image, favicon | Environment, as URLs | See the next section |
 | Help and terms links | Environment | Where the help links and the terms of service link point |
+| Security contact | Environment | The email address or page shown to someone reporting a security problem with your site; see [Security](../security.md) |
 | Sender address | Environment | Who the portal's email comes from |
 | Modules you don't use | Environment, as feature switches | Turn off volunteering, sponsorship or the public stats pages if you run none of them |
 | Each edition's format, venue, chat, reply-to address and links | The edition form in the portal | Code of conduct, sponsorship prospectus, donation and schedule links are per edition too; a link left empty is not shown |

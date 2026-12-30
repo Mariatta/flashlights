@@ -52,11 +52,14 @@ BRAND_URL_NAMES = (
     "brand_share_card",
 )
 
+#: Reporting a security problem takes no agreement first.
+SECURITY_URL_NAMES = ("security_report", "security_txt")
+
 
 @cache
-def brand_paths():
-    """The brand routes' paths, resolved once the URL conf is loaded."""
-    return frozenset(reverse(name) for name in BRAND_URL_NAMES)
+def open_paths():
+    """The exempt routes' paths, resolved once the URL conf is loaded."""
+    return frozenset(reverse(name) for name in BRAND_URL_NAMES + SECURITY_URL_NAMES)
 
 
 def has_agreed(user):
@@ -144,7 +147,7 @@ class AgreementRequiredMiddleware:
 
     def _exempt(self, request):
         path = request.path
-        if path.startswith(EXEMPT_PREFIXES) or path in brand_paths():
+        if path.startswith(EXEMPT_PREFIXES) or path in open_paths():
             return True
         for prefix in (settings.STATIC_URL, settings.MEDIA_URL):
             # STATIC_URL is stored without a leading slash in this project.

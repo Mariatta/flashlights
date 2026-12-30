@@ -55,6 +55,10 @@ Sponsorship group with show_sponsorship.
                             <a class="link-light text-decoration-none" href="{{ brand.docs_url }}">{% trans "Documentation" %}</a>
                         </li>
                     {% endif %}
+                    <li class="mb-2">
+                        <a class="link-light text-decoration-none"
+                           href="{% url 'security_report' %}">{% trans "Report a security issue" %}</a>
+                    </li>
                 </ul>
             </div>
         {% endif %}
