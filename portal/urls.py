@@ -20,7 +20,7 @@ from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
 
-from portal import branding_views, community, views
+from portal import branding_views, community, security_views, views
 from portal_account import views as portal_account_views
 from speakers import delivery_views as speakers_delivery_views
 from speakers import export_views as speakers_export_views
@@ -40,6 +40,12 @@ urlpatterns = (
             name="brand_apple_touch_icon",
         ),
         path("share-card.png", branding_views.share_card, name="brand_share_card"),
+        path("security/", security_views.report, name="security_report"),
+        path(
+            ".well-known/security.txt",
+            security_views.security_txt,
+            name="security_txt",
+        ),
         path(
             "organize/",
             views.OrganizerDashboardView.as_view(),

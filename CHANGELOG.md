@@ -7,6 +7,17 @@ a change to the [public API](docs/developer/community_apps.md#public-api)
 for community apps is marked **Breaking**.
 [Releasing](docs/developer/releasing.md) says how a release is made.
 
+## 0.7.0 (unreleased)
+
+- **Every site says how to report a security problem.** The footer of
+  every page links to "Report a security issue", which separates a
+  problem with the site from one in the software, and
+  `/.well-known/security.txt` says the same to security tools. Set the
+  new, optional `SECURITY_CONTACT` to an email address or an `https://`
+  page that the people running your instance read. It is shown publicly.
+  Unset, the page tells people to contact the organizers. Any other
+  value stops the boot.
+
 ## 0.6.0 (2026-12-24)
 
 - **The schedule grid step is a setting per edition.** On Speaker

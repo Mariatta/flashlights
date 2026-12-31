@@ -119,6 +119,9 @@ HOME_NAMES = {
     "portal_stats_comparison",
     "portal_stats_json",
     "set_language",
+    # Reporting a security problem: public, and nobody's hub.
+    "security_report",
+    "security_txt",
 }
 
 

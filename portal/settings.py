@@ -25,6 +25,7 @@ from sentry_sdk.integrations.django import DjangoIntegration
 
 from portal import boot, branding, community
 from portal.process import process_name
+from portal.security import contact_from_env
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -608,6 +609,10 @@ CACHES = {
 # the request email is skipped when neither is set.
 SPONSORSHIP_EMAIL = os.getenv("SPONSORSHIP_EMAIL", "")
 ACCOUNTING_EMAIL = os.getenv("ACCOUNTING_EMAIL", "")
+
+# Who hears about a security problem with this instance: an email address or
+# an https page, shown at /security/ and in /.well-known/security.txt.
+SECURITY_CONTACT = contact_from_env(os.environ)
 
 # Celery settings - using Redis.
 # Fall back to REDIS_URL, which managed platforms inject automatically when a

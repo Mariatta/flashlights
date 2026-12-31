@@ -8,7 +8,7 @@ description: Running the tests and the linters on your own copy of Flashlights
 Flashlights is published for use and study, and does not take code
 contributions. Bug reports and ideas are welcome as
 [issues](https://github.com/mariatta/flashlights/issues); report security
-problems privately, as `SECURITY.md` in the repository describes.
+problems privately, as [Security](../security.md) describes.
 
 You are free to run and change your own copy under the licence: the GNU
 AGPL version 3, with an additional permission to run a modified copy for

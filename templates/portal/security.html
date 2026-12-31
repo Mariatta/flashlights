@@ -1,0 +1,35 @@
+{% extends "portal/base.html" %}
+{% load i18n %}
+{% block head_title %}
+    {% trans "Report a security issue" %}
+{% endblock head_title %}
+{% block content %}
+    <h1 class="h3 mb-3">
+        {% trans "Report a security issue" %}
+    </h1>
+    <p>
+        {% trans "Please report it privately, not in a public issue or chat. Say what you found, the steps to reproduce it, and what someone could do with it." %}
+    </p>
+    <h2 class="h5 mt-4">
+        {% blocktranslate with name=brand.short_name %}A problem with the {{ name }} site{% endblocktranslate %}
+    </h2>
+    <p>
+        {% trans "For example, someone has access they should not have, or private information is showing." %}
+        {% if security_contact %}
+            {% trans "Contact the people who run this site:" %}
+            <a href="{{ security_contact.url }}">{{ security_contact.label }}</a>
+        {% else %}
+            {% trans "Tell the event's organizers directly." %}
+        {% endif %}
+    </p>
+    <h2 class="h5 mt-4">
+        {% trans "A problem in the Flashlights software" %}
+    </h2>
+    <p>
+        {% trans "It would affect every site that runs Flashlights. Use the private report form on GitHub, which needs a GitHub account." %}
+        <a href="{{ core_report_url }}">{% trans "Open the private report form" %}</a>
+    </p>
+    <p class="text-secondary mb-0">
+        {% trans "Not sure which one it is? Choose either." %}
+    </p>
+{% endblock content %}
